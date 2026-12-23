@@ -63,6 +63,41 @@ class FiltersTest extends BaseTestCase
 				}, 10, 3 );
 				EOD,
             ],
+            'add_filter with a constant as hook name' => [
+                <<<'EOD'
+				<?php
+				const PER_PAGE_HOOK = 'test_per_page';
+
+				/**
+				 * @param int $per_page The number of items.
+				 */
+				$result = apply_filters( PER_PAGE_HOOK, 10 );
+
+				add_filter( PER_PAGE_HOOK, function ( int $per_page ) {
+					return $per_page + 1;
+				} );
+				EOD,
+            ],
+            'add_filter to an unknown hook takes the arguments of add_filter' => [
+                <<<'EOD'
+				<?php
+				/** @psalm-suppress HookNotFound */
+				add_filter( 'test_unknown_hook', function () {
+					return 1;
+				}, 10, 2 );
+				EOD,
+            ],
+            'add_filter to an action takes the arguments of add_filter' => [
+                <<<'EOD'
+				<?php
+				do_action( 'test_action' );
+
+				/** @psalm-suppress HookNotFound */
+				add_filter( 'test_action', function () {
+					return 1;
+				} );
+				EOD,
+            ],
             'add_filter in a global namespace block after a named one' => [
                 <<<'EOD'
 				<?php
@@ -108,6 +143,24 @@ class FiltersTest extends BaseTestCase
 				add_filter( 'test_get_missing_image_subsizes', function ( int $sizes, array $image_meta, int $attachment_id ) {
 					return $sizes;
 				}, 10, 3 );
+				EOD,
+                'error_message' => 'InvalidArgument',
+            ],
+            'add_filter fails wrong types with a constant of a namespace as hook name' => [
+                <<<'EOD'
+				<?php
+				namespace Shop;
+
+				const PER_PAGE_HOOK = 'test_shop_per_page';
+
+				/**
+				 * @param int $per_page The number of items.
+				 */
+				$result = apply_filters( PER_PAGE_HOOK, 10 );
+
+				add_filter( PER_PAGE_HOOK, function ( array $per_page ) {
+					return 1;
+				} );
 				EOD,
                 'error_message' => 'InvalidArgument',
             ],

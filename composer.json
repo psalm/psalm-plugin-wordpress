@@ -24,13 +24,13 @@
 		"php-stubs/wordpress-globals": "^0.2.0",
 		"php-stubs/wp-cli-stubs": "^2.7",
 		"psalm/psalm-plugin-api": "^0.4 || ^0.5",
-		"vimeo/psalm": "^7.0.0-rc5|dev-master"
+		"vimeo/psalm": "^7.48|dev-master"
 	},
 	"require-dev": {
 		"dg/bypass-finals": "^1.5",
 		"friendsofphp/php-cs-fixer": "^3.88",
 		"phpunit/phpunit": "^10.5 || ^11.5",
-		"psalm/plugin-phpunit": "^0.21"
+		"psalm/plugin-phpunit": "^1.3.6"
 	},
 	"extra": {
 		"psalm" : {

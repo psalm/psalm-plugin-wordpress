@@ -5,12 +5,7 @@
       <code><![CDATA[$statements_source]]></code>
     </ArgumentTypeCoercion>
     <InternalClass>
-      <code><![CDATA[ConstFetchAnalyzer::getConstType(
-                    $statements_source,
-                    $parser_param->name->toString(),
-                    true,
-                    $context,
-                )]]></code>
+      <code><![CDATA[ConstFetchAnalyzer::getFetchedConstType($statements_source, $parser_param, $context)]]></code>
       <code><![CDATA[ExpressionIdentifier::getExtendedVarId(
             $parser_param,
             null,
@@ -26,12 +21,7 @@
             )]]></code>
     </InternalClass>
     <InternalMethod>
-      <code><![CDATA[ConstFetchAnalyzer::getConstType(
-                    $statements_source,
-                    $parser_param->name->toString(),
-                    true,
-                    $context,
-                )]]></code>
+      <code><![CDATA[ConstFetchAnalyzer::getFetchedConstType($statements_source, $parser_param, $context)]]></code>
       <code><![CDATA[ExpressionIdentifier::getExtendedVarId(
             $parser_param,
             null,
@@ -101,7 +91,6 @@
       <code><![CDATA[$potential_hook_name]]></code>
       <code><![CDATA[$potential_hook_name]]></code>
       <code><![CDATA[empty($config->hooks)]]></code>
-      <code><![CDATA[empty($hook['types'])]]></code>
       <code><![CDATA[empty($node->alias->name)]]></code>
       <code><![CDATA[empty($this->useStatements[ $class_name ])]]></code>
       <code><![CDATA[empty($this->useStatements[ $node->alias->name ])]]></code>
@@ -109,12 +98,6 @@
     </RiskyTruthyFalsyComparison>
     <UndefinedPropertyFetch>
       <code><![CDATA[$call_arg->value->value]]></code>
-      <code><![CDATA[$node->args[ $hook_index + 1 ]->value]]></code>
-      <code><![CDATA[$node->args[ $hook_index + 1 ]->value]]></code>
-      <code><![CDATA[$node->args[ $hook_index + 1 ]->value]]></code>
-      <code><![CDATA[$node->args[ $hook_index + 1 ]->value]]></code>
-      <code><![CDATA[$node->args[ $hook_index + 1 ]->value]]></code>
-      <code><![CDATA[$node->args[ $hook_index + 1 ]->value]]></code>
       <code><![CDATA[$node->args[ $hook_index ]->value]]></code>
       <code><![CDATA[$node->args[ $hook_index ]->value]]></code>
       <code><![CDATA[$node->args[0]->value]]></code>
