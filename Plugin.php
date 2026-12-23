@@ -1203,12 +1203,7 @@ final class Plugin implements
             );
 
             if (! $mode_type && $parser_param instanceof PhpParser\Node\Expr\ConstFetch) {
-                $mode_type = ConstFetchAnalyzer::getConstType(
-                    $statements_source,
-                    $parser_param->name->toString(),
-                    true,
-                    $context,
-                );
+                $mode_type = ConstFetchAnalyzer::getFetchedConstType($statements_source, $parser_param, $context);
             }
 
             if ($mode_type) {
