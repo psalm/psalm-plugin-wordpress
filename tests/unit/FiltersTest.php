@@ -78,6 +78,26 @@ class FiltersTest extends BaseTestCase
 				} );
 				EOD,
             ],
+            'add_filter to an unknown hook takes the arguments of add_filter' => [
+                <<<'EOD'
+				<?php
+				/** @psalm-suppress HookNotFound */
+				add_filter( 'test_unknown_hook', function () {
+					return 1;
+				}, 10, 2 );
+				EOD,
+            ],
+            'add_filter to an action takes the arguments of add_filter' => [
+                <<<'EOD'
+				<?php
+				do_action( 'test_action' );
+
+				/** @psalm-suppress HookNotFound */
+				add_filter( 'test_action', function () {
+					return 1;
+				} );
+				EOD,
+            ],
             'add_filter in a global namespace block after a named one' => [
                 <<<'EOD'
 				<?php

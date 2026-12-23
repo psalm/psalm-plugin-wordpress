@@ -140,19 +140,12 @@ final class Plugin implements
                             );
                         }
 
+                        $directories = [ $directory ];
                         if (isset($data['recursive']) && (string) $data['recursive'] === 'true') {
-                            $directories = glob($directory . '/*', GLOB_ONLYDIR);
-                        }
-
-                        if (empty($directories)) {
-                            $directories = [ $directory ];
-                        } else {
-                            /** @var string[] $directories */
-                            $directories[] = $directory;
-
-                            // Might have duplicates if the directory is explicitly
-                            // specified and also passed in recursive directory.
-                            $directories = array_unique($directories);
+                            $sub_directories = glob($directory . '/*', GLOB_ONLYDIR);
+                            if ($sub_directories !== false) {
+                                $directories = array_merge($sub_directories, $directories);
+                            }
                         }
 
                         foreach ($directories as $directory) {
@@ -388,7 +381,7 @@ final class Plugin implements
             return '{$' . $arg->name . '}';
         }
 
-        if ($arg instanceof PhpParser\Node\Scalar\Encapsed || $arg instanceof PhpParser\Node\Scalar\InterpolatedString) {
+        if ($arg instanceof PhpParser\Node\Scalar\InterpolatedString) {
             $hook_name = '';
             foreach ($arg->parts as $part) {
                 $resolved_part = static::getDynamicHookName($part);
@@ -418,7 +411,7 @@ final class Plugin implements
             return $hook_name;
         }
 
-        if ($arg instanceof String_ || $arg instanceof PhpParser\Node\Scalar\EncapsedStringPart || $arg instanceof PhpParser\Node\InterpolatedStringPart || $arg instanceof PhpParser\Node\Scalar\LNumber || $arg instanceof PhpParser\Node\Scalar\Int_) {
+        if ($arg instanceof String_ || $arg instanceof PhpParser\Node\InterpolatedStringPart || $arg instanceof PhpParser\Node\Scalar\Int_) {
             return $arg->value;
         }
 
@@ -522,6 +515,9 @@ final class Plugin implements
         $all_hook_names = array_keys(static::$hooks);
         // dynamic hooks exist as some_{$variable}_text.
         $dynamic_hook_names = preg_grep('/{\$/', $all_hook_names);
+        if ($dynamic_hook_names === false) {
+            return null;
+        }
 
         // normalize variable name length, to ensure longer variable names don't cause wrong sorting leading to incorrect replacements later on.
         $normalized_dynamic_hook_names = preg_replace('/{(?:[^{}]+|(?R))*+}/', '{$abc}', $dynamic_hook_names);
@@ -656,7 +652,7 @@ final class Plugin implements
                     if (is_null($hook_name) || ! isset(static::$hooks[ $hook_name ])) {
                         // if it's not registered yet, use the resolved hook name.
                         $hook_name = $potential_hook_name;
-                    } elseif (isset(static::$hooks[ $hook_name ])) {
+                    } else {
                         // if it's registered already, store the resolved name hook too.
                         static::$hooks[ $potential_hook_name ] = static::$hooks[ $hook_name ];
                     }
@@ -892,7 +888,7 @@ final class Plugin implements
                     $statements_source->getSuppressedIssues(),
                 );
             }
-            return [];
+            return null;
         }
 
         // if it were an add_filter/add_action, we would have returned above if the $hook is not set
@@ -901,13 +897,11 @@ final class Plugin implements
         // or if it's not documented in the file. e.g. a do_action without a phpdoc, an action that is only declared in a wp_schedule_event,... and thus not picked up by beforeAnalyzeFile
         // since we have no details on it, we skip it.
         if (! $hook) {
-            // we ignore it by returning no params; returning only the hook name param instead, i.e.
-            // new FunctionLikeParameter( 'hook_name', false, Type::getNonEmptyString(), null, null, null, false )
-            // would give an error that the do_action does not expect any arguments, prompting the dev to add phpdoc or remove args.
-            return [];
+            // returning no params would give an error that the do_action does not expect any arguments: the stubbed ones are used.
+            return null;
         }
 
-        $hook_type = $hook['hook_type'] ?? '';
+        $hook_type = $hook['hook_type'];
 
         // action_reference for do_action_ref_array.
         if ($is_action_not_filter && ! in_array($hook_type, [ 'action', 'action_reference', 'action_deprecated' ], true)) {
@@ -921,7 +915,7 @@ final class Plugin implements
                 );
             }
 
-            return [];
+            return null;
         }
 
         // filter_reference for apply_filters_ref_array.
@@ -936,7 +930,7 @@ final class Plugin implements
                 );
             }
 
-            return [];
+            return null;
         }
 
         if (! $is_invoke && $hook['deprecated'] === true && $code_location) {
@@ -1263,11 +1257,7 @@ final class Plugin implements
                     break;
                 }
 
-                if (! $param_type->isSingle()) {
-                    continue;
-                }
-
-                if ($param_type->hasMixed()) {
+                if ($param_type->isMixed()) {
                     $types[ $key ] = static::$hooks[ $hook_name ]['types'][ $key ];
                 }
             }
@@ -1383,7 +1373,7 @@ final class HookNodeVisitor extends PhpParser\NodeVisitorAbstract
         }
 
         // normal "use" statements.
-        if ($node instanceof PhpParser\Node\Stmt\UseUse || $node instanceof UseItem) {
+        if ($node instanceof UseItem) {
             // must implode, before we remove the class name from the array.
             $fqcn = $node->name->toString();
 
@@ -1531,9 +1521,9 @@ final class HookNodeVisitor extends PhpParser\NodeVisitorAbstract
                             $types[] = Type::getString();
                         } elseif ($item->value instanceof Array_ || $item->value instanceof PhpParser\Node\Expr\Cast\Array_) {
                             $types[] = Type::getArray();
-                        } elseif ($item->value instanceof PhpParser\Node\Scalar\LNumber || $item->value instanceof PhpParser\Node\Scalar\Int_ || $item->value instanceof PhpParser\Node\Expr\Cast\Int_) {
+                        } elseif ($item->value instanceof PhpParser\Node\Scalar\Int_ || $item->value instanceof PhpParser\Node\Expr\Cast\Int_) {
                             $types[] = Type::getInt();
-                        } elseif ($item->value instanceof PhpParser\Node\Scalar\DNumber || $item->value instanceof PhpParser\Node\Scalar\Float_ || $item->value instanceof PhpParser\Node\Expr\Cast\Double) {
+                        } elseif ($item->value instanceof PhpParser\Node\Scalar\Float_ || $item->value instanceof PhpParser\Node\Expr\Cast\Double) {
                             $types[] = Type::getFloat();
                         } elseif (($item->value instanceof PhpParser\Node\Expr\ConstFetch && in_array(strtolower($item->value->name->toString()), [ 'false', 'true' ], true)) || $item->value instanceof PhpParser\Node\Expr\Cast\Bool_) {
                             $types[] = Type::getBool();
