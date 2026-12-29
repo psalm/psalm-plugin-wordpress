@@ -48,7 +48,7 @@ If you follow the installation instructions, the `psalm-plugin` command will add
 </psalm>
 ```
 
-Before 4.0 the class was `PsalmWordPress\Plugin`. That name still works in `psalm.xml`.
+Before 4.0 the class was `PsalmWordPress\Plugin`. That name still works in `psalm.xml`. Rename it there before you use `psalm-plugin` again, as the command does not know that both names are the same plugin.
 
 Further details about plugins can be found on [Psalm's website](https://psalm.dev/docs/running_psalm/plugins/using_plugins/).
 
