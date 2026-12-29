@@ -32,8 +32,7 @@ final class Plugin implements PluginEntryPointInterface
     #[\Override]
     public function __invoke(RegistrationInterface $registration, ?\SimpleXMLElement $config = null): void
     {
-        HookRegistry::$hooks = [];
-        HookRegistry::$guesses = [];
+        HookRegistry::reset();
 
         // Psalm takes only loaded classes
         foreach ([ HookCallHandler::class, ParseUrlHandler::class, HookCollector::class ] as $handler) {
