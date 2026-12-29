@@ -2,7 +2,6 @@
 
 namespace Psalm\WordPressPlugin\Hooks;
 
-use phpDocumentor;
 use PhpParser;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr\Array_;
@@ -17,9 +16,15 @@ use PhpParser\Node\Stmt\Expression;
 use PhpParser\Node\Stmt\GroupUse;
 use PhpParser\Node\Stmt\Namespace_;
 use PhpParser\Node\Stmt\Return_;
-use PhpParser\Node\UseItem;
+use PhpParser\Node\Stmt\Use_;
+use Psalm\Aliases;
 use Psalm\Codebase;
+use Psalm\DocComment;
+use Psalm\Exception\DocblockParseException;
 use Psalm\Exception\TypeParseTreeException;
+use Psalm\Internal\Analyzer\CommentAnalyzer;
+use Psalm\Internal\Type\TypeParser;
+use Psalm\Internal\Type\TypeTokenizer;
 use Psalm\Type;
 use Psalm\Type\Union;
 
@@ -50,29 +55,38 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         'as_enqueue_async_action' => [ HookKind::Action, 0, 'hook', 1 ],
     ];
 
+    /** Type names of old docblocks. Psalm takes them for classes, at least with an upper case letter. */
+    private const OLD_TYPES = [ 'boolean' => 'bool', 'callback' => 'callable', 'double' => 'float', 'integer' => 'int', 'real' => 'float' ];
+
     private ?PhpParser\Comment\Doc $last_doc = null;
 
     /** @var array<string, string> the last literal assigned to a variable, in any scope */
     private array $literals = [];
 
-    private string $namespace = '';
-
-    /** @var array<string, string> the imported names by alias */
-    private array $imports = [];
+    /** The namespace and the imported classes. */
+    private Aliases $aliases;
 
     /** @var list<?string> */
     private array $class_names = [];
 
-    public function __construct(private readonly Codebase $codebase) {}
+    public function __construct(private readonly Codebase $codebase)
+    {
+        $this->aliases = new Aliases();
+    }
 
     private function getHookName(PhpParser\Node\Expr $name): ?string
     {
         return HookName::readBeforeAnalysis(
             $this->codebase,
             $name,
-            $this->namespace === '' ? null : $this->namespace,
-            $this->class_names === [] ? null : end($this->class_names),
+            $this->aliases->namespace,
+            $this->getClassName(),
         );
+    }
+
+    private function getClassName(): ?string
+    {
+        return $this->class_names === [] ? null : end($this->class_names);
     }
 
     #[\Override]
@@ -89,29 +103,24 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
     public function enterNode(PhpParser\Node $node)
     {
         if ($node instanceof PhpParser\Node\Stmt\ClassLike) {
-            $this->class_names[] = $node->name === null ? null : ltrim($this->namespace . '\\' . $node->name->toString(), '\\');
+            $this->class_names[] = $node->name === null ? null : ltrim($this->aliases->namespace . '\\' . $node->name->toString(), '\\');
         }
 
         if ($node instanceof Namespace_) {
             // "namespace { ... }" has no name: it is the global namespace. The imports are the ones of the namespace.
-            $this->namespace = $node->name === null ? '' : $node->name->toString();
-            $this->imports = [];
+            $this->aliases = new Aliases($node->name?->toString());
 
             return null;
         }
 
-        // like "use superWC\special\{Order, Extra\Refund, User};".
-        if ($node instanceof GroupUse) {
+        if ($node instanceof Use_ || $node instanceof GroupUse) {
+            $prefix = $node instanceof GroupUse ? $node->prefix->toString() . '\\' : '';
             foreach ($node->uses as $use) {
-                $this->imports[$use->getAlias()->toString()] = $node->prefix->toString() . '\\' . $use->name->toString();
+                // a function or a constant can have the name of a class. Either the statement or the item has the type.
+                if (($node->type | $use->type) === Use_::TYPE_NORMAL) {
+                    $this->aliases->uses[$use->getAlias()->toLowerString()] = $prefix . $use->name->toString();
+                }
             }
-
-            return null;
-        }
-
-        if ($node instanceof UseItem) {
-            // the items of a group are visited after it, without the prefix.
-            $this->imports[$node->getAlias()->toString()] ??= $node->name->toString();
 
             return null;
         }
@@ -166,9 +175,7 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
             $is_deprecated = $is_deprecated || preg_match('/\* *@deprecated/', $doc->getText()) === 1;
 
             $doc_types = $this->getDocblockTypes($doc, $types === null ? null : count($types));
-            if ($doc_types !== null) {
-                $types = array_pad($doc_types, count($types ?? []), Type::getMixed());
-            }
+            $types = array_pad($doc_types, count($types ?? []), Type::getMixed());
         }
 
         HookRegistry::register($hook_name, $kind, $types ?? [], $is_deprecated, $has_unknown_args);
@@ -224,26 +231,29 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
     }
 
     /**
-     * @return ?list<Union> the types of the first $count params, null if the docblock is invalid
+     * @return list<Union> the types of the first $count params, mixed for a missing or a broken type
      */
-    private function getDocblockTypes(PhpParser\Comment\Doc $doc, ?int $count): ?array
+    private function getDocblockTypes(PhpParser\Comment\Doc $doc, ?int $count): array
     {
-        try {
-            $doc_block = phpDocumentor\Reflection\DocBlockFactory::createInstance()->create(
-                $doc->getText(),
-                new phpDocumentor\Reflection\Types\Context($this->namespace, $this->imports),
-            );
-        } catch (\RuntimeException|\InvalidArgumentException $e) {
-            return null;
-        }
-
         $types = [];
-        foreach (array_slice($doc_block->getTagsByName('param'), 0, $count) as $param) {
-            $type = $param instanceof phpDocumentor\Reflection\DocBlock\Tags\Param ? $param->getType() : null;
-            // set to mixed - if we skip it, it will mess up all subsequent args.
+        foreach (array_slice(DocComment::parsePreservingLength($doc, true)->tags['param'] ?? [], 0, $count) as $param) {
             try {
-                $types[] = $type === null ? Type::getMixed() : Type::parseString($type->__toString());
-            } catch (TypeParseTreeException $e) {
+                $words = CommentAnalyzer::splitDocLine($param);
+                // the type of $this is often a base class, but the callbacks expect the class that has the hook.
+                $is_known = preg_match('/^[&.]*\$(?!this\b)/', $words[1] ?? '') === 1;
+                $type = $is_known ? CommentAnalyzer::sanitizeDocblockType($words[0]) : 'mixed';
+
+                $tokens = TypeTokenizer::getFullyQualifiedTokens($type, $this->aliases, self_fqcln: $this->getClassName());
+                foreach ($tokens as $i => $token) {
+                    // only a class name has the written name.
+                    $name = strtolower($token[2] ?? '');
+                    if (isset(self::OLD_TYPES[$name]) && ! isset($this->aliases->uses[$name])) {
+                        $tokens[$i][0] = self::OLD_TYPES[$name];
+                    }
+                }
+
+                $types[] = TypeParser::parseTokens($tokens);
+            } catch (DocblockParseException|TypeParseTreeException|\InvalidArgumentException) {
                 $types[] = Type::getMixed();
             }
         }
