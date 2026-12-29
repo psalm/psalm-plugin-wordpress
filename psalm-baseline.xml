@@ -18,6 +18,8 @@
                 $parser_param,
                 $statements_source->getAliases(),
                 $statements_source,
+                null,
+                $statements_source->getFQCLN(),
             )]]></code>
     </InternalClass>
     <InternalMethod>
@@ -34,6 +36,8 @@
                 $parser_param,
                 $statements_source->getAliases(),
                 $statements_source,
+                null,
+                $statements_source->getFQCLN(),
             )]]></code>
     </InternalMethod>
     <InvalidPropertyAssignmentValue>
