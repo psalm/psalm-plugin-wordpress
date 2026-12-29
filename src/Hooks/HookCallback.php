@@ -20,6 +20,8 @@ use Psalm\Type\Union;
 
 /**
  * Looks into the callback of add_action/add_filter.
+ *
+ * @internal
  */
 final class HookCallback
 {

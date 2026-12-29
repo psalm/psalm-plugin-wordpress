@@ -10,6 +10,8 @@ use Psalm\Plugin\EventHandler\Event\BeforeAddIssueEvent;
  * Drops the UnresolvableInclude of a literal path in the WordPress installation, such as
  * `ABSPATH . 'wp-admin/includes/file.php'` or `WP_PLUGIN_DIR . '/bbpress/bbpress.php'`: the installation is known only at
  * runtime. No type of the constant helps, because a known path to a file that is not there is a MissingFile.
+ *
+ * @internal
  */
 final class CoreIncludeHandler implements BeforeAddIssueInterface
 {

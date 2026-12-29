@@ -10,6 +10,8 @@ use Psalm\Type\Union;
 /**
  * Types `wp_parse_url()` as `parse_url()`: unlike the stub, it follows ignoreInternalFunctionFalseReturn and
  * ignoreInternalFunctionNullReturn.
+ *
+ * @internal
  */
 final class ParseUrlHandler implements FunctionReturnTypeProviderInterface
 {

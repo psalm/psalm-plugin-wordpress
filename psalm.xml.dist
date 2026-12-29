@@ -3,14 +3,10 @@
 	xmlns="https://getpsalm.org/schema/config"
 	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
 	xsi:schemaLocation="https://getpsalm.org/schema/config vendor/vimeo/psalm/config.xsd"
-	errorBaseline="psalm-baseline.xml"
 	findUnusedPsalmSuppress="true"
 >
 	<projectFiles>
 		<directory name="src" />
-		<ignoreFiles>
-			<directory name="vendor" />
-		</ignoreFiles>
 	</projectFiles>
 	<issueHandlers>
 		<!-- Psalm has no public API to list the files of the project, to merge arrays, to read the type of a property, and to
@@ -35,6 +31,11 @@
 				<file name="src/Hooks/HookName.php" />
 			</errorLevel>
 		</InternalMethod>
+		<InternalProperty>
+			<errorLevel type="suppress">
+				<file name="src/Hooks/CallArgument.php" />
+			</errorLevel>
+		</InternalProperty>
 	</issueHandlers>
 	<plugins>
 		<pluginClass class="PsalmWordPress\Plugin" />

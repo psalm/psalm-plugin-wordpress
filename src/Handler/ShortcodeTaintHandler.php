@@ -24,6 +24,8 @@ use Psalm\Type\Union;
 
 /**
  * WordPress calls the callback of add_shortcode() with what an author wrote in the shortcode, and prints what it returns.
+ *
+ * @internal
  */
 final class ShortcodeTaintHandler implements AfterEveryFunctionCallAnalysisInterface, FunctionParamsProviderInterface, FunctionReturnTypeProviderInterface
 {

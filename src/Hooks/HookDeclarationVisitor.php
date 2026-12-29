@@ -50,21 +50,15 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         'as_enqueue_async_action' => [ HookKind::Action, 0, 'hook', 1 ],
     ];
 
-    /** @var ?PhpParser\Comment\Doc */
-    protected $last_doc = null;
+    private ?PhpParser\Comment\Doc $last_doc = null;
 
     /** @var array<string, string> the last literal assigned to a variable, in any scope */
     private array $literals = [];
 
-    /**
-     * @var string
-     */
-    protected $useNamespace = '';
+    private string $namespace = '';
 
-    /**
-     * @var array<string, string>
-     */
-    protected $useStatements = [];
+    /** @var array<string, string> the imported names by alias */
+    private array $imports = [];
 
     /** @var list<?string> */
     private array $class_names = [];
@@ -76,7 +70,7 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         return HookName::readBeforeAnalysis(
             $this->codebase,
             $name,
-            $this->useNamespace === '' ? null : $this->useNamespace,
+            $this->namespace === '' ? null : $this->namespace,
             $this->class_names === [] ? null : end($this->class_names),
         );
     }
@@ -95,79 +89,32 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
     public function enterNode(PhpParser\Node $node)
     {
         if ($node instanceof PhpParser\Node\Stmt\ClassLike) {
-            $this->class_names[] = $node->name === null ? null : ltrim($this->useNamespace . '\\' . $node->name->toString(), '\\');
+            $this->class_names[] = $node->name === null ? null : ltrim($this->namespace . '\\' . $node->name->toString(), '\\');
         }
 
-        // see visitor.php for original code.
         if ($node instanceof Namespace_) {
-            // as soon as there is a new namespace, we need to empty the useStatements, as there will be new ones for the given namespace.
-            // "namespace { ... }" has no name: it is the global namespace.
-            $this->useNamespace = $node->name === null ? '' : $node->name->toString();
-            $this->useStatements = [];
-            return null;
-        }
-
-        // normal "use" statements.
-        if ($node instanceof UseItem) {
-            // must implode, before we remove the class name from the array.
-            $fqcn = $node->name->toString();
-
-            // sometimes happens as an artifact of GroupUse below and can be ignored.
-            if (empty($fqcn)) {
-                return null;
-            }
-
-            // some have unnecessary leading \ in "use", we need to remove.
-            $fqcn = ltrim($fqcn, '\\');
-
-            // technically not needed, since the namespace is included in the stubs
-            // changing it anyway, to make things easier to follow/read, as the stubs are a massive file usually.
-            $fqcn = preg_replace('/^namespace\\\\/', $this->useNamespace . '\\', $fqcn, 1);
-
-            // if "as" is used, it's set as alias.
-            if (! empty($node->alias->name)) {
-                // class names are unique, so we use them as keys of the array
-                // however it might already be set by a GroupUse, in which case we don't want to override it, as we would set a wrong value here.
-                if (empty($this->useStatements[ $node->alias->name ])) {
-                    $this->useStatements[ $node->alias->name ] = $fqcn;
-                }
-            } else {
-                $class_name = $node->name->getLast();
-
-                // might already be set by a GroupUse.
-                if (empty($this->useStatements[ $class_name ])) {
-                    $this->useStatements[ $class_name ] = $fqcn;
-                }
-            }
+            // "namespace { ... }" has no name: it is the global namespace. The imports are the ones of the namespace.
+            $this->namespace = $node->name === null ? '' : $node->name->toString();
+            $this->imports = [];
 
             return null;
         }
 
         // like "use superWC\special\{Order, Extra\Refund, User};".
         if ($node instanceof GroupUse) {
-            // some have unnecessary leading \ in them, we need to remove first.
-            $fqcn_prefix = ltrim($node->prefix->toString(), '\\');
-
-            foreach ($node->uses as $use_object) {
-                $fqcn = $use_object->name->toString();
-                if (empty($fqcn)) {
-                    continue;
-                }
-
-                // some have invalid leading \ in them, we need to remove first.
-                $fqcn = $fqcn_prefix . '\\' . ltrim($fqcn, '\\');
-                $fqcn = preg_replace('/^namespace\\\\/', $this->useNamespace . '\\', $fqcn, 1);
-
-                if (! empty($use_object->alias->name)) {
-                    $this->useStatements[ $use_object->alias->name ] = $fqcn;
-                } else {
-                    $this->useStatements[ $use_object->name->getLast() ] = $fqcn;
-                }
+            foreach ($node->uses as $use) {
+                $this->imports[$use->getAlias()->toString()] = $node->prefix->toString() . '\\' . $use->name->toString();
             }
 
             return null;
         }
-        // end of visitor.php duplicate code.
+
+        if ($node instanceof UseItem) {
+            // the items of a group are visited after it, without the prefix.
+            $this->imports[$node->getAlias()->toString()] ??= $node->name->toString();
+
+            return null;
+        }
 
         // "return apply_filters" will assign the phpdoc to the return instead of the apply_filters, so we need to store it
         // "$var = apply_filters" directly after a function declaration
@@ -203,7 +150,7 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         // the call may lack the hook name, or be a first-class callable.
         $name = CallArgument::find($node->args, $name_position, $name_param);
         $hook_name = $name === null ? null : $this->getHookName($name);
-        if (! $hook_name) {
+        if ($hook_name === null || $hook_name === '') {
             if ($kind !== null && $name instanceof Variable && is_string($name->name) && isset($this->literals[ $name->name ])) {
                 HookRegistry::addGuess($this->literals[ $name->name ]);
             }
@@ -284,7 +231,7 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         try {
             $doc_block = phpDocumentor\Reflection\DocBlockFactory::createInstance()->create(
                 $doc->getText(),
-                new phpDocumentor\Reflection\Types\Context($this->useNamespace, $this->useStatements),
+                new phpDocumentor\Reflection\Types\Context($this->namespace, $this->imports),
             );
         } catch (\RuntimeException|\InvalidArgumentException $e) {
             return null;
