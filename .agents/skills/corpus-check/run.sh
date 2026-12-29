@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Usage: run.sh <plugin checkout> <output dir>
-set -u
+set -u -o pipefail
 
 [ $# -eq 2 ] || { echo "Usage: $0 <plugin checkout> <output dir>" >&2; exit 64; }
 checkout=$(cd "$1" && pwd -P) || exit
@@ -10,7 +10,12 @@ mkdir -p "$2" && out=$(cd "$2" && pwd -P) || exit
 corpus=${PSALM_WP_CORPUS:-${XDG_CACHE_HOME:-$HOME/.cache}/psalm-plugin-wordpress-corpus}
 mkdir -p "$corpus" && corpus=$(cd "$corpus" && pwd -P) || exit
 
-: > "$out/issues.txt"
+# The paths go into the XML config and into patterns unescaped.
+case $checkout$out$corpus in
+    *[!A-Za-z0-9_./-]*) echo "Unsupported character in a path: $checkout $out $corpus" >&2; exit 1 ;;
+esac
+
+: > "$out/issues.txt" || exit
 status=0
 while read -r repo sha; do
     name=${repo#*/}
@@ -69,6 +74,6 @@ johnbillion/user-switching d2f40d5c4f9fcaad3a4c3f08b7f8d5be488ff34f
 WordPress/wordpress-importer 2fd6589b4db2e1551ea7826f1ebe2dcc3db9f362
 EOF
 
-LC_ALL=C sort -o "$out/issues.txt" "$out/issues.txt"
-sed -E 's/^[^:]*:[0-9]+ ([A-Za-z]+):.*/\1/' "$out/issues.txt" | LC_ALL=C sort | uniq -c | LC_ALL=C sort -k1,1nr -k2 > "$out/types.txt"
+LC_ALL=C sort -o "$out/issues.txt" "$out/issues.txt" || exit
+sed -E 's/^[^:]*:[0-9]+ ([A-Za-z]+):.*/\1/' "$out/issues.txt" | LC_ALL=C sort | uniq -c | LC_ALL=C sort -k1,1nr -k2 > "$out/types.txt" || exit
 exit $status

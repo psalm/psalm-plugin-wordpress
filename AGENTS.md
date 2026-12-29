@@ -32,11 +32,13 @@ there. Don't hide a problem with a suppression or a baseline entry.
 
 ## Psalm traps
 
-- Stubs load in order and the last one wins. A redeclared function or method replaces the php-stubs one as a whole,
-  types and taint annotations included (#95, #101, #102, #103). Start from the upstream docblock of the newest stubs and
-  change only what is wrong. Other methods of a redeclared class stay.
-- Psalm ignores an inline `@var` inside `define()`: the constant is `mixed`. Use `/** @var bool */ const NAME = true;`
-  (#91). A constant that a site configures needs a general type, or correct conditions on it are reported.
+- Stubs load in order and the last one wins. A redeclared function or method replaces the types of the php-stubs one as
+  a whole. A function loses its taint annotations too, a method may keep them, so restate what you need and check the
+  result (#95, #101, #102, #103). Start from the upstream docblock of the newest stubs and change only what is wrong.
+  Other methods of a redeclared class stay.
+- Psalm ignores an inline `@var` inside `define()`: the constant gets the type inferred from the value, which is `mixed`
+  for the `$x = ...` form of `stubs/globals.php`. Use `/** @var bool */ const NAME = true;` (#91). A constant that a
+  site configures needs a general type, or correct conditions on it are reported.
 - `@property` tags of a stub class seal it, so undocumented magic properties are reported. `@psalm-no-seal-properties`
   reopens it (#92: plugins add `$wpdb->my_table`).
 - Stub bodies are empty, so Psalm can't see that a method writes a property. It keeps the narrowed type across the call
