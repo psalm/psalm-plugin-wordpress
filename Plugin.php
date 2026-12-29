@@ -573,11 +573,11 @@ final class Plugin implements
             $preg_hook_name = preg_quote($normalized_dynamic_hook_name, '/');
             // dot for dynamic hook names, e.g. load-edit.php
             // may contain a variable if the hook name is dynamic too.
-            if (preg_match('/^' . str_replace('\{\$abc\}', '({\$)?[\w:>.[\]\'$\/-]*}?', $preg_hook_name) . '$/', $hook_name) === 1) {
+            if (preg_match('/^' . str_replace('\{\$abc\}', '({\$)?[\w:>.[\]\'$\/@-]+}?', $preg_hook_name) . '$/', $hook_name) === 1) {
                 return static::$hooks[ $hook_name ] = static::$hooks[ $dynamic_hook_name ];
             }
 
-            // e.g. a class name: it can be this hook, or an unrelated one.
+            // e.g. a class name or an empty string: it can be this hook, or an unrelated one.
             if (preg_match('/^' . str_replace('\{\$abc\}', '.*', $preg_hook_name) . '$/s', $hook_name) === 1) {
                 $unsure_match ??= [
                     'hook_type' => static::$hooks[ $dynamic_hook_name ]['hook_type'],
@@ -857,6 +857,7 @@ final class Plugin implements
 
         // we must slice, to get the number of params matching the number of args, so it will report an error if the number is wrong.
         $hook_types = array_slice($hook_types, 0, $num_args);
+        $has_all_params = count($hook_types) === $num_args;
         if ($minimum_invoke_args === null) {
             $num_args = null;
         }
@@ -909,7 +910,8 @@ final class Plugin implements
             $callable_types = [ new TCallable(null, $is_action ? null : $return_type) ];
             // the params of a closure take their types from the hook. Psalm does not check the return type of a string against a union.
             if ($callback instanceof Expr\Closure || $callback instanceof Expr\ArrowFunction) {
-                $callable_types[] = new TCallable([ ...$hook_params, new FunctionLikeParameter('params', false, Type::getMixed(), is_variadic: true) ], $return_type);
+                $other_params = $has_all_params ? [] : [ new FunctionLikeParameter('params', false, Type::getMixed(), is_variadic: true) ];
+                $callable_types[] = new TCallable([ ...$hook_params, ...$other_params ], $return_type);
             }
         } else {
             $args_type = $max_params === 0 || $min_args >= $max_params ? Type::getInt(false, $max_params) : new Union([ new TIntRange($min_args, $max_params) ]);

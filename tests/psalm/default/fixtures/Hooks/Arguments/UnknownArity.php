@@ -11,7 +11,7 @@ function unknown_arity_replay( array $args ): void {
 
 // WordPress passes no more than accepted_args
 add_action( 'post_updated', function ( ...$ids ): void {
-	echo (string) $ids[0];
+	echo $ids[0];
 }, 10, 1 );
 
 // only do_action() passes an empty string instead of no arguments

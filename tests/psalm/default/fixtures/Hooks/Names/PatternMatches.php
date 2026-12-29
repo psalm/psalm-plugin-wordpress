@@ -11,7 +11,10 @@ function label(): string {
 	return apply_filters( "pattern_matches_label{$suffix}", 'Post' );
 }
 
-add_filter( 'pattern_matches_label', fn( $label ) => trim( $label ) );
+add_filter( 'pattern_matches_label', fn( string $label, int $id ): string => $label . $id, 10, 2 );
+
+// the id of a script module matches script_module_data_{$module_id} of the core
+add_filter( 'script_module_data_@wordpress/interactivity', fn( $data ) => array_merge( $data, [ 'cart' => true ] ) );
 
 // a class name matches get_{$taxonomy} of the core
 function cost(): int {
