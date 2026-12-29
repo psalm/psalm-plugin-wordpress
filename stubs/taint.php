@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Taint annotations of WordPress functions.
+ * Taint annotations of WordPress functions and methods.
  *
  * A later stub replaces the earlier declaration as a whole, so the types of wordpress-stubs are repeated here.
  * Without @psalm-flow Psalm drops every taint of the value, not only the escaped ones. @psalm-taint-specialize
@@ -108,3 +108,112 @@ function sanitize_text_field($str) {}
  * @psalm-flow ($pairs, $atts) -> return
  */
 function shortcode_atts($pairs, $atts, $shortcode = '') {}
+
+/**
+ * @param string|array $data
+ * @return string|array
+ * @psalm-taint-escape sql
+ * @psalm-taint-specialize
+ * @psalm-flow ($data) -> return
+ */
+function esc_sql($data) {}
+
+class WP_REST_Request
+{
+    /**
+     * @param string $key
+     * @return string|null
+     * @psalm-taint-source input
+     */
+    public function get_header($key) {}
+
+    /**
+     * @param string $key
+     * @return mixed|null
+     * @phpstan-template TOffset of key-of<T>
+     * @phpstan-param TOffset $key
+     * @phpstan-return T[TOffset]|null
+     * @psalm-taint-source input
+     */
+    public function get_param($key) {}
+
+    /**
+     * @return array
+     * @phpstan-return T
+     * @psalm-taint-source input
+     */
+    public function get_params() {}
+
+    /**
+     * @return array
+     * @psalm-taint-source input
+     */
+    public function get_url_params() {}
+
+    /**
+     * @return array
+     * @psalm-taint-source input
+     */
+    public function get_query_params() {}
+
+    /**
+     * @return array
+     * @psalm-taint-source input
+     */
+    public function get_body_params() {}
+
+    /**
+     * @return array
+     * @psalm-taint-source input
+     */
+    public function get_json_params() {}
+}
+
+class wpdb
+{
+    /**
+     * @param string $query
+     * @return int|bool
+     * @psalm-taint-sink sql $query
+     */
+    public function query($query) {}
+
+    /**
+     * @param string|null $query
+     * @param int $x
+     * @param int $y
+     * @return string|null
+     * @psalm-taint-sink sql $query
+     */
+    public function get_var($query = null, $x = 0, $y = 0) {}
+
+    /**
+     * @param string|null $query
+     * @param string $output
+     * @param int $y
+     * @return array|object|null|void
+     * @phpstan-param 'OBJECT'|'ARRAY_A'|'ARRAY_N' $output
+     * @phpstan-param int<0, max> $y
+     * @phpstan-return null|void|($output is 'ARRAY_A' ? array<array-key, mixed> : ($output is 'ARRAY_N' ? list<mixed> : \stdClass))
+     * @psalm-taint-sink sql $query
+     */
+    public function get_row($query = null, $output = \OBJECT, $y = 0) {}
+
+    /**
+     * @param string|null $query
+     * @param int $x
+     * @return array
+     * @psalm-taint-sink sql $query
+     */
+    public function get_col($query = null, $x = 0) {}
+
+    /**
+     * @param string $query
+     * @param string $output
+     * @return array|object|null
+     * @phpstan-param 'OBJECT'|'OBJECT_K'|'ARRAY_A'|'ARRAY_N' $output
+     * @phpstan-return null|($output is 'ARRAY_A' ? list<array<array-key, mixed>> : ($output is 'ARRAY_N' ? list<array<int, mixed>> : ($output is 'OBJECT_K' ? array<array-key, \stdClass> : list<\stdClass>)))
+     * @psalm-taint-sink sql $query
+     */
+    public function get_results($query = null, $output = \OBJECT) {}
+}
