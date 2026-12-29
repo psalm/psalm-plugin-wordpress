@@ -3,7 +3,6 @@
 <psalm
     xmlns="https://getpsalm.org/schema/config"
     errorLevel="1"
-    findUnusedCode="false"
     ensureOverrideAttribute="false"
     loadLibraryPlugins="false"
     allFunctionsGlobal="true"
