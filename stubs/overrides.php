@@ -45,7 +45,8 @@ class wpdb
     /**
      * @param string $query
      * @param array<scalar|null>|scalar|null ...$args
-     * @return string
+     * @return string|null
+     * @psalm-ignore-nullable-return
      * @psalm-taint-specialize
      * @psalm-flow ($query) -> return
      */
@@ -56,11 +57,9 @@ class wpdb
 // more properties than the tags name.
 
 /** @psalm-no-seal-properties */
-#[\AllowDynamicProperties]
 class WP_List_Table {}
 
 /** @psalm-no-seal-properties */
-#[\AllowDynamicProperties]
 class WP_Object_Cache {}
 
 /**
@@ -157,3 +156,35 @@ function is_wp_error($error): bool {}
  * @return array<array-key, mixed>
  */
 function wp_parse_args($args, $defaults = []) {}
+
+// The WordPress 7 stubs reject arguments that WordPress accepts: the query variable of a custom taxonomy, the `string`
+// of plugins_url(), the `int` post ID of a hook, and 'Or'.
+
+/**
+ * @param array<array-key, mixed>|string|null $args
+ * @return ($args is array{fields: 'ids'|'id=>parent', ...} ? array<int, int> : array<int, WP_Post>)
+ */
+function get_posts($args = null) {}
+
+function wp_register_script(string $handle, string|false $src, array $deps = [], string|bool|null $ver = false, array|bool $args = []): bool {}
+
+function wp_list_filter(array $input_list, array $args = [], string $operator = 'and'): array {}
+
+function delete_comment_meta(int $comment_id, string $meta_key, mixed $meta_value = ''): bool {}
+
+function delete_post_meta(int $post_id, string $meta_key, mixed $meta_value = ''): bool {}
+
+function delete_term_meta(int $term_id, string $meta_key, mixed $meta_value = ''): bool {}
+
+function delete_user_meta(int $user_id, string $meta_key, mixed $meta_value = ''): bool {}
+
+/**
+ * The other keys depend on `error`, but Psalm does not find that out from `! empty( $upload['error'] )`.
+ *
+ * @param string $name
+ * @param null $deprecated
+ * @param string $bits
+ * @param string|null $time
+ * @return array{error: non-falsy-string|false, type: string|false, ...<string, non-empty-string>}
+ */
+function wp_upload_bits($name, $deprecated, $bits, $time = null) {}

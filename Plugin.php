@@ -128,7 +128,13 @@ final class Plugin implements
 
             StubDocblockHandler::$stubFiles = array_fill_keys($vendor_stubs, true);
             $registration->registerHooksFromClass(StubDocblockHandler::class);
-            Config::getInstance()->globals += Globals::TYPES;
+            // only what WordPress sets before it loads must-use plugins
+            Config::getInstance()->globals += [
+                '$table_prefix' => 'string',
+                '$wp_filter' => 'array<string, WP_Hook>',
+                '$wp_version' => 'string',
+                '$wpdb' => 'wpdb',
+            ];
             class_exists(WpdbStateHandler::class); // registration does not autoload
             $registration->registerHooksFromClass(WpdbStateHandler::class);
 
@@ -257,8 +263,9 @@ final class Plugin implements
             $wp_cli . 'wp-cli-stubs.php',
             $wp_cli . 'wp-cli-commands-stubs.php',
             $wp_cli . 'wp-cli-i18n-stubs.php',
+            $wp_cli . 'wp-cli-tools-stubs.php',
             // optional
-            ...(InstalledVersions::isInstalled($tests_stubs) ? [ self::getPackageDir($tests_stubs) . DIRECTORY_SEPARATOR . 'wordpress-tests-stubs.php' ] : []),
+            ...(InstalledVersions::isInstalled($tests_stubs) ? [ self::getPackageDir($tests_stubs) . DIRECTORY_SEPARATOR . 'wordpress-tests-stubs.php', __DIR__ . '/stubs/test-library.php' ] : []),
         ];
     }
 

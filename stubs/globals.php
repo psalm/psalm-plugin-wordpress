@@ -46,7 +46,7 @@ const WP_DEBUG = true,
 /** @var bool|null */
 const WP_DEBUG_DISPLAY = true;
 
-/** @var bool|string */
+/** @var bool|non-falsy-string */
 const WP_DEBUG_LOG = true;
 
 /** @var bool|int */

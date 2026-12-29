@@ -18,7 +18,7 @@ assertType( '3600', $hour );
 assertType( '8191', $ep_all );
 assertType( '1125899906842624', $petabyte );
 assertType( '1.2089258196146292E+24', $yottabyte );
-assertType( 'bool|string', $debug_log );
+assertType( 'bool|non-falsy-string', $debug_log );
 assertType( 'bool|null', $debug_display );
 assertType( 'string', $abspath );
 
