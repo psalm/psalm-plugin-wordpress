@@ -378,7 +378,7 @@ final class Plugin implements
         // variable or 'foo' . $bar variable hook name
         // "foo_{$my_var}_bar" is the wp-hooks-generator style, we need to mimic.
         if ($arg instanceof Variable) {
-            return '{$' . $arg->name . '}';
+            return is_string($arg->name) ? '{$' . $arg->name . '}' : null;
         }
 
         if ($arg instanceof PhpParser\Node\Scalar\InterpolatedString) {
@@ -423,7 +423,7 @@ final class Plugin implements
 
         if ($arg instanceof PhpParser\Node\Expr\StaticCall) {
             if (! $arg->name instanceof PhpParser\Node\Identifier) {
-                throw new \UnexpectedValueException('Unsupported dynamic hook name with name type ' . get_class($arg->name) . ' on line ' . $arg->getStartLine(), 0);
+                return null;
             }
 
             // hook name with Foo:bar().
@@ -435,7 +435,7 @@ final class Plugin implements
             // need to check recursively.
             $temp = static::getDynamicHookName($arg->class);
             if (is_null($temp)) {
-                throw new \UnexpectedValueException('Unsupported dynamic hook name with class type ' . get_class($arg->class) . ' on line ' . $arg->getStartLine(), 0);
+                return null;
             }
 
             $append_method_call = '()';
@@ -444,13 +444,13 @@ final class Plugin implements
 
         if ($arg instanceof PhpParser\Node\Expr\PropertyFetch || $arg instanceof PhpParser\Node\Expr\MethodCall) {
             if (! $arg->name instanceof PhpParser\Node\Identifier) {
-                throw new \UnexpectedValueException('Unsupported dynamic hook name with name type ' . get_class($arg->name) . ' on line ' . $arg->getStartLine(), 0);
+                return null;
             }
 
             // need to check recursively.
             $temp = static::getDynamicHookName($arg->var);
             if (is_null($temp)) {
-                throw new \UnexpectedValueException('Unsupported dynamic hook name with var type ' . get_class($arg->var) . ' on line ' . $arg->getStartLine(), 0);
+                return null;
             }
 
             $append_method_call = $arg instanceof PhpParser\Node\Expr\MethodCall ? '()' : '';
@@ -464,18 +464,18 @@ final class Plugin implements
         }
 
         if ($arg instanceof PhpParser\Node\Expr\ArrayDimFetch) {
-            $key_hook_name = static::getDynamicHookName($arg->dim);
+            $key_hook_name = $arg->dim === null ? null : static::getDynamicHookName($arg->dim);
             if (is_null($key_hook_name)) {
-                throw new \UnexpectedValueException('Unsupported dynamic hook name with key type ' . get_class($arg->dim) . ' on line ' . $arg->getStartLine(), 0);
+                return null;
             }
 
             // need to check recursively.
             $temp = static::getDynamicHookName($arg->var);
             if (is_null($temp)) {
-                throw new \UnexpectedValueException('Unsupported dynamic hook name with var type ' . get_class($arg->var) . ' on line ' . $arg->getStartLine(), 0);
+                return null;
             }
 
-            if ($key_hook_name[0] === '{') {
+            if (str_starts_with($key_hook_name, '{')) {
                 $key = trim($key_hook_name, '{}');
             } elseif (is_numeric($key_hook_name)) {
                 $key = $key_hook_name;
@@ -492,9 +492,8 @@ final class Plugin implements
             return '{$variable}';
         }
 
-        // other types not supported yet
-        // add handling if encountered @todo.
-        throw new \UnexpectedValueException('Unsupported dynamic hook name with type ' . get_class($arg) . ' on line ' . $arg->getStartLine(), 0);
+        // null: the name is unknown, the call is not checked.
+        return null;
     }
 
     /**
@@ -616,6 +615,10 @@ final class Plugin implements
             // there are custom implementations of "deprecated_hook", e.g. for "wcs", so we need to preg match it.
             $hook_type = null;
         } else {
+            return;
+        }
+
+        if ($event->getExpr()->isFirstClassCallable()) {
             return;
         }
 
@@ -995,11 +998,8 @@ final class Plugin implements
                     }
                     $hook_types = [];
                 } else {
-                    // should never happen, since we always assume "mixed" as default already and apply_filters must have at least 1 arg which is the value that is filtered
-                    // this might be worth to debug, if anybody ever encounters this.
-                    throw new \UnexpectedValueException('You found a bug for hook "' . $hook_name . '". Please open an issue with a code sample on https://github.com/psalm/psalm-plugin-wordpress', 0);
-
-                    // alternatively, add_filter could handle it as mixed, by setting $hook_types to [ Type::getMixed() ].
+                    // apply_filters without a value registers a filter with no types.
+                    $hook_types = [ Type::getMixed() ];
                 }
             }
         } else {
@@ -1130,6 +1130,10 @@ final class Plugin implements
         $call_args = $event->getCallArgs();
 
         // only apply_filters left to handle.
+        if (! isset($call_args[0])) {
+            return null;
+        }
+
         if (! $call_args[0]->value instanceof String_) {
             $statements_source = $event->getStatementsSource();
             try {
@@ -1151,7 +1155,7 @@ final class Plugin implements
             } else {
                 $hook_name = static::getDynamicHookName($call_args[0]->value);
                 if (is_null($hook_name) && ! $potential_hook_name) {
-                    return static::getTypeFromArg($call_args[1]->value, $event->getContext(), $event->getStatementsSource());
+                    return isset($call_args[1]) ? static::getTypeFromArg($call_args[1]->value, $event->getContext(), $event->getStatementsSource()) : null;
                 }
 
                 if ($potential_hook_name) {
@@ -1181,7 +1185,7 @@ final class Plugin implements
             return $hook['types'][0];
         } else {
             // unknown due to lack of PHPDoc.
-            return static::getTypeFromArg($call_args[1]->value, $event->getContext(), $event->getStatementsSource());
+            return isset($call_args[1]) ? static::getTypeFromArg($call_args[1]->value, $event->getContext(), $event->getStatementsSource()) : null;
         }
     }
 
@@ -1465,11 +1469,24 @@ final class HookNodeVisitor extends PhpParser\NodeVisitorAbstract
                     $hook_index = 0;
                 }
             } elseif (preg_match('/_deprecated_hook$/', (string) $node->name) === 1) {
+                $hook_type = 'deprecated';
+            } else {
+                return null;
+            }
+
+            // the call may lack the hook name, or be a first-class callable.
+            $name_arg = $node->args[ $hook_index ] ?? null;
+            if (! $name_arg instanceof Arg) {
+                $this->last_doc = null;
+                return null;
+            }
+
+            if ($hook_type === 'deprecated') {
                 // ignore dynamic hooks.
-                if ($node->args[0]->value instanceof String_) {
-                    $hook_name = $node->args[0]->value->value;
+                if ($name_arg->value instanceof String_) {
+                    $hook_name = $name_arg->value->value;
                 } else {
-                    $hook_name = Plugin::getDynamicHookName($node->args[0]->value);
+                    $hook_name = Plugin::getDynamicHookName($name_arg->value);
                 }
 
                 if (! $hook_name) {
@@ -1486,17 +1503,15 @@ final class HookNodeVisitor extends PhpParser\NodeVisitorAbstract
                     'deprecated' => true,
                 ];
                 return null;
-            } else {
-                return null;
             }
 
             $types = [];
             $override_num_args_from_docblock = false;
             if ($hook_type === 'cron-action') {
-                if ($node->args[ $hook_index ]->value instanceof String_) {
-                    $hook_name = $node->args[ $hook_index ]->value->value;
+                if ($name_arg->value instanceof String_) {
+                    $hook_name = $name_arg->value->value;
                 } else {
-                    $hook_name = Plugin::getDynamicHookName($node->args[ $hook_index ]->value);
+                    $hook_name = Plugin::getDynamicHookName($name_arg->value);
                 }
 
                 if (! $hook_name) {
@@ -1547,10 +1562,10 @@ final class HookNodeVisitor extends PhpParser\NodeVisitorAbstract
                 // since it's just a regular action and we don't need to differentiate anymore now.
                 $hook_type = 'action';
             } else {
-                if ($node->args[0]->value instanceof String_) {
-                    $hook_name = $node->args[0]->value->value;
+                if ($name_arg->value instanceof String_) {
+                    $hook_name = $name_arg->value->value;
                 } else {
-                    $hook_name = Plugin::getDynamicHookName($node->args[0]->value);
+                    $hook_name = Plugin::getDynamicHookName($name_arg->value);
                 }
 
                 if (! $hook_name) {
