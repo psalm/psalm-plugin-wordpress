@@ -1110,6 +1110,12 @@ final class HookNodeVisitor extends PhpParser\NodeVisitorAbstract
     /** @var list<array{name: string, hook_type: string, types: ?list<Union>, deprecated: bool}> */
     public $hooks = [];
 
+    /** @var array<string, array{string, bool}> hook type and deprecation of the names a variable probably holds */
+    public array $guesses = [];
+
+    /** @var array<string, string> the last literal assigned to a variable, in any scope */
+    private array $literals = [];
+
     /**
      * @var int
      */
@@ -1255,6 +1261,10 @@ final class HookNodeVisitor extends PhpParser\NodeVisitorAbstract
             $this->last_doc = null;
         }
 
+        if ($node instanceof Assign && $node->var instanceof Variable && is_string($node->var->name) && $node->expr instanceof String_) {
+            $this->literals[ $node->var->name ] = $node->expr->value;
+        }
+
         if (! $node instanceof FuncCall || ! $node->name instanceof Name) {
             return null;
         }
@@ -1273,11 +1283,15 @@ final class HookNodeVisitor extends PhpParser\NodeVisitorAbstract
         // the call may lack the hook name, or be a first-class callable.
         $name = CallArgument::find($node->args, $name_position, $name_param);
         $hook_name = $name === null ? null : $this->getHookName($name);
+        $is_deprecated = str_contains($function, '_deprecated');
         if (! $hook_name) {
+            if ($hook_type !== '' && $name instanceof Variable && is_string($name->name) && isset($this->literals[ $name->name ])) {
+                $this->guesses[ $this->literals[ $name->name ] ] = [ $hook_type, $is_deprecated ];
+            }
+
             return null;
         }
 
-        $is_deprecated = str_contains($function, '_deprecated');
         $types = $hook_type === '' ? [] : $this->getArgumentTypes($node, $args_position, $name_param === 'hook');
         if ($hook_type !== '' && $doc !== null) {
             // quick and dirty.
