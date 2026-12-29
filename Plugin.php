@@ -46,6 +46,7 @@ use Psalm\Type\Atomic;
 use Psalm\Type\Atomic\TCallable;
 use Psalm\Type\Atomic\TIntRange;
 use Psalm\Type\Union;
+use PsalmWordPress\Handler\ShortcodeTaint;
 use SimpleXMLElement;
 
 /**
@@ -94,6 +95,10 @@ final class Plugin implements
         // if useDefaultStubs is not set or set to anything except false, we want to load the stubs included in this plugin.
         if (! isset($config->useDefaultStubs['value']) || (string) $config->useDefaultStubs['value'] !== 'false') {
             array_map([ $registration, 'addStubFile' ], $this->getStubFiles());
+
+            // needs the escapes of the stubs; registerHooksFromClass() doesn't autoload
+            class_exists(ShortcodeTaint::class);
+            $registration->registerHooksFromClass(ShortcodeTaint::class);
         }
 
         // if useDefaultHooks is not set or set to anything except false, we want to load the hooks included in this plugin.
@@ -225,6 +230,8 @@ final class Plugin implements
             self::getVendorDir('vendor/php-stubs/wp-cli-stubs') . '/wp-cli-i18n-stubs.php',
             __DIR__ . '/stubs/globals.php',
             __DIR__ . '/stubs/overrides.php',
+            // last: it replaces the declarations of wordpress-stubs
+            __DIR__ . '/stubs/taint.php',
         ];
     }
 
