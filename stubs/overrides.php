@@ -46,6 +46,8 @@ class wpdb
      * @param string $query
      * @param array<scalar|null>|scalar|null ...$args
      * @return string
+     * @psalm-taint-specialize
+     * @psalm-flow ($query) -> return
      */
     public function prepare($query, ...$args) {}
 }

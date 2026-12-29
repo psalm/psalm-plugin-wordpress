@@ -15,7 +15,7 @@ This [Psalm](https://psalm.dev/) plugin provides all WordPress and WP CLI stubs,
 - [x] Types for `apply_filters` return values.
 - [x] Types for `add_filter` / `add_action`, where a callback without parameters is accepted if `accepted_args` is not passed
 - [x] Types for `wp_list_pluck` return values.
-- [x] Taint analysis for shortcodes and escaping functions
+- [x] Taint analysis for shortcodes, escaping functions, REST requests and `$wpdb`
 - [x] Configuration options to use your own stubs
 
 ## Installation
@@ -161,7 +161,7 @@ Some plugins load their files with `require` or `include` and not with Composer,
 
 ## Taint analysis
 
-Psalm's [taint analysis](https://psalm.dev/docs/security_analysis/) follows user input to the places where it's dangerous, for example to find XSS. It runs by default, unless `runTaintAnalysis` is `false` in `psalm.xml` or you pass `--no-taint-analysis`. This plugin tells it about shortcodes and the WordPress escaping functions.
+Psalm's [taint analysis](https://psalm.dev/docs/security_analysis/) follows user input to the places where it's dangerous, for example to find XSS and SQL injection. It runs by default, unless `runTaintAnalysis` is `false` in `psalm.xml` or you pass `--no-taint-analysis`. This plugin tells it about shortcodes, REST requests, `$wpdb` and the WordPress escaping functions.
 
 For `add_shortcode( $tag, $callback )`:
 
@@ -169,6 +169,13 @@ For `add_shortcode( $tag, $callback )`:
 * The `$content` parameter is user input too, but printing it as HTML is accepted.
 * WordPress prints what the callback returns, so HTML and quotes must not reach it.
 * `shortcode_atts()` keeps the taint of its arguments, also through `extract()`.
+
+For REST requests and `$wpdb`:
+
+* These `WP_REST_Request` methods return user input: `get_param()`, `get_params()`, `get_query_params()`, `get_body_params()`, `get_json_params()`, `get_url_params()` and `get_header()`.
+* The query string of `$wpdb->query()`, `get_results()`, `get_row()`, `get_var()` and `get_col()` must not contain user input.
+* `$wpdb->prepare()` protects the values you pass for the placeholders. It doesn't protect the query string.
+* `wp_unslash()` keeps the taint of its argument.
 
 The escaping functions remove these kinds of taint. The rest stays: `esc_url()` doesn't protect against SSRF, and `sanitize_text_field()` keeps quotes.
 
@@ -179,6 +186,7 @@ The escaping functions remove these kinds of taint. The rest stays: `esc_url()` 
 | `wp_kses()`, `wp_kses_post()` | `html`, `has_quotes` |
 | `sanitize_text_field()` | `html`, `header` |
 | `shortcode_atts()` | `extract` |
+| `esc_sql()` | `sql`, which is only safe inside quotes |
 
 All of this needs the [default stubs](#default-wordpress-stubs): `useDefaultStubs` set to `false` turns the taint support of this plugin off.
 
@@ -199,11 +207,26 @@ Returning `'<span>' . esc_html( $atts['append'] ) . '</span>'` fixes it.
 
 Psalm reports this at the callback argument of `add_shortcode()`, not at the `return`, so a `@psalm-suppress` belongs on the `add_shortcode()` call.
 
+```php
+function get_posts_of( WP_REST_Request $request, wpdb $wpdb ): void {
+	$author = (string) $request->get_param( 'author' );
+
+	// TaintedSql: a visitor can send ?author=0 OR 1=1
+	$wpdb->get_results( "SELECT * FROM $wpdb->posts WHERE post_author = " . $author );
+}
+```
+
+Passing `$wpdb->prepare( "SELECT * FROM $wpdb->posts WHERE post_author = %d", $author )` as the query fixes it.
+
 ### Limits
 
 * `wp_kses()` and `wp_kses_post()` in an HTML attribute aren't reported, although the markup they allow can break out of it.
 * Printing `$content` isn't reported, because WordPress filters the content of authors who may not write any HTML. This includes printing it in an HTML attribute, which isn't safe.
 * Callbacks Psalm can't resolve aren't analysed, including `array( static::class, 'method' )` and `'self::method'`.
+* `esc_sql()` without quotes around the value isn't reported, although it doesn't protect there.
+* `$wpdb->prepare()` adds no quotes around numbered or formatted string placeholders such as `%1$s` and `%5s`, so put quotes around them in the query. Psalm doesn't report it if you don't.
+* `$request['id']`, `get_body()`, `get_file_params()` and `get_headers()` aren't treated as user input.
+* `$wpdb` is only checked where Psalm knows it's a `wpdb`. After `global $wpdb;` add `/** @var wpdb $wpdb */`.
 
 ## Interested in contributing?
 

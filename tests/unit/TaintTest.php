@@ -95,6 +95,80 @@ class TaintTest extends BaseTestCase
             'echo sanitize_text_field( (string) $_GET["u"] );',
             ['TaintedTextWithQuotes'],
         ];
+
+        $function = static fn(string $body): string => "function f( WP_REST_Request \$r, wpdb \$wpdb ): void { $body }";
+        $sql = ['TaintedSql'];
+        $archive = static fn(string $query): string => $function(
+            "\$cats = (string) \$r->get_param( 'cats' ); \$wpdb->get_results( $query );",
+        );
+
+        yield 'CVE-2025-7670' => [
+            $archive('"SELECT ID FROM $wpdb->posts WHERE ID IN (" . $cats . ")"'),
+            $sql,
+        ];
+        yield 'CVE-2025-7670 prepared' => [
+            $archive('$wpdb->prepare( "SELECT ID FROM $wpdb->posts WHERE ID IN (%s)", $cats )'),
+            [],
+        ];
+        yield 'tainted query string through prepare()' => [
+            $function('$wpdb->query( $wpdb->prepare( "SELECT * FROM t ORDER BY " . (string) $_GET["o"] . " LIMIT %d", 1 ) );'),
+            $sql,
+        ];
+        yield 'prepare() calls are independent' => [
+            $function('$wpdb->prepare( (string) $_GET["q"] ); $wpdb->query( $wpdb->prepare( "SELECT %d", 1 ) );'),
+            [],
+        ];
+
+        $sources = [
+            'get_param()' => '$r->get_param( "a" )',
+            'get_params()' => '$r->get_params()["a"]',
+            'get_query_params()' => '$r->get_query_params()["a"]',
+            'get_body_params()' => '$r->get_body_params()["a"]',
+            'get_json_params()' => '$r->get_json_params()["a"]',
+            'get_url_params()' => '$r->get_url_params()["a"]',
+            'get_header()' => '$r->get_header( "a" )',
+        ];
+        foreach ($sources as $name => $source) {
+            yield "source $name" => [$function("\$wpdb->query( 'SELECT ' . (string) $source );"), $sql];
+        }
+
+        foreach (['query', 'get_results', 'get_row', 'get_var', 'get_col'] as $sink) {
+            yield "sink $sink()" => [$function("\$wpdb->$sink( (string) \$_GET['q'] );"), $sql];
+        }
+
+        $name = '$name = sanitize_text_field( (string) $r->get_param( "name" ) );';
+        yield 'sanitize_text_field() inside quotes in a query' => [
+            $function($name . ' $wpdb->query( "SELECT * FROM t WHERE a = \'" . $name . "\'" );'),
+            $sql,
+        ];
+        yield 'sanitize_text_field() through prepare()' => [
+            $function($name . ' $wpdb->query( $wpdb->prepare( "SELECT * FROM t WHERE a = %s", $name ) );'),
+            [],
+        ];
+        yield 'quoted esc_sql()' => [
+            $function(<<<'PHP'
+                $wpdb->query( "SELECT * FROM t WHERE a = '" . (string) esc_sql( (string) $_GET["a"] ) . "'" );
+                $wpdb->query( "SELECT * FROM t WHERE a IN ('" . implode( "','", (array) esc_sql( (array) $_GET["b"] ) ) . "')" );
+                PHP),
+            [],
+        ];
+        yield 'wp_unslash() keeps the taint' => [
+            $function('$wpdb->query( "SELECT * FROM t WHERE a = \'" . (string) wp_unslash( $_GET["a"] ) . "\'" );'),
+            $sql,
+        ];
+        yield 'esc_sql() keeps the other taints' => [
+            'echo (string) esc_sql( (string) $_GET["a"] );',
+            ['TaintedHtml', 'TaintedTextWithQuotes'],
+        ];
+        yield 'insert(), update() and delete()' => [
+            $function(<<<'PHP'
+                $data = [ 'a' => (string) $_GET['a'] ];
+                $wpdb->insert( 't', $data );
+                $wpdb->update( 't', $data, $data );
+                $wpdb->delete( 't', $data );
+                PHP),
+            [],
+        ];
     }
 
     /**
@@ -116,6 +190,38 @@ class TaintTest extends BaseTestCase
                     /** @psalm-check-type-exact $atts = array{x?: mixed, ...<array-key, mixed>} */
                     if ( $atts ) {}
                 }',
+        ];
+        yield 'request' => [
+            'code' => '<?php
+                /** @param WP_REST_Request<array{id: int}> $r */
+                function f( WP_REST_Request $r ): void {
+                    $param = $r->get_param( "id" );
+                    $offset = $r["id"];
+                    $params = $r->get_params();
+                    $url = $r->get_url_params();
+                    $header = $r->get_header( "a" );
+                    /** @psalm-check-type-exact $param = int|null */
+                    /** @psalm-check-type-exact $offset = int|null */
+                    /** @psalm-check-type-exact $params = array{id: int} */
+                    /** @psalm-check-type-exact $url = array<array-key, mixed> */
+                    /** @psalm-check-type-exact $header = null|string */
+                }
+                $new = new WP_REST_Request();',
+            'assertions' => ['$new===' => 'WP_REST_Request<array<string, mixed>>'],
+        ];
+        yield 'wpdb and esc_sql()' => [
+            'code' => '<?php
+                $wpdb = new wpdb( "", "", "", "" );
+                $query = $wpdb->query( "SELECT 1" );
+                $var = $wpdb->get_var();
+                $col = $wpdb->get_col();
+                $escaped = esc_sql( "a" );',
+            'assertions' => [
+                '$query===' => 'bool|int',
+                '$var===' => 'null|string',
+                '$col===' => 'array<array-key, mixed>',
+                '$escaped===' => 'array<array-key, mixed>|string',
+            ],
         ];
     }
 
