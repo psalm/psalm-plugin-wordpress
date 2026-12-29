@@ -1,6 +1,6 @@
 <?php
 
-namespace Psalm\WordPressPlugin\Handler;
+namespace Psalm\WordPressPlugin\Hooks;
 
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Array_;
