@@ -35,7 +35,7 @@ final class PackageLookupTest extends TestCase
     #[Test]
     public function uses_the_packages_installed_with_the_plugin(): void
     {
-        $stubFiles = $this->registerStubs(['acme/metapackage' => null] + array_fill_keys([
+        $stubFiles = $this->registerStubs(array_fill_keys([
             'psalm/plugin-wordpress',
             'php-stubs/wordpress-stubs',
             'php-stubs/wordpress-globals',
@@ -90,7 +90,7 @@ final class PackageLookupTest extends TestCase
     /**
      * Runs the plugin with one more Composer installation in the process.
      *
-     * @param array<string, ?string> $packages install paths by package name, null for a metapackage
+     * @param array<string, string> $packages install paths by package name
      * @return list<string> the registered stub files
      */
     private function registerStubs(array $packages): array
@@ -98,7 +98,7 @@ final class PackageLookupTest extends TestCase
         $installed = [
             'root' => ['name' => 'other/project'],
             'versions' => array_map(
-                static fn(?string $path): array => ['install_path' => $path, 'dev_requirement' => false],
+                static fn(string $path): array => ['install_path' => $path, 'dev_requirement' => false],
                 $packages,
             ),
         ];
