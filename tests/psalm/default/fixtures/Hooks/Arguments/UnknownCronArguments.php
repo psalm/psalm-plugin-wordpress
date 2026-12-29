@@ -1,4 +1,4 @@
-<?php // The arguments of a cron event are only known from a literal array or a docblock
+<?php // The arguments of a cron event are only known from a literal array
 
 namespace Hooks\Arguments\UnknownCronArguments;
 
@@ -14,6 +14,6 @@ function schedule( array $ids ): void {
 
 add_action( 'unknown_cron_variable', function ( int $a, int $b ): void {}, 10, 2 );
 add_action( 'unknown_cron_call', function ( int $a, int $b ): void {}, 10, 2 );
-add_action( 'unknown_cron_documented', function ( int $a ): void {}, 10, 2 ); // error: InvalidArgument "Argument 4 of add_action expects int<0, 1>"
+add_action( 'unknown_cron_documented', function ( int $a ): void {}, 10, 2 );
 add_action( 'unknown_cron_literal', function ( int $a ): void {}, 10, 2 ); // error: InvalidArgument "Argument 4 of add_action expects int<0, 1>"
 add_action( 'unknown_cron_none', function (): void {}, 10, 1 ); // error: InvalidArgument "Argument 4 of add_action expects 0"

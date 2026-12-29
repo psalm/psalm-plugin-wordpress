@@ -10,4 +10,4 @@ add_filter( 'order_reference_deprecated', function ( string $a, int $b, int $c )
 	return $a;
 }, 10, 3 );
 /** @psalm-suppress DeprecatedHook */
-add_action( 'order_reference_deprecated_none', function (): void {}, 10, 1 ); // error: InvalidArgument "Argument 4 of add_action expects 0"
+add_action( 'order_reference_deprecated_none', function (): void {}, 10, 1 );

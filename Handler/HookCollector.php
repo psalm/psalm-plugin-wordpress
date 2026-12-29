@@ -43,7 +43,7 @@ final class HookCollector implements AfterCodebasePopulatedInterface
             }
 
             foreach ($visitor->hooks as $hook) {
-                Plugin::registerHook($hook['name'], $hook['types'], $hook['hook_type'], $hook['deprecated']);
+                Plugin::registerHook($hook['name'], $hook['types'], $hook['hook_type'], $hook['deprecated'], $hook['has_unknown_args']);
             }
 
             Plugin::$guesses += $visitor->guesses;
