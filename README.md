@@ -26,10 +26,12 @@ Install the package (it installs Psalm too), enable the plugin and run Psalm:
 
 ```shell
 composer require --dev humanmade/psalm-plugin-wordpress
-./vendor/bin/psalm --init # only if you have no psalm.xml yet
+./vendor/bin/psalm --init . 4 # only if you have no psalm.xml yet
 ./vendor/bin/psalm-plugin enable humanmade/psalm-plugin-wordpress
 ./vendor/bin/psalm
 ```
+
+The arguments of `--init` are the directory to analyze and the [error level](https://psalm.dev/docs/running_psalm/error_levels/). Without them Psalm chooses both itself: it may analyze only `src` and skip the main plugin file, or choose a level that hides errors.
 
 ## Configuration
 
@@ -230,6 +232,8 @@ Passing `$wpdb->prepare( "SELECT * FROM $wpdb->posts WHERE post_author = %d", $a
 ## Interested in contributing?
 
 Feel free to open a PR to fix bugs or add features! [tests/README.md](tests/README.md) explains how to test them.
+
+Title it as a [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) header, for example `fix(hooks): accept callbacks without parameters`, because the release notes are built from PR titles. `feat` raises the minor version, `!` after the type marks a breaking change and raises the major version, and every other type raises the patch version.
 
 In addition, have a look at Psalm's [contribution guidelines](https://github.com/vimeo/psalm/blob/master/CONTRIBUTING.md).
 

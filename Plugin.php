@@ -215,7 +215,26 @@ final class Plugin implements
      */
     private static function getPackageDir(string $package): string
     {
+        // The autoloader of psalm.phar resolves this class to its own prefixed copy, a fatal error: load the real one.
+        if (! class_exists(InstalledVersions::class, false)) {
+            $class_file = Config::getInstance()->getComposerFilePathForClassLike(InstalledVersions::class);
+            if (is_string($class_file)) {
+                /** @psalm-suppress UnresolvableInclude the path is known only at runtime */
+                require_once $class_file;
+            }
+        }
+
         $path = InstalledVersions::getInstallPath($package);
+
+        // Psalm installed outside of the project has its own packages: use those installed with this plugin.
+        foreach (InstalledVersions::getAllRawData() as ['versions' => $packages]) {
+            $plugin_path = $packages['humanmade/psalm-plugin-wordpress']['install_path'] ?? null;
+            if ($plugin_path !== null && realpath($plugin_path) === __DIR__) {
+                $path = $packages[$package]['install_path'] ?? null;
+                break;
+            }
+        }
+
         $directory = $path === null ? false : realpath($path);
         if ($directory === false) {
             throw new \RuntimeException(sprintf('The directory of the package "%s" was not found', $package));

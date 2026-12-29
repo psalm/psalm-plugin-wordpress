@@ -12,8 +12,8 @@
 >
 	<testsuites>
 		<testsuite name="plugin">
-			<file>tests/PluginTest.php</file>
-			<file>tests/PsalmProcessTest.php</file>
+			<directory>tests</directory>
+			<exclude>tests/psalm</exclude>
 		</testsuite>
 	</testsuites>
 </phpunit>

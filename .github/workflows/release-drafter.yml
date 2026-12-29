@@ -1,0 +1,27 @@
+name: Release Drafter
+
+# Keeps a draft of the next release up to date, publishing stays manual. Config: .github/release-drafter.yml
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions: {}
+
+# Two merges in a row must not both create a draft.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  update-release-draft:
+    name: Update the release draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # create and update the draft release
+      pull-requests: read # read merged pull requests
+    steps:
+      - uses: release-drafter/release-drafter@v8
