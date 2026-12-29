@@ -3,12 +3,15 @@
 namespace PsalmWordPress\Tests;
 
 use Composer\InstalledVersions;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
  * What a fixture cannot test: it needs a config or a command line of its own.
  */
-class PsalmProcessTest extends TestCase
+#[CoversNothing]
+final class PsalmProcessTest extends TestCase
 {
     private string $dir;
 
@@ -32,7 +35,8 @@ class PsalmProcessTest extends TestCase
         rmdir($this->dir);
     }
 
-    public function testSameIssuesWithAnyNumberOfThreads(): void
+    #[Test]
+    public function same_issues_with_any_number_of_threads(): void
     {
         foreach ([1, 2, 3] as $i) {
             $this->write("src/a_subscriber_$i.php", "<?php\nadd_action( 'order_e2e_$i', function (): void {}, 10, 0 );\n");
@@ -59,7 +63,8 @@ class PsalmProcessTest extends TestCase
         self::assertSame($expected, $hook_issues($this->runPsalm(3)));
     }
 
-    public function testBrokenDocblockInAnotherStubIsReported(): void
+    #[Test]
+    public function broken_docblock_in_another_stub_is_reported(): void
     {
         $this->write('custom_stubs.php', "<?php\n/** @return array{ */\nfunction broken_docblock() {\n    return [];\n}\n");
 
@@ -68,7 +73,8 @@ class PsalmProcessTest extends TestCase
         self::assertNotEmpty(preg_grep('/^custom_stubs\.php: InvalidDocblock: /', $issues), implode("\n", $issues));
     }
 
-    public function testVendorStubsLoadedByTheUserReportDocblockIssues(): void
+    #[Test]
+    public function vendor_stubs_loaded_by_the_user_report_docblock_issues(): void
     {
         $issues = $this->runPsalm(
             1,

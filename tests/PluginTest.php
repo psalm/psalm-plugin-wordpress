@@ -2,6 +2,8 @@
 
 namespace PsalmWordPress\Tests;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psalm\Config;
 use Psalm\Internal\Analyzer\ProjectAnalyzer;
@@ -10,9 +12,11 @@ use Psalm\Internal\Provider\Providers;
 use Psalm\Plugin\RegistrationInterface;
 use PsalmWordPress\Plugin;
 
-class PluginTest extends TestCase
+#[CoversClass(Plugin::class)]
+final class PluginTest extends TestCase
 {
-    public function testGlobalsOfTheUserAreKept(): void
+    #[Test]
+    public function globals_of_the_user_are_kept(): void
     {
         $config = $this->loadConfig();
         $config->globals = ['$wp_query' => 'WP_Query|null'];
@@ -23,7 +27,8 @@ class PluginTest extends TestCase
         self::assertSame('wpdb', $config->globals['$wpdb']);
     }
 
-    public function testNoGlobalsWithoutDefaultStubs(): void
+    #[Test]
+    public function no_globals_without_default_stubs(): void
     {
         $config = $this->loadConfig();
         $config->globals = [];
@@ -36,7 +41,8 @@ class PluginTest extends TestCase
         self::assertSame([], $config->globals);
     }
 
-    public function testFindsStubFilesFromAnyWorkingDirectory(): void
+    #[Test]
+    public function finds_stub_files_from_any_working_directory(): void
     {
         $this->loadConfig();
         $registration = new class implements RegistrationInterface {
