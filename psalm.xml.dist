@@ -7,7 +7,6 @@
 	findUnusedPsalmSuppress="true"
 >
 	<projectFiles>
-		<file name="./test.php" />
 		<file name="./Plugin.php" />
 		<directory name="./Handler" />
 		<ignoreFiles>
