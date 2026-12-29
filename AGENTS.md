@@ -6,7 +6,7 @@ Load the skill before the task:
 
 - `code-review`: reviewing a PR or diff.
 - `plugin-repro`: reproducing a bug, comparing a branch with `master`, or comparing Psalm or stubs versions.
-- `corpus-check`: a change of types, hooks or taint, to see its effect on real plugins.
+- `ecosystem-diff`: a change of types, hooks or taint, to see its effect on real plugins.
 
 ## Priorities
 
