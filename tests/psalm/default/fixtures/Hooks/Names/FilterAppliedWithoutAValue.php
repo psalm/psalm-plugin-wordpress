@@ -8,4 +8,4 @@ add_filter( 'filter_applied_without_a_value', function ( string $value ) {
 } );
 
 // last: without a value its templated return type is never, and the code after it is not analyzed
-apply_filters( 'filter_applied_without_a_value' );
+apply_filters( 'filter_applied_without_a_value' ); // error: TooFewArguments "expecting value"
