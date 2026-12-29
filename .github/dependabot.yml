@@ -2,5 +2,8 @@ version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    # PR titles must be Conventional Commits headers, see .github/workflows/pr-title.yml.
+    commit-message:
+      prefix: ci
     schedule:
       interval: monthly
