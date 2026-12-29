@@ -1,6 +1,6 @@
 <?php
 
-namespace PsalmWordPress\Handler;
+namespace PsalmWordPress\Hooks;
 
 use PhpParser\Node;
 use PhpParser\Node\Arg;

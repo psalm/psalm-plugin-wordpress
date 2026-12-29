@@ -25,7 +25,7 @@ use Psalm\Type\Union;
 /**
  * WordPress calls the callback of add_shortcode() with what an author wrote in the shortcode, and prints what it returns.
  */
-final class ShortcodeTaint implements AfterEveryFunctionCallAnalysisInterface, FunctionParamsProviderInterface, FunctionReturnTypeProviderInterface
+final class ShortcodeTaintHandler implements AfterEveryFunctionCallAnalysisInterface, FunctionParamsProviderInterface, FunctionReturnTypeProviderInterface
 {
     private const EXTRACTED = 'psalm-wordpress-extracted';
     private const PRINTED = TaintKind::INPUT_HTML | TaintKind::INPUT_HAS_QUOTES;

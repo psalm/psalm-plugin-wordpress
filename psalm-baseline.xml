@@ -1,5 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<files psalm-version="7.3.0@6480ee65f252d9829b0c5a49d44c1fa263babfa2">
+<files psalm-version="dev-master@57694ee8dc05b5d80f9cf17ac3d0d2a6c9dfd4b1">
+  <file src="src/Hooks/HookDeclarationVisitor.php">
+    <InvalidPropertyAssignmentValue>
+      <code><![CDATA[$this->useStatements]]></code>
+      <code><![CDATA[$this->useStatements]]></code>
+      <code><![CDATA[$this->useStatements]]></code>
+      <code><![CDATA[$this->useStatements]]></code>
+    </InvalidPropertyAssignmentValue>
+    <RiskyTruthyFalsyComparison>
+      <code><![CDATA[! $hook_name]]></code>
+      <code><![CDATA[empty($node->alias->name)]]></code>
+      <code><![CDATA[empty($this->useStatements[ $class_name ])]]></code>
+      <code><![CDATA[empty($this->useStatements[ $node->alias->name ])]]></code>
+      <code><![CDATA[empty($use_object->alias->name)]]></code>
+    </RiskyTruthyFalsyComparison>
+  </file>
   <file src="src/Plugin.php">
     <ArgumentTypeCoercion>
       <code><![CDATA[$statements_source]]></code>
@@ -40,12 +55,6 @@
                 $statements_source->getFQCLN(),
             )]]></code>
     </InternalMethod>
-    <InvalidPropertyAssignmentValue>
-      <code><![CDATA[$this->useStatements]]></code>
-      <code><![CDATA[$this->useStatements]]></code>
-      <code><![CDATA[$this->useStatements]]></code>
-      <code><![CDATA[$this->useStatements]]></code>
-    </InvalidPropertyAssignmentValue>
     <InvalidReturnStatement>
       <code><![CDATA[$arg->value]]></code>
     </InvalidReturnStatement>
@@ -63,12 +72,7 @@
     <RiskyTruthyFalsyComparison>
       <code><![CDATA[! $extended_var_id]]></code>
       <code><![CDATA[! $found]]></code>
-      <code><![CDATA[! $hook_name]]></code>
       <code><![CDATA[empty($config->hooks)]]></code>
-      <code><![CDATA[empty($node->alias->name)]]></code>
-      <code><![CDATA[empty($this->useStatements[ $class_name ])]]></code>
-      <code><![CDATA[empty($this->useStatements[ $node->alias->name ])]]></code>
-      <code><![CDATA[empty($use_object->alias->name)]]></code>
     </RiskyTruthyFalsyComparison>
   </file>
 </files>

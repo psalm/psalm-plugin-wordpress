@@ -12,7 +12,7 @@ use Psalm\Internal\Provider\NodeDataProvider;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
 use Psalm\Type\Atomic\TGlobalConstant;
-use PsalmWordPress\HookNodeVisitor;
+use PsalmWordPress\Hooks\HookDeclarationVisitor;
 use PsalmWordPress\Plugin;
 
 /**
@@ -21,7 +21,7 @@ use PsalmWordPress\Plugin;
  */
 final class HookCollector implements AfterCodebasePopulatedInterface
 {
-    // names of the functions HookNodeVisitor reads: a file without any of them is not worth parsing
+    // names of the functions HookDeclarationVisitor reads: a file without any of them is not worth parsing
     private const DECLARATION_PATTERN = '/do_action|apply_filters|_deprecated_hook|wp_schedule_|as_schedule_|as_enqueue_/';
 
     #[\Override]
@@ -29,7 +29,7 @@ final class HookCollector implements AfterCodebasePopulatedInterface
     {
         $codebase = $event->getCodebase();
         foreach (self::getFiles($codebase) as $file_path) {
-            $visitor = new HookNodeVisitor($codebase);
+            $visitor = new HookDeclarationVisitor($codebase);
             try {
                 if (preg_match(self::DECLARATION_PATTERN, $codebase->getFileContents($file_path)) !== 1) {
                     continue;
