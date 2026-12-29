@@ -281,7 +281,8 @@ final class Plugin implements
 
         // Psalm installed outside of the project has its own packages: use those installed with this plugin.
         foreach (InstalledVersions::getAllRawData() as ['versions' => $packages]) {
-            $plugin_path = $packages['humanmade/psalm-plugin-wordpress']['install_path'] ?? null;
+            // Packagist has the plugin under its old name too
+            $plugin_path = $packages['psalm/plugin-wordpress']['install_path'] ?? $packages['humanmade/psalm-plugin-wordpress']['install_path'] ?? null;
             if ($plugin_path !== null && realpath($plugin_path) === __DIR__) {
                 $path = $packages[$package]['install_path'] ?? null;
                 break;

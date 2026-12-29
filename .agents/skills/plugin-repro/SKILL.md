@@ -40,10 +40,9 @@ Run both checkouts' `vendor/bin/psalm` on the same scratch project. Afterwards `
 Change versions in a throwaway worktree, not in the one you work on:
 
 ```shell
-composer update --with 'php-stubs/wordpress-stubs:6.0.*' php-stubs/wordpress-stubs # oldest stubs
-composer update -W --with 'vimeo/psalm:7.48.*' vimeo/psalm                         # oldest Psalm
-composer update                                                                    # newest of both
+composer update --with 'php-stubs/wordpress-stubs:6.9.*' php-stubs/wordpress-stubs # stubs of WordPress 6.9
+composer update --prefer-lowest --prefer-stable                                    # the oldest versions allowed, as in CI
+composer update                                                                    # the newest ones
 ```
 
-Take the lower bounds from `composer.json`. Before trusting a result, check `vendor/bin/psalm --version` and
-`composer show php-stubs/wordpress-stubs`.
+Before trusting a result, check `vendor/bin/psalm --version` and `composer show php-stubs/wordpress-stubs`.
