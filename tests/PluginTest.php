@@ -55,6 +55,7 @@ final class PluginTest extends TestCase
         $this->runPlugin('<useDefaultStubs value="false" /><useDefaultHooks value="false" />');
         self::assertFalse(HookCallHandler::$requireAllParams);
         self::assertNull(HookRegistry::find('init', HookKind::Action));
+        self::assertNull(HookRegistry::find('the_content', HookKind::Filter));
     }
 
     #[Test]
@@ -87,6 +88,49 @@ final class PluginTest extends TestCase
         }
 
         self::assertNotNull(HookRegistry::find('acme_paid', HookKind::Action));
+        self::assertNotNull(HookRegistry::find('init', HookKind::Action));
+    }
+
+    /**
+     * Psalm installed outside of the project loads the Plugin of the project, but its autoloader comes first.
+     */
+    #[Test]
+    public function uses_no_class_of_another_installation(): void
+    {
+        $code = <<<'PHP'
+            [, $root] = $argv;
+            require $root . '/vendor/autoload.php';
+            spl_autoload_register(static function (string $class): void {
+                if (str_starts_with($class, 'Psalm\WordPressPlugin\\') && $class !== 'Psalm\WordPressPlugin\Plugin') {
+                    exit("$class of another installation");
+                }
+            }, prepend: true);
+            Psalm\Config::loadFromXML($root, '<psalm xmlns="https://getpsalm.org/schema/config" />');
+            require_once $root . '/src/Plugin.php';
+            $registration = new class implements Psalm\Plugin\RegistrationInterface {
+                public function addStubFile(string $file_name): void {}
+                public function registerHooksFromClass(string $handler): void {}
+            };
+            (new Psalm\WordPressPlugin\Plugin())($registration, new SimpleXMLElement('<pluginClass><useDefaultHooks value="false" /></pluginClass>'));
+            echo 'own classes';
+            PHP;
+
+        self::assertSame('own classes', shell_exec(implode(' ', array_map(escapeshellarg(...), [PHP_BINARY, '-r', $code, dirname(__DIR__)]))));
+    }
+
+    #[Test]
+    public function finds_the_default_hooks_from_any_working_directory(): void
+    {
+        $this->loadConfig();
+        $cwd = (string) getcwd();
+        chdir(sys_get_temp_dir());
+
+        try {
+            $this->runPlugin();
+        } finally {
+            chdir($cwd);
+        }
+
         self::assertNotNull(HookRegistry::find('init', HookKind::Action));
     }
 

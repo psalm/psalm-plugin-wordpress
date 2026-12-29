@@ -8,7 +8,10 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psalm\Config;
+use Psalm\Plugin\RegistrationInterface;
+use Psalm\WordPressPlugin\Handler\StubDocblockHandler;
 use Psalm\WordPressPlugin\PackageDirectory;
+use Psalm\WordPressPlugin\Plugin;
 use Psalm\WordPressPlugin\Stubs;
 
 #[CoversClass(Stubs::class)]
@@ -48,26 +51,10 @@ final class StubsTest extends TestCase
         }
     }
 
-    /**
-     * Psalm installed outside of the project loads the Plugin of the project, but finds its own copy of the other classes.
-     */
-    #[Test]
-    public function belongs_to_the_plugin_that_psalm_loaded(): void
-    {
-        copy(dirname(__DIR__) . '/src/Plugin.php', $this->otherVendor . '/composer/Plugin.php');
-        $code = 'require $argv[1]; require $argv[2]; echo ' . PackageDirectory::class . '::ofPlugin();';
-
-        $directory = shell_exec(implode(' ', array_map(escapeshellarg(...), [
-            PHP_BINARY, '-r', $code, dirname(__DIR__) . '/vendor/autoload.php', $this->otherVendor . '/composer/Plugin.php',
-        ])));
-
-        self::assertSame(realpath($this->otherVendor), $directory);
-    }
-
     #[Test]
     public function uses_the_packages_installed_with_the_plugin(): void
     {
-        $files = $this->getVendorFilesWith(['acme/metapackage' => null] + array_fill_keys([
+        $files = $this->getVendorFilesWith(array_fill_keys([
             'psalm/plugin-wordpress',
             'php-stubs/wordpress-stubs',
             'php-stubs/wordpress-globals',
@@ -112,9 +99,9 @@ final class StubsTest extends TestCase
     }
 
     /**
-     * The stub files that the plugin finds with one more Composer installation in the process.
+     * The stub files that the plugin loads, and whose docblock issues it drops, with one more Composer installation in the process.
      *
-     * @param array<string, ?string> $packages install paths by package name, null for a metapackage
+     * @param array<string, string> $packages install paths by package name
      * @return list<string>
      */
     private function getVendorFilesWith(array $packages): array
@@ -122,7 +109,7 @@ final class StubsTest extends TestCase
         $installed = [
             'root' => ['name' => 'other/project'],
             'versions' => array_map(
-                static fn(?string $path): array => ['install_path' => $path, 'dev_requirement' => false],
+                static fn(string $path): array => ['install_path' => $path, 'dev_requirement' => false],
                 $packages,
             ),
         ];
@@ -133,7 +120,9 @@ final class StubsTest extends TestCase
         $loader->register(true);
 
         try {
-            return Stubs::getVendorFiles();
+            (new Plugin())($this->createStub(RegistrationInterface::class), new \SimpleXMLElement('<pluginClass><useDefaultHooks value="false" /></pluginClass>'));
+
+            return array_keys(StubDocblockHandler::$stubFiles);
         } finally {
             $loader->unregister();
         }

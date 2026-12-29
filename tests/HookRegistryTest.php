@@ -43,6 +43,7 @@ final class HookRegistryTest extends TestCase
         HookRegistry::register('acme_{$very_long_variable_name}_x', HookKind::Filter, [ Type::getBool() ], false);
 
         self::assertSame('string', (string) (HookRegistry::find('acme_order_paid', HookKind::Filter)->types[0] ?? null));
+        self::assertSame('string', (string) (HookRegistry::find('acme_order_paid_x', HookKind::Filter)->types[0] ?? null));
         self::assertSame('int', (string) (HookRegistry::find('acme_paid', HookKind::Filter)->types[0] ?? null));
     }
 }

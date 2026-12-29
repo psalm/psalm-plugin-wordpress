@@ -147,7 +147,7 @@ final class HookRegistry
         foreach (self::$patterns['regexps'] as $pattern => [ $sure_match, $possible_match ]) {
             $hook = self::$hooks[$pattern];
             // don't match actions with filters here, so we will get an error later on.
-            if ($hook->kind !== $kind || preg_match($possible_match, $hook_name) !== 1) {
+            if ($hook->kind !== $kind) {
                 continue;
             }
 
@@ -155,7 +155,7 @@ final class HookRegistry
                 return $hook;
             }
 
-            $is_possible = true;
+            $is_possible = $is_possible || preg_match($possible_match, $hook_name) === 1;
         }
 
         // e.g. a class name or an empty string: it can be this hook, or an unrelated one.
