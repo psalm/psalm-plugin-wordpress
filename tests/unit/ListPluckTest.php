@@ -133,6 +133,21 @@ class ListPluckTest extends BaseTestCase
 				EOD,
                 'assertions' => ['$titles===' => 'array<int, string>'],
             ],
+            'a string index field may still give an int key' => [
+                <<<'EOD'
+				<?php
+				/** @return list<array{id: string, name: string}> */
+				function rows(): array { return [ [ 'id' => '42', 'name' => 'Ann' ] ]; }
+
+				$names = wp_list_pluck( rows(), 'name', 'id' );
+				foreach ( $names as $key => $name ) {
+					if ( is_int( $key ) ) {
+						echo $key + 1, $name;
+					}
+				}
+				EOD,
+                'assertions' => ['$names===' => 'array<string, string>'],
+            ],
             'a nullable index field adds int keys' => [
                 <<<'EOD'
 				<?php
