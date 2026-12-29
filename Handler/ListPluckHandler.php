@@ -64,7 +64,7 @@ final class ListPluckHandler implements FunctionReturnTypeProviderInterface
         }
 
         $codebase = $source->getCodebase();
-        $pluck = static fn(Union $row): Union => self::getFieldType($row, $args['field'], $codebase);
+        $pluck = static fn(Union $row): Union => self::getFieldType($row, $args['field'], false, $codebase);
         $index_key = $args['index_key'] ?? Type::getNull();
         // rows which are neither arrays nor objects are left out of the result
         $skips = array_filter($rows->getAtomicTypes(), static fn($row): bool => $row instanceof Scalar || $row instanceof TNull) !== [];
@@ -74,7 +74,7 @@ final class ListPluckHandler implements FunctionReturnTypeProviderInterface
             foreach ($index_key->getAtomicTypes() as $index) {
                 $keys = Type::combineUnionTypes($keys, $index->isFalsy()
                     ? $key_type
-                    : self::toKeyType(self::getFieldType($rows, new Union([$index]), $codebase)));
+                    : self::toKeyType(self::getFieldType($rows, new Union([$index]), true, $codebase)));
             }
 
             $params = [$keys, $pluck($rows)];
@@ -96,7 +96,10 @@ final class ListPluckHandler implements FunctionReturnTypeProviderInterface
         return new Union([$input->is_non_empty && $shape instanceof TKeyedArray ? $shape->setNonEmpty() : $shape]);
     }
 
-    private static function getFieldType(Union $rows, Union $fields, Codebase $codebase): Union
+    /**
+     * @param bool $may_lack whether to add null for a row which may lack the field, which matters for the index key only
+     */
+    private static function getFieldType(Union $rows, Union $fields, bool $may_lack, Codebase $codebase): Union
     {
         $result = null;
         foreach ($fields->getAtomicTypes() as $field) {
@@ -111,8 +114,8 @@ final class ListPluckHandler implements FunctionReturnTypeProviderInterface
 
                 $type = match (true) {
                     $row instanceof TKeyedArray, $row instanceof TObjectWithProperties => $row->properties[$field->value] ?? null,
-                    $row instanceof TArray && !$row->isEmptyArray() => $row->type_params[1],
-                    $row instanceof TNamedObject => self::getPropertyType($row->value, (string) $field->value, $codebase),
+                    $row instanceof TArray && !$row->isEmptyArray() => $row->type_params[1]->setPossiblyUndefined($may_lack),
+                    $row instanceof TNamedObject => self::getPropertyType($row->value, (string) $field->value, $may_lack, $codebase),
                     default => null,
                 } ?? Type::getMixed();
                 // WordPress reads a missing key as null
@@ -128,10 +131,11 @@ final class ListPluckHandler implements FunctionReturnTypeProviderInterface
     /**
      * The type of a property as read from outside of the class
      */
-    private static function getPropertyType(string $class, string $property, Codebase $codebase): ?Union
+    private static function getPropertyType(string $class, string $property, bool $may_lack, Codebase $codebase): ?Union
     {
         $storage = $codebase->classlikes->getStorageFor($class);
-        $type = $storage?->pseudo_property_get_types['$' . $property] ?? null;
+        // isset() of a magic property is false without __isset()
+        $type = ($storage?->pseudo_property_get_types['$' . $property] ?? null)?->setPossiblyUndefined($may_lack);
         if ($type === null) {
             $storage = $codebase->classlikes->getStorageFor($storage?->declaring_property_ids[$property] ?? '');
             $declared = $storage?->properties[$property] ?? null;

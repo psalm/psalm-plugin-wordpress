@@ -36,3 +36,10 @@ foreach ( $names as $key => $name ) {
 	}
 }
 assertType( 'array<string, string>', $names );
+
+// a row of unknown keys may lack the index field, but its value is not null
+/** @return list<array<string, string>> */
+function general_rows(): array { return []; }
+
+$names = wp_list_pluck( general_rows(), 'name', 'id' );
+assertType( 'array<int|string, string>', $names );
