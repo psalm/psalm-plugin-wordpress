@@ -10,6 +10,9 @@ use Psalm\Internal\IncludeCollector;
 
 abstract class BaseTestCase extends Psalm\Tests\TestCase
 {
+    // the scan reads the enums of the polyfills in vendor/, which are a ParseError in the default 7.4
+    protected const ANALYSIS_PHP_VERSION = '8.2';
+
     public function setUp(): void
     {
         parent::setUp();
