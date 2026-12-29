@@ -3,16 +3,14 @@
 namespace PsalmWordPress\Handler;
 
 use Psalm\Codebase;
+use Psalm\Internal\Type\TypeExpander;
 use Psalm\Plugin\EventHandler\Event\FunctionReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\FunctionReturnTypeProviderInterface;
-use Psalm\Storage\ClassLikeStorage;
 use Psalm\Type;
-use Psalm\Type\Atomic;
 use Psalm\Type\Atomic\Scalar;
 use Psalm\Type\Atomic\TArray;
 use Psalm\Type\Atomic\TInt;
 use Psalm\Type\Atomic\TKeyedArray;
-use Psalm\Type\Atomic\TLiteralFloat;
 use Psalm\Type\Atomic\TLiteralInt;
 use Psalm\Type\Atomic\TLiteralString;
 use Psalm\Type\Atomic\TNamedObject;
@@ -29,8 +27,6 @@ use Psalm\Type\Union;
  */
 final class ListPluckHandler implements FunctionReturnTypeProviderInterface
 {
-    private const PARAMS = ['input_list', 'field', 'index_key'];
-
     #[\Override]
     public static function getFunctionIds(): array
     {
@@ -40,184 +36,90 @@ final class ListPluckHandler implements FunctionReturnTypeProviderInterface
     #[\Override]
     public static function getFunctionReturnType(FunctionReturnTypeProviderEvent $event): ?Union
     {
+        $source = $event->getStatementsSource();
         $args = [];
-        foreach ($event->getCallArgs() as $offset => $arg) {
+        foreach ($event->getCallArgs() as $position => $arg) {
             if ($arg->unpack) {
                 return null;
             }
 
-            $args[$arg->name?->name ?? self::PARAMS[$offset] ?? ''] = $arg->value;
+            $args[$arg->name?->name ?? ['input_list', 'field', 'index_key'][$position] ?? '']
+                = $source->getNodeTypeProvider()->getType($arg->value) ?? Type::getMixed();
         }
 
-        if (! isset($args['input_list'], $args['field'])) {
+        if (!isset($args['input_list'], $args['field']) || !$args['input_list']->isSingleAtomic()) {
             return null;
         }
 
-        $source = $event->getStatementsSource();
-        $node_types = $source->getNodeTypeProvider();
-        $input_type = $node_types->getType($args['input_list']);
-        if ($input_type === null) {
+        $input = $args['input_list']->getSingleAtomic();
+        if (!$input instanceof TArray && !$input instanceof TKeyedArray) {
             return null;
         }
 
-        $field_type = $node_types->getType($args['field']);
-        $field = $field_type === null ? null : self::literalKey($field_type);
-
-        // null: no index key, so the keys stay; false: a key that isn't known
-        $index_key = null;
-        if (isset($args['index_key'])) {
-            $index_type = $node_types->getType($args['index_key']);
-            $index_key = $index_type === null ? false : self::indexKey($index_type);
-        }
-
-        $result = null;
-        foreach ($input_type->getAtomicTypes() as $atomic) {
-            if (! $atomic instanceof TArray && ! $atomic instanceof TKeyedArray) {
-                return null;
-            }
-
-            $plucked = self::pluck($atomic, $field, $index_key, $source->getCodebase());
-            if ($plucked === null) {
-                return null;
-            }
-
-            $result = Type::combineUnionTypes($result, $plucked);
-        }
-
-        return $result;
-    }
-
-    private static function literalKey(Union $type): int|string|null
-    {
-        if (count($type->getAtomicTypes()) !== 1) {
-            return null;
-        }
-
-        $atomic = $type->getSingleAtomic();
-        if (! $atomic instanceof TLiteralString && ! $atomic instanceof TLiteralInt) {
-            return null;
-        }
-
-        // PHP turns numeric string keys into ints
-        return array_key_first([$atomic->value => null]);
-    }
-
-    private static function indexKey(Union $type): int|string|false|null
-    {
-        if (count($type->getAtomicTypes()) === 1) {
-            $atomic = $type->getSingleAtomic();
-            if (
-                $atomic instanceof TNull
-                || $atomic instanceof Atomic\TFalse
-                || (($atomic instanceof TLiteralString || $atomic instanceof TLiteralInt || $atomic instanceof TLiteralFloat) && ! $atomic->value)
-            ) {
-                return null;
-            }
-        }
-
-        return self::literalKey($type) ?? false;
-    }
-
-    private static function pluck(
-        TArray|TKeyedArray $input,
-        int|string|null $field,
-        int|string|false|null $index_key,
-        Codebase $codebase,
-    ): ?Union {
         [$key_type, $rows] = $input instanceof TKeyedArray
             ? [$input->getGenericKeyType(), $input->getGenericValueType()]
             : $input->type_params;
-
         if ($rows->isNever()) {
-            return new Union([$input]);
+            return $args['input_list'];
         }
 
+        $codebase = $source->getCodebase();
+        $pluck = static fn(Union $row): Union => self::getFieldType($row, $args['field'], $codebase);
+        $index_key = $args['index_key'] ?? Type::getNull();
         // rows which are neither arrays nor objects are left out of the result
-        $skips = false;
-        $keeps = false;
-        foreach ($rows->getAtomicTypes() as $row) {
-            if ($row instanceof Scalar || $row instanceof TNull) {
-                $skips = true;
-            } else {
-                $keeps = true;
+        $skips = array_filter($rows->getAtomicTypes(), static fn($row): bool => $row instanceof Scalar || $row instanceof TNull) !== [];
+
+        if ($skips || !$index_key->isAlwaysFalsy()) {
+            $keys = null;
+            foreach ($index_key->getAtomicTypes() as $index) {
+                $keys = Type::combineUnionTypes($keys, $index->isFalsy()
+                    ? $key_type
+                    : self::toKeyType(self::getFieldType($rows, new Union([$index]), $codebase)));
             }
-        }
 
-        if (! $keeps) {
-            return null;
-        }
+            $params = [$keys, $pluck($rows)];
 
-        $value_type = self::fieldType($rows, $field, false, $codebase);
-
-        if ($index_key !== null) {
-            $non_empty = ! $skips
-                && ($input instanceof TKeyedArray ? $input->isNonEmpty() : $input instanceof TNonEmptyArray);
-            $params = [
-                $index_key === false
-                    ? Type::getArrayKey()
-                    : self::arrayKeyType(self::fieldType($rows, $index_key, true, $codebase)),
-                $value_type,
-            ];
-
-            return new Union([$non_empty ? new TNonEmptyArray($params) : new TArray($params)]);
-        }
-
-        if ($skips) {
-            return new Union([new TArray([$key_type, $value_type])]);
+            return new Union([!$skips && $input->isTruthy() ? new TNonEmptyArray($params) : new TArray($params)]);
         }
 
         if ($input instanceof TArray) {
-            return new Union([$input->setTypeParams([$key_type, $value_type])]);
+            return new Union([$input->setTypeParams([$key_type, $pluck($rows)])]);
         }
 
-        $properties = array_map(
-            static fn(Union $row): Union => self::fieldType($row, $field, false, $codebase)
-                ->setPossiblyUndefined($row->possibly_undefined),
-            $input->properties,
+        $shape = TKeyedArray::make(
+            array_map(static fn(Union $row): Union => $pluck($row)->setPossiblyUndefined($row->possibly_undefined), $input->properties),
+            $input->class_strings,
+            $input->fallback_params ? [$input->fallback_params[0], $pluck($input->fallback_params[1])] : null,
+            $input->is_list,
         );
-        $fallback = $input->fallback_params;
-        if ($fallback !== null) {
-            $fallback[1] = self::fieldType($fallback[1], $field, false, $codebase);
-        }
-
-        $shape = TKeyedArray::make($properties, $input->class_strings, $fallback, $input->is_list);
 
         return new Union([$input->is_non_empty && $shape instanceof TKeyedArray ? $shape->setNonEmpty() : $shape]);
     }
 
-    /**
-     * @param bool $lacking_is_null whether to add null for a row which may lack the field, which matters for the index key only
-     */
-    private static function fieldType(Union $rows, int|string|null $field, bool $lacking_is_null, Codebase $codebase): Union
+    private static function getFieldType(Union $rows, Union $fields, Codebase $codebase): Union
     {
-        if ($field === null) {
-            return Type::getMixed();
-        }
-
         $result = null;
-        foreach ($rows->getAtomicTypes() as $row) {
-            if ($row instanceof Scalar || $row instanceof TNull) {
-                continue;
+        foreach ($fields->getAtomicTypes() as $field) {
+            if (!$field instanceof TLiteralString && !$field instanceof TLiteralInt) {
+                return Type::getMixed();
             }
 
-            if ($row instanceof TKeyedArray || $row instanceof TObjectWithProperties) {
-                $type = $row->properties[$field] ?? Type::getMixed();
+            foreach ($rows->getAtomicTypes() as $row) {
+                if ($row instanceof Scalar || $row instanceof TNull) {
+                    continue;
+                }
+
+                $type = match (true) {
+                    $row instanceof TKeyedArray, $row instanceof TObjectWithProperties => $row->properties[$field->value] ?? null,
+                    $row instanceof TArray && !$row->isEmptyArray() => $row->type_params[1],
+                    $row instanceof TNamedObject => self::getPropertyType($row->value, (string) $field->value, $codebase),
+                    default => null,
+                } ?? Type::getMixed();
                 // WordPress reads a missing key as null
-                if ($type->possibly_undefined) {
-                    $type = Type::combineUnionTypes($type->setPossiblyUndefined(false), Type::getNull());
-                }
-            } elseif ($row instanceof TArray && ! $row->isEmptyArray()) {
-                $type = $row->type_params[1];
-                if ($lacking_is_null) {
-                    $type = Type::combineUnionTypes($type, Type::getNull());
-                }
-            } elseif ($row instanceof TNamedObject) {
-                $type = self::propertyType($row->value, (string) $field, $lacking_is_null, $codebase);
-            } else {
-                $type = Type::getMixed();
+                $result = Type::combineUnionTypes($result, $type->possibly_undefined
+                    ? Type::combineUnionTypes($type->setPossiblyUndefined(false), Type::getNull())
+                    : $type);
             }
-
-            $result = Type::combineUnionTypes($result, $type);
         }
 
         return $result ?? Type::getMixed();
@@ -226,53 +128,27 @@ final class ListPluckHandler implements FunctionReturnTypeProviderInterface
     /**
      * The type of a property as read from outside of the class
      */
-    private static function propertyType(string $class, string $property, bool $lacking_is_null, Codebase $codebase): Union
+    private static function getPropertyType(string $class, string $property, Codebase $codebase): ?Union
     {
-        $storage = self::classStorage($class, $codebase);
-        if ($storage === null) {
-            return Type::getMixed();
-        }
-
-        $type = $storage->pseudo_property_get_types['$' . $property] ?? null;
-        $magic = $type !== null;
-
+        $storage = $codebase->classlikes->getStorageFor($class);
+        $type = $storage?->pseudo_property_get_types['$' . $property] ?? null;
         if ($type === null) {
-            $declaring_class = $storage->declaring_property_ids[$property] ?? null;
-            $declared = $declaring_class === null
-                ? null
-                : self::classStorage($declaring_class, $codebase)?->properties[$property] ?? null;
-
-            if (
-                $declared === null
-                || $declared->is_static
-                || $declared->visibility !== TPropertiesOf::VISIBILITY_PUBLIC
-            ) {
-                return Type::getMixed();
-            }
-
-            $type = $declared->type;
+            $storage = $codebase->classlikes->getStorageFor($storage?->declaring_property_ids[$property] ?? '');
+            $declared = $storage?->properties[$property] ?? null;
+            $type = $declared?->visibility === TPropertiesOf::VISIBILITY_PUBLIC ? $declared->type : null;
         }
 
-        // templates and `static` mean nothing outside of the class
-        if ($type === null || $type->hasTemplateOrStatic() || $type->getTemplateTypes() !== []) {
-            return Type::getMixed();
-        }
-
-        // isset() of a magic property is false without __isset()
-        return $magic && $lacking_is_null ? Type::combineUnionTypes($type, Type::getNull()) : $type;
-    }
-
-    private static function classStorage(string $class, Codebase $codebase): ?ClassLikeStorage
-    {
-        try {
-            return $codebase->classlike_storage_provider->get($class);
-        } catch (\InvalidArgumentException) {
-            // no such class
+        if ($storage === null || $type === null) {
             return null;
         }
+
+        $type = TypeExpander::expandUnion($codebase, $type, $storage->name, $class, $storage->parent_class);
+
+        // templates and `static` mean nothing outside of the class
+        return $type->hasTemplateOrStatic() || $type->getTemplateTypes() !== [] ? null : $type;
     }
 
-    private static function arrayKeyType(Union $field_type): Union
+    private static function toKeyType(Union $field_type): Union
     {
         $result = null;
         foreach ($field_type->getAtomicTypes() as $atomic) {
@@ -280,8 +156,8 @@ final class ListPluckHandler implements FunctionReturnTypeProviderInterface
                 // a row without the field gets the next int key
                 $atomic instanceof TNull => Type::getInt(),
                 $atomic instanceof TInt,
-                $atomic instanceof TString && ! $atomic instanceof TNumericString
-                    && ! ($atomic instanceof TLiteralString && is_numeric($atomic->value)) => new Union([$atomic]),
+                $atomic instanceof TString && !$atomic instanceof TNumericString
+                    && !($atomic instanceof TLiteralString && is_numeric($atomic->value)) => new Union([$atomic]),
                 default => Type::getArrayKey(),
             });
         }

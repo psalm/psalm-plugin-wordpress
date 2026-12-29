@@ -79,6 +79,28 @@ class PsalmProcessTest extends TestCase
         self::assertNotEmpty(preg_grep('/^wordpress-stubs\.php: InvalidDocblock: /', $issues), implode("\n", $issues));
     }
 
+    public function testCustomStubsKeepTheirReturnTypes(): void
+    {
+        $this->write('custom_stubs.php', <<<'EOD'
+            <?php
+            /** @return array{title: string} */
+            function wp_parse_args($args, $defaults = []) {}
+            /** @return list<string> */
+            function wp_list_pluck($input_list, $field, $index_key = null) {}
+            EOD);
+        $this->write('src/custom_stubs.php', <<<'EOD'
+            <?php
+            echo strlen( wp_parse_args( [ 'title' => 1 ] )['title'] );
+            echo implode( ',', wp_list_pluck( [ [ 'id' => [] ] ], 'id' ) );
+            EOD);
+
+        self::assertSame([], $this->runPsalm(
+            1,
+            stubFile: $this->dir . '/custom_stubs.php',
+            pluginConfig: '<useDefaultStubs value="false" />',
+        ));
+    }
+
     private function write(string $name, string $code): void
     {
         file_put_contents("$this->dir/$name", $code);

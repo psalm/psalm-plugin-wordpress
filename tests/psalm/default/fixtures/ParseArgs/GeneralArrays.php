@@ -17,7 +17,7 @@ assertType( "array{5: 'a'}", $result );
 function numeric_defaults(): array { return []; }
 
 $result = wp_parse_args( [ 5 => 'a' ], numeric_defaults() );
-assertType( 'array<array-key, mixed>', $result );
+assertType( "non-empty-array<int<0, max>, 'a'|int>", $result );
 
 // general array args
 /** @return array<string, int> */
@@ -33,7 +33,7 @@ function string_options(): array { return []; }
 function int_defaults(): array { return []; }
 
 $result = wp_parse_args( string_options(), int_defaults() );
-assertType( 'array{foo?: string, ...<array-key, int>}', $result );
+assertType( 'array{foo?: string, ...<int, int>}', $result );
 
 // literal keys of the args cannot overwrite another default
 /** @return array<'bar'|'baz', int> */
