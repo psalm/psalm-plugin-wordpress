@@ -1,55 +1,138 @@
 <?php
 
-// phpcs:disable Squiz.PHP.DiscouragedFunctions,NeutronStandard.Constants.DisallowDefine
+/**
+ * Overrides wordpress-globals, which gives fixed values to constants that a site
+ * configures or that are true only in some requests. An inline `@var` inside
+ * `define()` is ignored, so the types are declared on `const` statements.
+ */
 
-// ./wp-includes/default-constants.php
+/** @var bool */
+const WP_DEBUG = true,
+    WP_CACHE = true,
+    SCRIPT_DEBUG = true,
+    MEDIA_TRASH = true,
+    SHORTINIT = true,
+    MULTISITE = true,
+    SUBDOMAIN_INSTALL = true,
+    WP_ADMIN = true,
+    WP_NETWORK_ADMIN = true,
+    WP_USER_ADMIN = true,
+    WP_BLOG_ADMIN = true,
+    WP_LOAD_IMPORTERS = true,
+    WP_IMPORTING = true,
+    WP_REPAIRING = true,
+    WP_INSTALLING = true,
+    WP_INSTALLING_NETWORK = true,
+    WP_SANDBOX_SCRAPING = true,
+    WP_USE_THEMES = true,
+    IS_PROFILE_PAGE = true,
+    IFRAME_REQUEST = true,
+    DOING_AJAX = true,
+    DOING_CRON = true,
+    DOING_AUTOSAVE = true,
+    REST_REQUEST = true,
+    XMLRPC_REQUEST = true,
+    COMMENTS_TEMPLATE = true,
+    FORCE_SSL_ADMIN = true,
+    CONCATENATE_SCRIPTS = true,
+    COMPRESS_SCRIPTS = true,
+    COMPRESS_CSS = true,
+    ENFORCE_GZIP = true,
+    WPMU_SENDFILE = true,
+    WPMU_ACCEL_REDIRECT = true,
+    NO_HEADER_TEXT = true,
+    CUSTOM_TAGS = true;
 
-define('WP_DEBUG', /** @var bool $wp_debug */ $wp_debug = true);
-define('WP_DEBUG_LOG', /** @var bool $wp_debug_log */ $wp_debug_log = true);
+/** @var bool|null */
+const WP_DEBUG_DISPLAY = true;
 
-define('EMPTY_TRASH_DAYS', /** @var int<0, max> $empty_trash_days */ $empty_trash_days = 30);
+/** @var bool|string */
+const WP_DEBUG_LOG = true;
 
-define('MINUTE_IN_SECONDS', /** @var 60 $minute_in_seconds */ $minute_in_seconds = 60);
-define('HOUR_IN_SECONDS', /** @var 3600 $hour_in_seconds */ $hour_in_seconds = 60 * MINUTE_IN_SECONDS);
-define('DAY_IN_SECONDS', /** @var 86400 $day_in_seconds */ $day_in_seconds = 24 * HOUR_IN_SECONDS);
-define('WEEK_IN_SECONDS', /** @var 604800 $week_in_seconds */ $week_in_seconds = 7 * DAY_IN_SECONDS);
-define('MONTH_IN_SECONDS', /** @var 2592000 $month_in_seconds */ $month_in_seconds = 30 * DAY_IN_SECONDS);
-define('YEAR_IN_SECONDS', /** @var 31536000 $year_in_seconds */ $year_in_seconds = 365 * DAY_IN_SECONDS);
+/** @var bool|int */
+const WP_POST_REVISIONS = true;
 
-define('KB_IN_BYTES', /** @var 1024 $kb_in_bytes */ $kb_in_bytes = 1024);
-define('MB_IN_BYTES', /** @var 1048576 $mb_in_bytes */ $mb_in_bytes = 1024 * KB_IN_BYTES);
-define('GB_IN_BYTES', /** @var 1073741824 $gb_in_bytes */ $gb_in_bytes = 1024 * MB_IN_BYTES);
-define('TB_IN_BYTES', /** @var 1099511627776 $tb_in_bytes */ $tb_in_bytes = 1024 * GB_IN_BYTES);
+/** @var string */
+const ABSPATH = '',
+    WP_CONTENT_DIR = '',
+    WP_CONTENT_URL = '',
+    WP_PLUGIN_DIR = '',
+    WP_PLUGIN_URL = '',
+    WPMU_PLUGIN_DIR = '',
+    WPMU_PLUGIN_URL = '',
+    PLUGINDIR = '',
+    MUPLUGINDIR = '',
+    WP_LANG_DIR = '',
+    LANGDIR = '',
+    TEMPLATEPATH = '',
+    STYLESHEETPATH = '',
+    UPLOADBLOGSDIR = '',
+    UPLOADS = '',
+    BLOGUPLOADDIR = '',
+    WP_UNINSTALL_PLUGIN = '',
+    WP_DEFAULT_THEME = '',
+    WP_DEVELOPMENT_MODE = '',
+    WP_MEMORY_LIMIT = '',
+    WP_MAX_MEMORY_LIMIT = '',
+    DOMAIN_CURRENT_SITE = '',
+    PATH_CURRENT_SITE = '',
+    DB_NAME = '',
+    DB_USER = '',
+    DB_PASSWORD = '',
+    DB_HOST = '',
+    DB_CHARSET = '',
+    DB_COLLATE = '',
+    AUTH_KEY = '',
+    SECURE_AUTH_KEY = '',
+    LOGGED_IN_KEY = '',
+    NONCE_KEY = '',
+    AUTH_SALT = '',
+    SECURE_AUTH_SALT = '',
+    LOGGED_IN_SALT = '',
+    NONCE_SALT = '',
+    WP_PROXY_HOST = '',
+    WP_PROXY_PORT = '',
+    WP_PROXY_BYPASS_HOSTS = '',
+    COOKIEHASH = '',
+    USER_COOKIE = '',
+    PASS_COOKIE = '',
+    AUTH_COOKIE = '',
+    SECURE_AUTH_COOKIE = '',
+    LOGGED_IN_COOKIE = '',
+    TEST_COOKIE = '',
+    RECOVERY_MODE_COOKIE = '',
+    COOKIEPATH = '',
+    SITECOOKIEPATH = '',
+    ADMIN_COOKIE_PATH = '',
+    PLUGINS_COOKIE_PATH = '',
+    COOKIE_DOMAIN = '',
+    HEADER_TEXTCOLOR = '',
+    HEADER_IMAGE = '',
+    BACKGROUND_COLOR = '',
+    BACKGROUND_IMAGE = '',
+    VHOST = '';
 
-// ./wp-includes/wp-db.php
+/** @var int */
+const AUTOSAVE_INTERVAL = 0,
+    WP_CRON_LOCK_TIMEOUT = 0,
+    WP_MAIL_INTERVAL = 0,
+    SITE_ID_CURRENT_SITE = 0,
+    BLOG_ID_CURRENT_SITE = 0,
+    HEADER_IMAGE_WIDTH = 0,
+    HEADER_IMAGE_HEIGHT = 0,
+    FS_CHMOD_DIR = 0,
+    FS_CHMOD_FILE = 0;
 
-define('OBJECT', /** @var 'OBJECT' $object */ $object = 'OBJECT');
-define('OBJECT_K', /** @var 'OBJECT_K' $object_k */ $object_k = 'OBJECT_K');
-define('ARRAY_A', /** @var 'ARRAY_A' $array_a */ $array_a = 'ARRAY_A');
-define('ARRAY_N', /** @var 'ARRAY_N' $array_n */ $array_n = 'ARRAY_N');
+/** @var int<0, max> */
+const EMPTY_TRASH_DAYS = 30,
+    FS_CONNECT_TIMEOUT = 30,
+    FS_TIMEOUT = 30;
 
-// ./wp-admin/includes/file.php
+/** @var float */
+const WP_START_TIMESTAMP = 0.0;
 
-define('FS_CONNECT_TIMEOUT', /** @var int<0, max> $fs_connect_timeout */ $fs_connect_timeout = 30);
-define('FS_TIMEOUT', /** @var int<0, max> $fs_timeout */ $fs_timeout = 30);
-define('FS_CHMOD_DIR', /** @var int $fs_chmod_dir */ $fs_chmod_dir = 0755);
-define('FS_CHMOD_FILE', /** @var int $fs_chmod_file */ $fs_chmod_file = 0644);
-
-// ./wp-includes/rewrite.php
-
-define('EP_NONE', /** @var 0 $ep_none */ $ep_none = 0);
-define('EP_PERMALINK', /** @var 1 $ep_permalink */ $ep_permalink = 1);
-define('EP_ATTACHMENT', /** @var 2 $ep_attachment */ $ep_attachment = 2);
-define('EP_DATE', /** @var 4 $ep_date */ $ep_date = 4);
-define('EP_YEAR', /** @var 8 $ep_year */ $ep_year = 8);
-define('EP_MONTH', /** @var 16 $ep_month */ $ep_month = 16);
-define('EP_DAY', /** @var 32 $ep_day */ $ep_day = 32);
-define('EP_ROOT', /** @var 64 $ep_root */ $ep_root = 64);
-define('EP_COMMENTS', /** @var 128 $ep_comments */ $ep_comments = 128);
-define('EP_SEARCH', /** @var 256 $ep_search */ $ep_search = 256);
-define('EP_CATEGORIES', /** @var 512 $ep_categories */ $ep_categories = 512);
-define('EP_TAGS', /** @var 1024 $ep_tags */ $ep_tags = 1024);
-define('EP_AUTHORS', /** @var 2048 $ep_authors */ $ep_authors = 2048);
-define('EP_PAGES', /** @var 4096 $ep_pages */ $ep_pages = 4096);
-define('EP_ALL_ARCHIVES', /** @var int-mask<EP_DATE|EP_YEAR|EP_MONTH|EP_DAY|EP_CATEGORIES|EP_TAGS|EP_AUTHORS> $ep_all_archives */ $ep_all_archives = EP_DATE | EP_YEAR | EP_MONTH | EP_DAY | EP_CATEGORIES | EP_TAGS | EP_AUTHORS);
-define('EP_ALL', /** @var int-mask<EP_PERMALINK|EP_ATTACHMENT|EP_ROOT|EP_COMMENTS|EP_SEARCH|EP_PAGES|EP_ALL_ARCHIVES> $ep_all */ $ep_all = EP_PERMALINK | EP_ATTACHMENT | EP_ROOT | EP_COMMENTS | EP_SEARCH | EP_PAGES | EP_ALL_ARCHIVES);
+// Missing from wordpress-globals. ZB and YB overflow int.
+const PB_IN_BYTES = 1125899906842624;
+const EB_IN_BYTES = 1152921504606846976;
+const ZB_IN_BYTES = 1180591620717411303424.0;
+const YB_IN_BYTES = 1208925819614629174706176.0;
