@@ -360,7 +360,7 @@ final class Plugin implements
         $hook_name = self::getHookNamePattern($arg);
 
         // "{$hook}" of one file says nothing about "{$hook}" of another one: without a literal part the name is unknown.
-        return $hook_name !== null && preg_match('/[^\W_]/', (string) preg_replace('/{(?:[^{}]+|(?R))*+}/', '', $hook_name)) === 1
+        return $hook_name !== null && trim((string) preg_replace('/{(?:[^{}]+|(?R))*+}/', '', $hook_name), '_') !== ''
             ? $hook_name
             : null;
     }

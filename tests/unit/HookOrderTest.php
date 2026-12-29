@@ -105,6 +105,24 @@ class HookOrderTest extends BaseTestCase
         $this->analyzeFile($subscriber, new Context());
     }
 
+    public function testNameWithOnlyASeparatorMatchesSubscriptions(): void
+    {
+        // the pattern stays in Plugin::$hooks and matches any name with a slash: no other test may expect one to be unknown
+        $this->addSourceFile('publish.php', <<<'EOD'
+			<?php
+			function publish( string $group, string $event ): void {
+				do_action( $group . '/' . $event );
+			}
+			EOD);
+        $subscriber = $this->addSourceFile('saved.php', <<<'EOD'
+			<?php
+			add_action( 'order_group/saved', function (): void {}, 10, 0 );
+			EOD);
+
+        $this->expectNotToPerformAssertions();
+        $this->analyzeFile($subscriber, new Context());
+    }
+
     public function testSameIssuesWithAnyNumberOfThreads(): void
     {
         $dir = sys_get_temp_dir() . '/psalm-wp-hook-order-' . bin2hex(random_bytes(6));
