@@ -85,7 +85,8 @@ final class PsalmProcessTest extends TestCase
         self::assertNotEmpty(preg_grep('/^wordpress-stubs\.php: InvalidDocblock: /', $issues), implode("\n", $issues));
     }
 
-    public function testCustomStubsKeepTheirReturnTypes(): void
+    #[Test]
+    public function custom_stubs_keep_their_return_types(): void
     {
         $this->write('custom_stubs.php', <<<'EOD'
             <?php
