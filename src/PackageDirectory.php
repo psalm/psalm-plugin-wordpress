@@ -36,8 +36,9 @@ final class PackageDirectory
 
         // Psalm installed outside of the project has its own packages: use those installed with this plugin.
         foreach (InstalledVersions::getAllRawData() as ['versions' => $packages]) {
-            $plugin_path = $packages['humanmade/psalm-plugin-wordpress']['install_path'] ?? null;
-            if ($plugin_path !== null && realpath($plugin_path) === dirname(__DIR__)) {
+            // under any name, as Packagist has the plugin under its old one too; the path of a metapackage is null
+            $paths = array_filter(array_column($packages, 'install_path'));
+            if (in_array(dirname(__DIR__), array_map(realpath(...), $paths), true)) {
                 $path = $packages[$package]['install_path'] ?? null;
                 break;
             }

@@ -5,6 +5,7 @@ namespace PsalmWordPress\Tests;
 use Composer\Autoload\ClassLoader;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psalm\Config;
 use PsalmWordPress\PackageDirectory;
@@ -49,8 +50,8 @@ final class StubsTest extends TestCase
     #[Test]
     public function uses_the_packages_installed_with_the_plugin(): void
     {
-        $files = $this->getVendorFilesWith(array_fill_keys([
-            'humanmade/psalm-plugin-wordpress',
+        $files = $this->getVendorFilesWith(['acme/metapackage' => null] + array_fill_keys([
+            'psalm/plugin-wordpress',
             'php-stubs/wordpress-stubs',
             'php-stubs/wordpress-globals',
             'php-stubs/wp-cli-stubs',
@@ -67,7 +68,9 @@ final class StubsTest extends TestCase
     }
 
     #[Test]
-    public function loads_the_optional_stubs_that_are_installed(): void
+    #[TestWith(['psalm/plugin-wordpress'])]
+    #[TestWith(['humanmade/psalm-plugin-wordpress'])]
+    public function loads_the_optional_stubs_that_are_installed(string $pluginName): void
     {
         $vendor = dirname(__DIR__) . '/vendor/php-stubs/';
         $names = ['woocommerce-stubs.php', 'woocommerce-packages-stubs.php', 'acf-pro-stubs.php'];
@@ -76,7 +79,7 @@ final class StubsTest extends TestCase
         }
 
         $files = $this->getVendorFilesWith([
-            'humanmade/psalm-plugin-wordpress' => dirname(__DIR__),
+            $pluginName => dirname(__DIR__),
             'php-stubs/wordpress-stubs' => $vendor . 'wordpress-stubs',
             'php-stubs/wordpress-globals' => $vendor . 'wordpress-globals',
             'php-stubs/wp-cli-stubs' => $vendor . 'wp-cli-stubs',
@@ -94,7 +97,7 @@ final class StubsTest extends TestCase
     /**
      * The stub files that the plugin finds with one more Composer installation in the process.
      *
-     * @param array<string, string> $packages install paths by package name
+     * @param array<string, ?string> $packages install paths by package name, null for a metapackage
      * @return list<string>
      */
     private function getVendorFilesWith(array $packages): array
@@ -102,7 +105,7 @@ final class StubsTest extends TestCase
         $installed = [
             'root' => ['name' => 'other/project'],
             'versions' => array_map(
-                static fn(string $path): array => ['install_path' => $path, 'dev_requirement' => false],
+                static fn(?string $path): array => ['install_path' => $path, 'dev_requirement' => false],
                 $packages,
             ),
         ];

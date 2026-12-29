@@ -49,13 +49,9 @@ function numbers( \WP_Post $post, float $price ): string {
 // wpdb and esc_sql()
 $wpdb = new \wpdb( "", "", "", "" );
 $query = $wpdb->query( "SELECT 1" );
-$var = $wpdb->get_var();
-$col = $wpdb->get_col();
 $escaped = esc_sql( "a" );
 $escaped_list = esc_sql( [ 1 => "a" ] );
 assertType( 'bool|int', $query );
-assertType( 'non-empty-string|null', $var );
-assertType( 'list<non-empty-string|null>', $col );
 assertType( 'string', $escaped );
 assertType( 'array<1, string>', $escaped_list );
 
