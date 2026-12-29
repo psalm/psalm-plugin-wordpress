@@ -55,13 +55,16 @@ final class HookCollector implements AfterCodebasePopulatedInterface
      */
     public static function getLiteralHookName(Codebase $codebase, Expr $name, ?string $namespace, ?string $self_class): ?string
     {
-        // class names are resolved by the parser already, the imports are not needed
-        $aliases = new Aliases($namespace);
+        // names are resolved by the parser already, the imports are not needed
         if ($name instanceof Expr\ConstFetch) {
-            $types = ConstFetchAnalyzer::getTypesOfGlobalConstant($codebase, new TGlobalConstant(...ConstFetchAnalyzer::resolveName($name->name, $aliases)));
+            /** @var ?string $resolved null if it can be a constant of the namespace or a global one */
+            $resolved = $name->name->getAttribute('resolvedName');
+            /** @var string $const_name */
+            $const_name = $resolved ?? $name->name->getAttribute('namespacedName');
+            $types = ConstFetchAnalyzer::getTypesOfGlobalConstant($codebase, new TGlobalConstant($const_name, $resolved === null ? $name->name->toString() : null));
             $type = count($types) === 1 ? reset($types) : null;
         } else {
-            $type = SimpleTypeInferer::infer($codebase, new NodeDataProvider(), $name, $aliases, null, null, $self_class);
+            $type = SimpleTypeInferer::infer($codebase, new NodeDataProvider(), $name, new Aliases($namespace), null, null, $self_class);
         }
 
         return $type !== null && $type->isSingleStringLiteral() ? $type->getSingleStringLiteral()->value : null;
