@@ -43,10 +43,12 @@ If you follow the installation instructions, the `psalm-plugin` command will add
 	<!-- project configuration -->
 
 	<plugins>
-		<pluginClass class="PsalmWordPress\Plugin" />
+		<pluginClass class="Psalm\WordPressPlugin\Plugin" />
 	</plugins>
 </psalm>
 ```
+
+Before 4.0 the class was `PsalmWordPress\Plugin`. That name still works in `psalm.xml`. Rename it there before you use `psalm-plugin` again, as the command does not know that both names are the same plugin.
 
 Further details about plugins can be found on [Psalm's website](https://psalm.dev/docs/running_psalm/plugins/using_plugins/).
 
@@ -55,7 +57,7 @@ Further details about plugins can be found on [Psalm's website](https://psalm.de
 If you do not want to use the default WordPress class/method/function stubs, which are part of this plugin, `useDefaultStubs` must be set to `false`:
 
 ```xml
-<pluginClass class="PsalmWordPress\Plugin">
+<pluginClass class="Psalm\WordPressPlugin\Plugin">
 	<useDefaultStubs value="false" />
 </pluginClass>
 ```
@@ -100,7 +102,7 @@ Don't install the stubs of the plugin you are analyzing, such as WooCommerce or 
 If you do not want to use the default WordPress hooks, which are part of this plugin, `useDefaultHooks` must be set to `false`:
 
 ```xml
-<pluginClass class="PsalmWordPress\Plugin">
+<pluginClass class="Psalm\WordPressPlugin\Plugin">
 	<useDefaultHooks value="false" />
 </pluginClass>
 ```
@@ -110,7 +112,7 @@ If you do not want to use the default WordPress hooks, which are part of this pl
 You can also provide custom hooks:
 
 ```xml
-<pluginClass class="PsalmWordPress\Plugin">
+<pluginClass class="Psalm\WordPressPlugin\Plugin">
 	<hooks>
 		<directory name="some/dir/hooks" recursive="true" />
 		<directory name="/absolute/other/dir/hooks" />
@@ -132,7 +134,7 @@ The plugin expects a JSON representation of the hooks as per [wp-hooks/generator
 If you want to get an error if `apply_filters` and `do_action` do not have the same number of parameters in all cases, `requireAllParams` must be set to `true`:
 
 ```xml
-<pluginClass class="PsalmWordPress\Plugin">
+<pluginClass class="Psalm\WordPressPlugin\Plugin">
 	<requireAllParams value="true" />
 </pluginClass>
 ```

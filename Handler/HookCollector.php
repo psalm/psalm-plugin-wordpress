@@ -1,6 +1,6 @@
 <?php
 
-namespace PsalmWordPress\Handler;
+namespace Psalm\WordPressPlugin\Handler;
 
 use PhpParser\Node\Expr;
 use PhpParser\NodeTraverser;
@@ -12,8 +12,8 @@ use Psalm\Internal\Provider\NodeDataProvider;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
 use Psalm\Type\Atomic\TGlobalConstant;
-use PsalmWordPress\HookNodeVisitor;
-use PsalmWordPress\Plugin;
+use Psalm\WordPressPlugin\HookNodeVisitor;
+use Psalm\WordPressPlugin\Plugin;
 
 /**
  * Registers the hooks the project declares before the analysis workers are forked: the result must not depend on the
