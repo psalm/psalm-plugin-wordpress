@@ -48,6 +48,7 @@ use Psalm\Type\Atomic\TIntRange;
 use Psalm\Type\Union;
 use PsalmWordPress\Handler\HookCallback;
 use PsalmWordPress\Handler\StubDocblockHandler;
+use PsalmWordPress\Handler\WpdbStateHandler;
 use SimpleXMLElement;
 
 /**
@@ -105,6 +106,9 @@ final class Plugin implements
 
             StubDocblockHandler::$stubFiles = array_fill_keys($vendor_stubs, true);
             $registration->registerHooksFromClass(StubDocblockHandler::class);
+            Config::getInstance()->globals += Globals::TYPES;
+            class_exists(WpdbStateHandler::class); // registration does not autoload
+            $registration->registerHooksFromClass(WpdbStateHandler::class);
         }
 
         // if useDefaultHooks is not set or set to anything except false, we want to load the hooks included in this plugin.
