@@ -8,14 +8,14 @@ The package is now `psalm/plugin-wordpress`. Remove the old one first, because C
 
 ```shell
 composer remove --dev humanmade/psalm-plugin-wordpress
-composer require --dev psalm/plugin-wordpress:^4.0
+composer require --dev -W psalm/plugin-wordpress:^4.0
 ```
 
-While 4.0 is in beta, end the second command with `psalm/plugin-wordpress:^4.0@beta`.
+While 4.0 is in beta, end the second command with `psalm/plugin-wordpress:^4.0@beta`. `-W` lets Composer update Psalm too, if your `composer.json` lists it.
 
 If another package requires version 3 under the old name, Composer refuses the new one until that package allows version 4.
 
-These minimum versions have changed. They matter if your `composer.json` lists one of these packages itself:
+These minimum versions have changed. If your `composer.json` lists one of these packages with an older version, raise it first:
 
 | Package | 3.4 | 4.0 |
 | --- | --- | --- |
@@ -23,6 +23,8 @@ These minimum versions have changed. They matter if your `composer.json` lists o
 | `php-stubs/wordpress-stubs` | 6.0 | 6.9.1 |
 | `php-stubs/wp-cli-stubs` | 2.7 | 2.11 |
 | `wp-hooks/wordpress-core` | 1.3 | 1.11 |
+| `psalm/psalm-plugin-api` | 0.4 | 0.5.10 |
+| `phpdocumentor/reflection-docblock` | any | 5.6 |
 
 Composer now installs the WordPress 7 stubs. If your project runs on WordPress 6.9, pin its stubs:
 
@@ -39,7 +41,7 @@ The new name changes nothing here, the plugin class is still `PsalmWordPress\Plu
 * `useDefaultStubs`, `useDefaultHooks`, `requireAllParams` and `recursive` take only `true` or `false`, in lower case and as an attribute. Write `<requireAllParams value="true" />`, not `<requireAllParams>true</requireAllParams>`.
 * A file in `<hooks>` must be a valid hook file. Generate a broken one again with [wp-hooks/generator](https://github.com/wp-hooks/generator) or remove it.
 
-If `<stubs>` lists the files of `php-stubs/woocommerce-stubs`, `php-stubs/acf-pro-stubs` or `php-stubs/wordpress-tests-stubs`, you can remove them. The plugin loads them when they are installed.
+The plugin now loads `php-stubs/woocommerce-stubs`, `php-stubs/acf-pro-stubs` and `php-stubs/wordpress-tests-stubs` when they are installed. You can remove their files from `<stubs>`, unless `useDefaultStubs` is `false`.
 
 ### 3. Look at the new issues
 
@@ -48,7 +50,7 @@ Many false positives are gone, but Psalm also knows more about your code now, so
 * **`$wpdb`** has a type after `global $wpdb`. Psalm checks the calls on it and reports, for example, an `UndefinedMethod`, where it only had `MixedMethodCall` before.
 * **Constants** such as `HOUR_IN_SECONDS` and `ARRAY_A` were `mixed`. Now Psalm reports a wrong use of them, for example as `InvalidScalarArgument`.
 * **Hooks** are found in every file of the project. This removes `HookNotFound` for them, and Psalm checks the callbacks of these hooks against their documented parameters.
-* **Taint analysis** follows user input from shortcode attributes, REST requests and `wp_unslash()` to HTML, SQL and other dangerous places. The issues are `TaintedHtml`, `TaintedTextWithQuotes`, `TaintedSql` and similar. For a shortcode, Psalm reports them at the `add_shortcode()` call. The [README](README.md#taint-analysis) explains what each escaping function protects against.
+* **Taint analysis** follows shortcode attributes and REST requests to HTML, SQL and other dangerous places, also through functions such as `wp_unslash()` and `sanitize_text_field()`. The issues are `TaintedHtml`, `TaintedTextWithQuotes`, `TaintedSql` and similar. If a shortcode prints user input, Psalm reports it at the `add_shortcode()` call. The [README](README.md#taint-analysis) explains what each escaping function protects against.
 * **`Mixed*` issues** can appear on error level 1 where the plugin guessed a type before, such as the values of `wp_parse_args( $args, $defaults )` when `$args` is a plain `array`.
 * **The WordPress 7 stubs** have more exact types than the ones of WordPress 6.
 
@@ -65,7 +67,7 @@ If you use a baseline, remove the entries of the issues that are gone:
 Then run Psalm and fix what is new. To accept the rest, write the baseline again:
 
 ```shell
-./vendor/bin/psalm --set-baseline=psalm-baseline.xml
+./vendor/bin/psalm --set-baseline
 ```
 
 `HookNotFound`, `HookInvalidArgs` and `DeprecatedHook` keep their names, so your suppressions of them still work.

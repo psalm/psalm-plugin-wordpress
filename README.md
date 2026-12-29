@@ -31,6 +31,8 @@ composer require --dev psalm/plugin-wordpress
 ./vendor/bin/psalm
 ```
 
+Composer doesn't pick a beta version by itself. While 4.0 is in beta, install `psalm/plugin-wordpress:^4.0@beta`.
+
 If you use `humanmade/psalm-plugin-wordpress`, the former name of this package, follow [UPGRADING.md](UPGRADING.md).
 
 The arguments of `--init` are the directory to analyze and the [error level](https://psalm.dev/docs/running_psalm/error_levels/). Without them Psalm chooses both itself: it may analyze only `src` and skip the main plugin file, or choose a level that hides errors.
