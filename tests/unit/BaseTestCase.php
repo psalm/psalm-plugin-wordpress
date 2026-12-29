@@ -4,7 +4,9 @@ namespace PsalmWordPress\Tests;
 
 use Psalm;
 use Psalm\Config;
+use Psalm\Config\ProjectFileFilter;
 use Psalm\Internal\Analyzer\FileAnalyzer;
+use Psalm\Internal\IncludeCollector;
 
 abstract class BaseTestCase extends Psalm\Tests\TestCase
 {
@@ -46,21 +48,25 @@ abstract class BaseTestCase extends Psalm\Tests\TestCase
     }
 }
 
-class TestConfig extends Psalm\Tests\TestConfig
+// Psalm's TestConfig wants its own src/ and doesn't let a subclass choose other project files
+class TestConfig extends Config
 {
     public function __construct()
     {
         parent::__construct();
 
+        $this->throw_exception = true;
+        $this->base_dir = (string) getcwd();
+        $this->project_files = ProjectFileFilter::loadFromXMLElement(
+            new \SimpleXMLElement('<projectFiles><directory name="./" /></projectFiles>'),
+            $this->base_dir,
+            true,
+        );
+        $this->setIncludeCollector(new IncludeCollector());
+        $this->collectPredefinedConstants();
+        $this->collectPredefinedFunctions();
+
         // Psalm 7 reports the docblock issues of the stubs plugins add, and the third-party WordPress stubs have some
         $this->setAdvancedErrorLevel('InvalidDocblock', [ [ 'type' => 'suppress', 'directory' => [ [ 'name' => 'vendor' ] ] ] ], 'error');
-    }
-
-    protected function getContents(): string
-    {
-        return '<?xml version="1.0"?>
-			<projectFiles>
-				<directory name="./" />
-			</projectFiles>';
     }
 }
