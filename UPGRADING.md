@@ -42,7 +42,9 @@ The namespace is now `Psalm\WordPressPlugin`, so change the class of the plugin:
 <pluginClass class="Psalm\WordPressPlugin\Plugin" />
 ```
 
-The old name `PsalmWordPress\Plugin` still works here. PHP code that uses another class of the old namespace has to change. Scripts that call `psalm-plugin enable` or `psalm-plugin disable` need the new package name.
+The old name `PsalmWordPress\Plugin` still works here, so this step can wait. Don't run `psalm-plugin enable` instead: it doesn't know the old class name and adds a second entry.
+
+PHP code that uses another class of the old namespace has to change.
 
 Two mistakes that had no clear message before now stop the run:
 
