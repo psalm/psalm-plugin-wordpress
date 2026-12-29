@@ -15,18 +15,18 @@ final readonly class PluginConfig
      * @param list<string> $hookFiles absolute paths
      */
     private function __construct(
+        public bool $requireAllParams,
         public bool $useDefaultStubs,
         public bool $useDefaultHooks,
-        public bool $requireAllParams,
         public array $hookFiles,
     ) {}
 
     public static function fromXml(?\SimpleXMLElement $config): self
     {
         return new self(
+            requireAllParams: self::getOption($config, 'requireAllParams', false),
             useDefaultStubs: self::getOption($config, 'useDefaultStubs', true),
             useDefaultHooks: self::getOption($config, 'useDefaultHooks', true),
-            requireAllParams: self::getOption($config, 'requireAllParams', false),
             hookFiles: self::getHookFiles($config),
         );
     }
@@ -68,8 +68,12 @@ final readonly class PluginConfig
 
                     $files[] = $path;
                 } elseif ($type === 'directory') {
+                    if (! is_dir($path)) {
+                        throw new \BadMethodCallException(sprintf('Hook directory "%s" does not exist', $path));
+                    }
+
                     $is_recursive = isset($element['recursive']) && self::getBool('recursive', $element['recursive']);
-                    array_push($files, ...self::findHookFiles($path, $is_recursive));
+                    array_push($files, ...self::findHookFiles(rtrim($path, '/'), $is_recursive));
                 }
             }
         }
@@ -82,11 +86,6 @@ final readonly class PluginConfig
      */
     private static function findHookFiles(string $directory, bool $is_recursive): array
     {
-        $directory = rtrim($directory, '/');
-        if (! is_dir($directory)) {
-            throw new \BadMethodCallException(sprintf('Hook directory "%s" does not exist', $directory));
-        }
-
         $sub_directories = $is_recursive ? glob($directory . '/*', GLOB_ONLYDIR) : [];
         $files = [];
         foreach ([ ...($sub_directories === false ? [] : $sub_directories), $directory ] as $searched) {
@@ -100,7 +99,8 @@ final readonly class PluginConfig
 
     private static function getAbsolutePath(string $path): string
     {
-        if (str_starts_with($path, '/')) {
+        // an empty path is a missing "name", not the directory of the config
+        if ($path === '' || str_starts_with($path, '/')) {
             return $path;
         }
 

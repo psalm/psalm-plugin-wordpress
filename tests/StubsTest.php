@@ -27,7 +27,7 @@ final class StubsTest extends TestCase
 
     protected function tearDown(): void
     {
-        array_map(unlink(...), glob($this->otherVendor . '/{,composer/}*.php', GLOB_BRACE));
+        array_map(unlink(...), [...glob($this->otherVendor . '/*.php'), ...glob($this->otherVendor . '/composer/*.php')]);
         rmdir($this->otherVendor . '/composer');
         rmdir($this->otherVendor);
     }
@@ -41,10 +41,27 @@ final class StubsTest extends TestCase
         try {
             $files = [...Stubs::getVendorFiles(), ...Stubs::getOwnFiles()];
 
+            self::assertNotEmpty($files);
             self::assertSame($files, array_values(array_filter($files, is_file(...))));
         } finally {
             chdir($cwd);
         }
+    }
+
+    /**
+     * Psalm installed outside of the project loads the Plugin of the project, but finds its own copy of the other classes.
+     */
+    #[Test]
+    public function belongs_to_the_plugin_that_psalm_loaded(): void
+    {
+        copy(dirname(__DIR__) . '/src/Plugin.php', $this->otherVendor . '/composer/Plugin.php');
+        $code = 'require $argv[1]; require $argv[2]; echo ' . PackageDirectory::class . '::ofPlugin();';
+
+        $directory = shell_exec(implode(' ', array_map(escapeshellarg(...), [
+            PHP_BINARY, '-r', $code, dirname(__DIR__) . '/vendor/autoload.php', $this->otherVendor . '/composer/Plugin.php',
+        ])));
+
+        self::assertSame(realpath($this->otherVendor), $directory);
     }
 
     #[Test]

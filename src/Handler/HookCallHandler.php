@@ -157,7 +157,7 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
             return null;
         }
 
-        // can't happen unless there is a filter and an action with the same name.
+        // an action has the same name, or only a call to "_deprecated_hook" names the hook.
         if ($hook->kind !== HookKind::Filter) {
             return Type::getNull();
         }

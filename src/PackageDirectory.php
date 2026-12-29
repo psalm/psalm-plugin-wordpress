@@ -19,6 +19,15 @@ final class PackageDirectory
     }
 
     /**
+     * The directory of this plugin. Psalm loads the file of Plugin from the project, but this class can come from another
+     * installation, if Psalm is installed outside of the project.
+     */
+    public static function ofPlugin(): string
+    {
+        return dirname((string) (new \ReflectionClass(Plugin::class))->getFileName(), 2);
+    }
+
+    /**
      * Like get(), but null when the package is not installed.
      */
     public static function find(string $package): ?string
@@ -38,7 +47,7 @@ final class PackageDirectory
         foreach (InstalledVersions::getAllRawData() as ['versions' => $packages]) {
             // under any name, as Packagist has the plugin under its old one too; the path of a metapackage is null
             $paths = array_filter(array_column($packages, 'install_path'));
-            if (in_array(dirname(__DIR__), array_map(realpath(...), $paths), true)) {
+            if (in_array(self::ofPlugin(), array_map(realpath(...), $paths), true)) {
                 $path = $packages[$package]['install_path'] ?? null;
                 break;
             }

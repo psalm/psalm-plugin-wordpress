@@ -11,9 +11,11 @@ use Psalm\Internal\Provider\FileProvider;
 use Psalm\Internal\Provider\Providers;
 use Psalm\Plugin\RegistrationInterface;
 use PsalmWordPress\Handler\HookCallHandler;
+use PsalmWordPress\Handler\StubDocblockHandler;
 use PsalmWordPress\Hooks\HookKind;
 use PsalmWordPress\Hooks\HookRegistry;
 use PsalmWordPress\Plugin;
+use PsalmWordPress\Stubs;
 
 #[CoversClass(Plugin::class)]
 final class PluginTest extends TestCase
@@ -55,10 +57,43 @@ final class PluginTest extends TestCase
         self::assertNull(HookRegistry::find('init', HookKind::Action));
     }
 
-    private function runPlugin(string $options = ''): void
+    #[Test]
+    public function loads_the_stubs_and_drops_docblock_issues_of_other_packages(): void
+    {
+        $this->loadConfig();
+        $files = [];
+        $registration = $this->createStub(RegistrationInterface::class);
+        $registration->method('addStubFile')->willReturnCallback(static function (string $file) use (&$files): void {
+            $files[] = $file;
+        });
+
+        $this->runPlugin(registration: $registration);
+
+        self::assertSame([...Stubs::getVendorFiles(), ...Stubs::getOwnFiles()], $files);
+        self::assertSame(Stubs::getVendorFiles(), array_keys(StubDocblockHandler::$stubFiles));
+    }
+
+    #[Test]
+    public function hook_files_of_the_user_add_to_the_default_hooks(): void
+    {
+        $this->loadConfig();
+        $file = (string) tempnam(sys_get_temp_dir(), 'psalm-wp-hooks');
+        file_put_contents($file, '{"hooks": [{"name": "acme_paid", "type": "action", "args": 0, "doc": {"tags": []}}]}');
+
+        try {
+            $this->runPlugin("<hooks><file name=\"$file\" /></hooks>");
+        } finally {
+            unlink($file);
+        }
+
+        self::assertNotNull(HookRegistry::find('acme_paid', HookKind::Action));
+        self::assertNotNull(HookRegistry::find('init', HookKind::Action));
+    }
+
+    private function runPlugin(string $options = '', ?RegistrationInterface $registration = null): void
     {
         (new Plugin())(
-            $this->createStub(RegistrationInterface::class),
+            $registration ?? $this->createStub(RegistrationInterface::class),
             new \SimpleXMLElement("<pluginClass>$options</pluginClass>"),
         );
     }
