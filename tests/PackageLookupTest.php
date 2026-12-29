@@ -1,6 +1,6 @@
 <?php
 
-namespace PsalmWordPress\Tests;
+namespace Psalm\WordPressPlugin\Tests;
 
 use Composer\Autoload\ClassLoader;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -9,8 +9,8 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psalm\Config;
 use Psalm\Plugin\RegistrationInterface;
-use PsalmWordPress\Handler\StubDocblockHandler;
-use PsalmWordPress\Plugin;
+use Psalm\WordPressPlugin\Handler\StubDocblockHandler;
+use Psalm\WordPressPlugin\Plugin;
 
 #[CoversClass(Plugin::class)]
 final class PackageLookupTest extends TestCase

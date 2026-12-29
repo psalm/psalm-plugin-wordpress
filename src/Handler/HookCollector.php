@@ -1,12 +1,12 @@
 <?php
 
-namespace PsalmWordPress\Handler;
+namespace Psalm\WordPressPlugin\Handler;
 
 use PhpParser\NodeTraverser;
 use Psalm\Codebase;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
-use PsalmWordPress\Hooks\HookDeclarationVisitor;
+use Psalm\WordPressPlugin\Hooks\HookDeclarationVisitor;
 
 /**
  * Registers the hooks the project declares before the analysis workers are forked: the result must not depend on the

@@ -1,6 +1,6 @@
 <?php
 
-namespace PsalmWordPress\Tests;
+namespace Psalm\WordPressPlugin\Tests;
 
 use Composer\InstalledVersions;
 use PHPUnit\Framework\Attributes\CoversNothing;
@@ -136,7 +136,7 @@ final class PsalmProcessTest extends TestCase
                 </projectFiles>
                 $stubs
                 <plugins>
-                    <pluginClass class="PsalmWordPress\Plugin">$pluginConfig</pluginClass>
+                    <pluginClass class="Psalm\WordPressPlugin\Plugin">$pluginConfig</pluginClass>
                 </plugins>
             </psalm>
             EOD);
