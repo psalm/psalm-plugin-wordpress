@@ -56,7 +56,7 @@ final class ShortcodeTaint implements AfterEveryFunctionCallAnalysisInterface, F
     #[\Override]
     public static function getFunctionReturnType(FunctionReturnTypeProviderEvent $event): ?Union
     {
-        $args = self::getValues($event->getCallArgs());
+        $args = $event->getFunctionId() === 'shortcode_atts' ? self::getValues($event->getCallArgs()) : [];
         $isFiltered = count($args) > 2;
         if ($args === [] || $isFiltered && !$event->getStmt()->getAttribute(self::EXTRACTED)) {
             return null;

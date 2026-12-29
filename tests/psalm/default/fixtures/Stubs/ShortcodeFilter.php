@@ -9,3 +9,9 @@ assertType( 'array<array-key, mixed>', $box );
 if ( ! $box ) {
 	echo 'disabled';
 }
+
+// extract() keeps its own return type
+function imported(): int {
+	$atts = [ 'size' => 42 ];
+	return extract( $atts );
+}
