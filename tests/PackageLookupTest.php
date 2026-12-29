@@ -5,6 +5,7 @@ namespace PsalmWordPress\Tests;
 use Composer\Autoload\ClassLoader;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psalm\Config;
 use Psalm\Plugin\RegistrationInterface;
@@ -34,8 +35,8 @@ final class PackageLookupTest extends TestCase
     #[Test]
     public function uses_the_packages_installed_with_the_plugin(): void
     {
-        $stubFiles = $this->registerStubs(array_fill_keys([
-            'humanmade/psalm-plugin-wordpress',
+        $stubFiles = $this->registerStubs(['acme/metapackage' => null] + array_fill_keys([
+            'psalm/plugin-wordpress',
             'php-stubs/wordpress-stubs',
             'php-stubs/wordpress-globals',
             'php-stubs/wp-cli-stubs',
@@ -52,7 +53,9 @@ final class PackageLookupTest extends TestCase
     }
 
     #[Test]
-    public function loads_the_optional_stubs_that_are_installed(): void
+    #[TestWith(['psalm/plugin-wordpress'])]
+    #[TestWith(['humanmade/psalm-plugin-wordpress'])]
+    public function loads_the_optional_stubs_that_are_installed(string $pluginName): void
     {
         $vendor = dirname(__DIR__) . '/vendor/php-stubs/';
         $names = ['woocommerce-stubs.php', 'woocommerce-packages-stubs.php', 'acf-pro-stubs.php'];
@@ -63,7 +66,7 @@ final class PackageLookupTest extends TestCase
         $previous = StubDocblockHandler::$stubFiles;
         try {
             $stubFiles = $this->registerStubs([
-                'humanmade/psalm-plugin-wordpress' => dirname(__DIR__),
+                $pluginName => dirname(__DIR__),
                 'php-stubs/wordpress-stubs' => $vendor . 'wordpress-stubs',
                 'php-stubs/wordpress-globals' => $vendor . 'wordpress-globals',
                 'php-stubs/wp-cli-stubs' => $vendor . 'wp-cli-stubs',
@@ -87,7 +90,7 @@ final class PackageLookupTest extends TestCase
     /**
      * Runs the plugin with one more Composer installation in the process.
      *
-     * @param array<string, string> $packages install paths by package name
+     * @param array<string, ?string> $packages install paths by package name, null for a metapackage
      * @return list<string> the registered stub files
      */
     private function registerStubs(array $packages): array
@@ -95,7 +98,7 @@ final class PackageLookupTest extends TestCase
         $installed = [
             'root' => ['name' => 'other/project'],
             'versions' => array_map(
-                static fn(string $path): array => ['install_path' => $path, 'dev_requirement' => false],
+                static fn(?string $path): array => ['install_path' => $path, 'dev_requirement' => false],
                 $packages,
             ),
         ];

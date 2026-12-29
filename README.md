@@ -1,11 +1,11 @@
 # WordPress plugin for Psalm
 
-[![Packagist](https://img.shields.io/packagist/v/humanmade/psalm-plugin-wordpress.svg)](https://packagist.org/packages/humanmade/psalm-plugin-wordpress)
-[![Packagist](https://img.shields.io/packagist/dt/humanmade/psalm-plugin-wordpress.svg)](https://packagist.org/packages/humanmade/psalm-plugin-wordpress)
+[![Packagist](https://img.shields.io/packagist/v/psalm/plugin-wordpress.svg)](https://packagist.org/packages/psalm/plugin-wordpress)
+[![Packagist](https://img.shields.io/packagist/dt/psalm/plugin-wordpress.svg)](https://packagist.org/packages/psalm/plugin-wordpress)
 
 Write type-safe WordPress code.
 This plugin supports WordPress 6.9 and 7 (currently up to WP 7.2) and generally also works on WordPress trunk and beta/RC versions.
-To analyze against an older WordPress version, require its stubs, for example `composer require --dev php-stubs/wordpress-stubs:~6.9.0`.
+To analyze against an older WordPress version, require its stubs, for example `composer require --dev php-stubs/wordpress-stubs:~6.9.1`.
 
 This [Psalm](https://psalm.dev/) plugin provides all WordPress and WP CLI stubs, so your WordPress based project or plugin will have type information for calls to WordPress APIs. This ensures your WordPress plugin or theme has less bugs!
 
@@ -25,11 +25,13 @@ Please refer to the [full Psalm documentation](https://psalm.dev/quickstart) for
 Install the package (it installs Psalm too), enable the plugin and run Psalm:
 
 ```shell
-composer require --dev humanmade/psalm-plugin-wordpress
+composer require --dev psalm/plugin-wordpress
 ./vendor/bin/psalm --init . 4 # only if you have no psalm.xml yet
-./vendor/bin/psalm-plugin enable humanmade/psalm-plugin-wordpress
+./vendor/bin/psalm-plugin enable psalm/plugin-wordpress
 ./vendor/bin/psalm
 ```
+
+If you use `humanmade/psalm-plugin-wordpress`, the former name of this package, follow [UPGRADING.md](UPGRADING.md).
 
 The arguments of `--init` are the directory to analyze and the [error level](https://psalm.dev/docs/running_psalm/error_levels/). Without them Psalm chooses both itself: it may analyze only `src` and skip the main plugin file, or choose a level that hides errors.
 
