@@ -178,7 +178,7 @@ For REST requests and `$wpdb`:
 * These `WP_REST_Request` methods return user input: `get_param()`, `get_params()`, `get_query_params()`, `get_body_params()`, `get_json_params()`, `get_url_params()` and `get_header()`.
 * The query string of `$wpdb->query()`, `get_results()`, `get_row()`, `get_var()` and `get_col()` must not contain user input.
 * `$wpdb->prepare()` protects the values you pass for the placeholders. It doesn't protect the query string.
-* `wp_unslash()` keeps the taint of its argument.
+* `wp_unslash()` and `$wpdb->esc_like()` keep the taint of their argument.
 
 The escaping functions remove these kinds of taint. The rest stays: `esc_url()` doesn't protect against SSRF, and `sanitize_text_field()` keeps quotes.
 
