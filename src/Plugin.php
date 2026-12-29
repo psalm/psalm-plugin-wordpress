@@ -32,6 +32,11 @@ final class Plugin implements PluginEntryPointInterface
     #[\Override]
     public function __invoke(RegistrationInterface $registration, ?\SimpleXMLElement $config = null): void
     {
+        // e.g. psalm-plugin added the new class name next to the old one with options
+        if ($config === null && self::hasEntryWithOptions()) {
+            return;
+        }
+
         HookRegistry::$hooks = [];
         HookRegistry::$guesses = [];
 
@@ -153,6 +158,21 @@ final class Plugin implements PluginEntryPointInterface
                 HookFile::load($file);
             }
         }
+    }
+
+    /**
+     * Whether the config of Psalm has options for this plugin, under any of its names.
+     */
+    private static function hasEntryWithOptions(): bool
+    {
+        foreach (Config::getInstance()->getPluginClasses() as ['class' => $class, 'config' => $options]) {
+            // is_a() could autoload the other name from another installation
+            if ($options !== null && in_array(strtolower(ltrim($class, '\\')), [ 'psalm\wordpressplugin\plugin', 'psalmwordpress\plugin' ], true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
