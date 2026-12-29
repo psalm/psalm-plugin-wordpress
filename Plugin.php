@@ -2,6 +2,7 @@
 
 namespace PsalmWordPress;
 
+use Composer\InstalledVersions;
 use phpDocumentor;
 use PhpParser;
 use PhpParser\Node\Arg;
@@ -46,6 +47,7 @@ use Psalm\Type\Atomic;
 use Psalm\Type\Atomic\TCallable;
 use Psalm\Type\Atomic\TIntRange;
 use Psalm\Type\Union;
+use PsalmWordPress\Handler\StubDocblockHandler;
 use SimpleXMLElement;
 
 /**
@@ -93,7 +95,14 @@ final class Plugin implements
 
         // if useDefaultStubs is not set or set to anything except false, we want to load the stubs included in this plugin.
         if (! isset($config->useDefaultStubs['value']) || (string) $config->useDefaultStubs['value'] !== 'false') {
-            array_map([ $registration, 'addStubFile' ], $this->getStubFiles());
+            $vendor_stubs = self::getVendorStubFiles();
+            array_map(
+                [ $registration, 'addStubFile' ],
+                [ ...$vendor_stubs, __DIR__ . '/stubs/globals.php', __DIR__ . '/stubs/overrides.php' ],
+            );
+
+            StubDocblockHandler::$stubFiles = array_fill_keys($vendor_stubs, true);
+            $registration->registerHooksFromClass(StubDocblockHandler::class);
         }
 
         // if useDefaultHooks is not set or set to anything except false, we want to load the hooks included in this plugin.
@@ -168,63 +177,32 @@ final class Plugin implements
     }
 
     /**
-     * Resolves a vendor-relative directory path to the absolute package directory.
-     *
-     * The plugin must run both from the source file in the repository (current working directory)
-     * as well as when required as a composer package when the current working directory may not
-     * have a vendor/ folder and the package directory is detected relative to this file.
-     *
-     * @param string $path Path of a folder, relative, inside `vendor/` (Composer).
-     *                     Must start with `vendor/` marker.
+     * The directory of an installed Composer package, wherever the vendor directory is.
      */
-    private static function getVendorDir(string $path): string
+    private static function getPackageDir(string $package): string
     {
-        $vendor = 'vendor/';
-        $self = 'humanmade/psalm-plugin-wordpress';
-
-        if (0 !== strpos($path, $vendor)) {
-            throw new \BadMethodCallException(
-                sprintf('$path must start with "%s", "%s" given', $vendor, $path),
-            );
+        $path = InstalledVersions::getInstallPath($package);
+        $directory = $path === null ? false : realpath($path);
+        if ($directory === false) {
+            throw new \RuntimeException(sprintf('The directory of the package "%s" was not found', $package));
         }
 
-        $cwd = getcwd();
-
-        // Prefer path relative to current working directory (original default).
-        $cwd_path = $cwd . '/' . $path;
-        if (is_dir($cwd_path)) {
-            return $cwd_path;
-        }
-
-        // Check running as composer package inside a vendor folder.
-        $pkg_self_dir = __DIR__;
-        $vendor_dir = dirname($pkg_self_dir, 2);
-        if ($pkg_self_dir === $vendor_dir . '/' . $self) {
-            // Likely plugin is running as composer package, let's try for the path.
-            $pkg_path = substr($path, strlen($vendor));
-            $vendor_path = $vendor_dir . '/' . $pkg_path;
-            if (is_dir($vendor_path)) {
-                return $vendor_path;
-            }
-        }
-
-        // Original default behaviour.
-        return $cwd_path;
+        return $directory;
     }
 
     /**
-     * @return string[]
+     * @return list<string> paths in the form Psalm reports issues of these files with
      */
-    private function getStubFiles(): array
+    private static function getVendorStubFiles(): array
     {
+        $wp_cli = self::getPackageDir('php-stubs/wp-cli-stubs') . DIRECTORY_SEPARATOR;
+
         return [
-            self::getVendorDir('vendor/php-stubs/wordpress-stubs') . '/wordpress-stubs.php',
-            self::getVendorDir('vendor/php-stubs/wordpress-globals') . '/wordpress-globals.php',
-            self::getVendorDir('vendor/php-stubs/wp-cli-stubs') . '/wp-cli-stubs.php',
-            self::getVendorDir('vendor/php-stubs/wp-cli-stubs') . '/wp-cli-commands-stubs.php',
-            self::getVendorDir('vendor/php-stubs/wp-cli-stubs') . '/wp-cli-i18n-stubs.php',
-            __DIR__ . '/stubs/globals.php',
-            __DIR__ . '/stubs/overrides.php',
+            self::getPackageDir('php-stubs/wordpress-stubs') . DIRECTORY_SEPARATOR . 'wordpress-stubs.php',
+            self::getPackageDir('php-stubs/wordpress-globals') . DIRECTORY_SEPARATOR . 'wordpress-globals.php',
+            $wp_cli . 'wp-cli-stubs.php',
+            $wp_cli . 'wp-cli-commands-stubs.php',
+            $wp_cli . 'wp-cli-i18n-stubs.php',
         ];
     }
 
@@ -235,7 +213,7 @@ final class Plugin implements
         }
 
         if (static::$configHooks['useDefaultHooks'] !== false) {
-            $wp_hooks_data_dir = self::getVendorDir('vendor/wp-hooks/wordpress-core/hooks');
+            $wp_hooks_data_dir = self::getPackageDir('wp-hooks/wordpress-core') . '/hooks';
 
             static::loadHooksFromFile($wp_hooks_data_dir . '/actions.json');
             static::loadHooksFromFile($wp_hooks_data_dir . '/filters.json');
