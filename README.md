@@ -14,6 +14,7 @@ This [Psalm](https://psalm.dev/) plugin provides all WordPress and WP CLI stubs,
 - [x] Types for common WordPress globals such as `$wpdb` and `$wp_query`
 - [x] Types for `apply_filters` return values.
 - [x] Types for `add_filter` / `add_action`, where a callback without parameters is accepted if `accepted_args` is not passed
+- [x] Types for `wp_list_pluck` return values.
 - [x] Configuration options to use your own stubs
 
 ## Installation

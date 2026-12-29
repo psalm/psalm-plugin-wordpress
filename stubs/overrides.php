@@ -6,13 +6,13 @@ class WP_CLI
 {
     /**
      * @param string $name
-     * @param callable|class-string $callable
+     * @param callable|class-string|object $callable
      * @param array{
      *     before_invoke?: callable,
      *     after_invoke?: callable,
      *     shortdesc?: string,
      *     longdesc?: string,
-     *     synopsis?: string,
+     *     synopsis?: string|array<array-key, mixed>,
      *     when?: string,
      *     is_deferred?: bool
      * } $args
@@ -118,13 +118,6 @@ function apply_filters(string $hook_name, $value, ...$args) {}
 function wp_parse_url(string $url, int $component = -1) {}
 
 /**
- * @param string $option
- * @param mixed $default_value
- * @return mixed
- */
-function get_option(string $option, $default_value = null) {}
-
-/**
  * @return array[] {
  *     Array of settings error arrays.
  *
@@ -149,23 +142,7 @@ function get_option(string $option, $default_value = null) {}
 function get_settings_errors($setting = '', $sanitize = false): array {}
 
 /**
- * @param string $path
- * @param 'https'|'http'|'relative'|'rest' $scheme
- * @return string
- */
-function home_url(string $path = '', $scheme = null): string {}
-
-/**
  * @param WP_Error|mixed $error
  * @psalm-assert-if-true WP_Error $error
  */
 function is_wp_error($error): bool {}
-
-/**
- * @template T
- * @template K
- * @param array<array-key, array<K, T>> $input_list
- * @param K $field
- * @return list<T>
- */
-function wp_list_pluck(array $input_list, string $field, string $index_key = null): array {}
