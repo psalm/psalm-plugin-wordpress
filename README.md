@@ -25,7 +25,7 @@ Please refer to the [full Psalm documentation](https://psalm.dev/quickstart) for
 Install the package (it installs Psalm too), enable the plugin and run Psalm:
 
 ```shell
-composer require --dev psalm/plugin-wordpress
+composer require --dev -W psalm/plugin-wordpress
 ./vendor/bin/psalm --init . 4 # only if you have no psalm.xml yet
 ./vendor/bin/psalm-plugin enable psalm/plugin-wordpress
 ./vendor/bin/psalm
