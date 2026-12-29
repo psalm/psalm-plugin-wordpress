@@ -122,7 +122,7 @@ final class Plugin implements
 
             StubDocblockHandler::$stubFiles = array_fill_keys($vendor_stubs, true);
             $registration->registerHooksFromClass(StubDocblockHandler::class);
-            // only what WordPress sets before it loads a plugin; the others are null in early hooks
+            // only what WordPress sets before it loads must-use plugins
             Config::getInstance()->globals += [
                 '$table_prefix' => 'string',
                 '$wp_filter' => 'array<string, WP_Hook>',

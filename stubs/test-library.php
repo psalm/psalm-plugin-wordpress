@@ -12,5 +12,5 @@ abstract class WP_UnitTestCase_Base
     protected $factory;
 }
 
-// The parent class of WP_Tests_Exception.
-class PHPUnit_Framework_Exception extends \PHPUnit\Framework\Exception {}
+// The test library declares this alias, the parent class of WP_Tests_Exception.
+class_alias(\PHPUnit\Framework\Exception::class, 'PHPUnit_Framework_Exception');

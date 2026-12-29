@@ -179,12 +179,12 @@ function delete_term_meta(int $term_id, string $meta_key, mixed $meta_value = ''
 function delete_user_meta(int $user_id, string $meta_key, mixed $meta_value = ''): bool {}
 
 /**
- * The error shape of the WordPress 7 stubs is open, so `url` would be mixed after a check of `error`.
+ * The other keys depend on `error`, but Psalm does not find that out from `! empty( $upload['error'] )`.
  *
  * @param string $name
  * @param null $deprecated
  * @param string $bits
  * @param string|null $time
- * @return array{file: non-empty-string, url: non-empty-string, type: string|false, error: false}|array{error: string}
+ * @return array{error: non-falsy-string|false, ...<string, string>}
  */
 function wp_upload_bits($name, $deprecated, $bits, $time = null) {}
