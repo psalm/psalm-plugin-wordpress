@@ -229,7 +229,7 @@ Passing `$wpdb->prepare( "SELECT * FROM $wpdb->posts WHERE post_author = %d", $a
 
 ## Interested in contributing?
 
-Feel free to open a PR to fix bugs or add features!
+Feel free to open a PR to fix bugs or add features! [tests/README.md](tests/README.md) explains how to test them.
 
 In addition, have a look at Psalm's [contribution guidelines](https://github.com/vimeo/psalm/blob/master/CONTRIBUTING.md).
 

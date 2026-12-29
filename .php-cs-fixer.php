@@ -29,7 +29,7 @@ return (new Config())
                 __DIR__ . '/tests',
             ])
             ->name('*.php')
-            ->exclude(['vendor', 'wordpress'])
+            ->exclude(['vendor', 'wordpress', 'psalm'])
             ->append([
                 __DIR__ . '/Plugin.php',
                 __DIR__ . '/test.php',
