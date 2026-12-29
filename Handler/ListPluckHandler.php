@@ -139,7 +139,7 @@ final class ListPluckHandler implements FunctionReturnTypeProviderInterface
         if ($type === null) {
             $storage = $codebase->classlikes->getStorageFor($storage?->declaring_property_ids[$property] ?? '');
             $declared = $storage?->properties[$property] ?? null;
-            $type = $declared?->visibility === TPropertiesOf::VISIBILITY_PUBLIC ? $declared->type : null;
+            $type = $declared?->visibility === TPropertiesOf::VISIBILITY_PUBLIC && !$declared->is_static ? $declared->type : null;
         }
 
         if ($storage === null || $type === null) {

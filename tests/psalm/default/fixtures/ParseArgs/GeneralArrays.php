@@ -17,7 +17,7 @@ assertType( "array{5: 'a'}", $result );
 function numeric_defaults(): array { return []; }
 
 $result = wp_parse_args( [ 5 => 'a' ], numeric_defaults() );
-assertType( "non-empty-array<int<0, max>, 'a'|int>", $result );
+assertType( 'array<array-key, mixed>', $result );
 
 // general array args
 /** @return array<string, int> */

@@ -11,7 +11,7 @@ function rows(): array { return []; }
 $ids = wp_list_pluck( rows(), 'id', 'slug' );
 assertType( 'array<int|string, int>', $ids );
 
-// an @property index field
+// an @property index field adds int keys
 /** @property-read string $key */
 final class Row {
 	public int $id = 1;
@@ -23,7 +23,7 @@ final class Row {
 function magic_rows(): array { return []; }
 
 $ids = wp_list_pluck( magic_rows(), 'id', 'key' );
-assertType( 'array<string, int>', $ids );
+assertType( 'array<int|string, int>', $ids );
 
 // a string index field may still give an int key
 /** @return list<array{id: string, name: string}> */

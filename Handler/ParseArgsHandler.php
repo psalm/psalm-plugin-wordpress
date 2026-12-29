@@ -9,6 +9,8 @@ use Psalm\Internal\Provider\ReturnTypeProvider\ArrayMergeReturnTypeProvider;
 use Psalm\Plugin\EventHandler\Event\FunctionReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\FunctionReturnTypeProviderInterface;
 use Psalm\Type;
+use Psalm\Type\Atomic\TArray;
+use Psalm\Type\Atomic\TKeyedArray;
 use Psalm\Type\Union;
 
 /**
@@ -46,17 +48,22 @@ final class ParseArgsHandler implements FunctionReturnTypeProviderInterface
             return $args_type;
         }
 
-        $merged_type = ArrayMergeReturnTypeProvider::getFunctionReturnType(new FunctionReturnTypeProviderEvent(
+        // empty defaults are not merged, which matters only for int keys: they stay
+        if (!$defaults_type?->isAlwaysTruthy()) {
+            foreach ($args_type->getAtomicTypes() as $array) {
+                $key_type = $array instanceof TKeyedArray ? $array->getGenericKeyType() : ($array instanceof TArray ? $array->type_params[0] : null);
+                if (!$key_type?->isString() && !$key_type?->isNever()) {
+                    return null;
+                }
+            }
+        }
+
+        return ArrayMergeReturnTypeProvider::getFunctionReturnType(new FunctionReturnTypeProviderEvent(
             $source,
             'array_merge',
             new FuncCall(new Name('array_merge'), [new Arg($params['defaults']), new Arg($params['args'])]),
             $event->getContext(),
             $event->getCodeLocation(),
         ));
-
-        // empty defaults are not merged, so the int keys of the args stay
-        return $merged_type === null || $defaults_type?->isAlwaysTruthy()
-            ? $merged_type
-            : Type::combineUnionTypes($merged_type, $args_type);
     }
 }
