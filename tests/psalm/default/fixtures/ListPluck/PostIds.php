@@ -1,6 +1,6 @@
 <?php // wp_list_pluck() keeps the range of post IDs in values and keys
 
-// psalm-tester: requires php-stubs/wordpress-stubs ^7
+// psalm-tester: requires php-stubs/wordpress-stubs ^7.1
 
 namespace ListPluck\PostIds;
 
