@@ -14,3 +14,19 @@ echo esc_html( $result['title'] );
 function labels( array $ids ): array {
 	return wp_parse_args( [], $ids );
 }
+
+// possibly empty defaults keep the types too
+/** @param array<int, string> $args */
+function print_title( array $args, bool $has_title ): void {
+	$result = wp_parse_args( $args, $has_title ? [ 'title' => 'News' ] : [] );
+	echo esc_html( $result['title'] ?? '' );
+}
+
+/**
+ * @param array<array-key, string> $args
+ * @param array<array-key, string> $defaults
+ * @return array<array-key, string>
+ */
+function options( array $args, array $defaults ): array {
+	return wp_parse_args( $args, $defaults );
+}
