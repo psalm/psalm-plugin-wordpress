@@ -841,6 +841,8 @@ final class Plugin implements
             return null;
         }
 
+        // the collector skipped a name getDynamicHookName() cannot read, so "not found" proves nothing for it.
+        $is_unread_name = false;
         if (! $call_args[0]->value instanceof String_) {
             try {
                 $union = $statements_source->getNodeTypeProvider()->getType($call_args[0]->value);
@@ -863,6 +865,7 @@ final class Plugin implements
                 if (is_null($hook_name) && ! $potential_hook_name) {
                     return null;
                 }
+                $is_unread_name = is_null($hook_name);
 
                 if ($potential_hook_name) {
                     if (is_null($hook_name) || ! isset(static::$hooks[ $hook_name ])) {
@@ -882,7 +885,7 @@ final class Plugin implements
 
         // if we declare/invoke the hook, the hook obviously exists.
         if (! $is_invoke && ! $hook) {
-            if ($code_location) {
+            if ($code_location && ! $is_unread_name) {
                 IssueBuffer::accepts(
                     new HookNotFound(
                         'Hook "' . $hook_name . '" not found',

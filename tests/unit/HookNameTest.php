@@ -16,6 +16,15 @@ class HookNameTest extends BaseTestCase
     public static function providerValidCodeParse(): iterable
     {
         return [
+            'subscription before the invocation of a name only Psalm resolves' => [
+                'code' => <<<'EOD'
+				<?php
+				namespace Shop;
+
+				add_action( 'x_' . __NAMESPACE__, function (): void {}, 10, 0 );
+				do_action( 'x_' . __NAMESPACE__ );
+				EOD,
+            ],
             'hook name with a magic constant' => [
                 'code' => <<<'EOD'
 				<?php
