@@ -1,0 +1,59 @@
+# Taint analysis
+
+Psalm follows user input through your code and reports the places where it is dangerous, for example as XSS or SQL injection. This [taint analysis](https://psalm.dev/docs/security_analysis/) is on by default. To turn it off, pass `--no-taint-analysis` or set `runTaintAnalysis="false"` in `psalm.xml`.
+
+## Example
+
+```php
+// TaintedHtml, TaintedTextWithQuotes
+add_shortcode( 'price', 'shop_price_shortcode' );
+
+function shop_price_shortcode( $atts ) {
+	$atts = shortcode_atts( array( 'currency' => 'EUR' ), $atts, 'price' );
+
+	return '<span>' . $atts['currency'] . '</span>';
+}
+```
+
+The author of a post chooses the value, as in `[price currency="..."]`, and WordPress prints what the callback returns. To fix it, return `'<span>' . esc_html( $atts['currency'] ) . '</span>'`.
+
+Psalm reports the callback in `add_shortcode()`, not the `return`, so a `@psalm-suppress` belongs above `add_shortcode()`. `@psalm-suppress TaintedInput` silences all `Tainted*` issues at once.
+
+## User input
+
+* `$_GET`, `$_POST`, `$_REQUEST`, `$_COOKIE`, and what the client sends in `$_FILES` and `$_SERVER`, such as `name` and `HTTP_HOST`
+* the `$atts` and `$content` parameters of a shortcode callback (printing `$content` is accepted)
+* the methods `get_param()`, `get_params()`, `get_query_params()`, `get_body_params()`, `get_json_params()`, `get_url_params()` and `get_header()` of `WP_REST_Request`
+
+## Dangerous places
+
+* the return value of a shortcode callback
+* the query of `$wpdb->query()`, `get_results()`, `get_row()`, `get_var()` and `get_col()`
+* PHP itself: `echo`, `include`, `header()`, `file_get_contents()`, `unserialize()` and [more](https://psalm.dev/docs/security_analysis/)
+
+## What makes a value safe
+
+| Function | Prevents |
+| --- | --- |
+| `esc_html()`, `esc_attr()`, `esc_textarea()`, `esc_js()`, `wp_kses()`, `wp_kses_post()` | `TaintedHtml`, `TaintedTextWithQuotes` |
+| `esc_url()` | the same, `TaintedUrlScheme`, `TaintedHtmlAttribute`, `TaintedHeader` |
+| `sanitize_text_field()` | `TaintedHtml`, `TaintedHeader` |
+| `shortcode_atts()` | `TaintedExtract` |
+| `$wpdb->prepare()` | `TaintedSql` of the values, but not of the query |
+| `esc_sql()` | `TaintedSql` |
+
+`sanitize_text_field()` keeps quotes, so a value in HTML still needs `esc_html()` or `esc_attr()`. `wp_unslash()` and `$wpdb->esc_like()` make nothing safe.
+
+For your own functions, see [Psalm's documentation](https://psalm.dev/docs/security_analysis/#your-own-escaping-functions).
+
+## Limits
+
+Psalm doesn't report these dangerous cases:
+
+* `esc_sql()` without quotes around the value, and `$wpdb->prepare()` with a placeholder such as `%1$s` without quotes
+* the result of `wp_kses()`, `wp_kses_post()` or `$content` in a quoted HTML attribute
+* user input that goes into or through another WordPress function, such as `wp_redirect()` or `apply_filters()`
+* `$request['id']`, `get_body()`, `get_file_params()` and `get_headers()` of a REST request
+* values from the database, such as `get_option()`, and `get_query_var()`
+* queries on a `$wpdb` without a type, such as an untyped parameter
+* shortcode callbacks written as `array( static::class, 'render' )` or `'self::render'`
