@@ -11,7 +11,7 @@ This [Psalm](https://psalm.dev/) plugin provides all WordPress and WP CLI stubs,
 - [x] Stubs for all of WordPress Core
 - [x] Stubs for WP CLI
 - [x] Types for `apply_filters` return values.
-- [x] Types for `add_filter` / `add_action`
+- [x] Types for `add_filter` / `add_action`, where a callback without parameters is accepted if `accepted_args` is not passed
 - [x] Configuration options to use your own stubs
 
 ## Installation
