@@ -49,6 +49,7 @@ use Psalm\Type\Union;
 use PsalmWordPress\Handler\HookCallback;
 use PsalmWordPress\Handler\ListPluckHandler;
 use PsalmWordPress\Handler\ParseArgsHandler;
+use PsalmWordPress\Handler\ShortcodeTaint;
 use PsalmWordPress\Handler\StubDocblockHandler;
 use PsalmWordPress\Handler\WpdbStateHandler;
 use SimpleXMLElement;
@@ -110,7 +111,13 @@ final class Plugin implements
             $vendor_stubs = self::getVendorStubFiles();
             array_map(
                 [ $registration, 'addStubFile' ],
-                [ ...$vendor_stubs, __DIR__ . '/stubs/globals.php', __DIR__ . '/stubs/overrides.php' ],
+                [
+                    ...$vendor_stubs,
+                    __DIR__ . '/stubs/globals.php',
+                    __DIR__ . '/stubs/overrides.php',
+                    // last: it replaces the declarations of wordpress-stubs
+                    __DIR__ . '/stubs/taint.php',
+                ],
             );
 
             StubDocblockHandler::$stubFiles = array_fill_keys($vendor_stubs, true);
@@ -118,6 +125,10 @@ final class Plugin implements
             Config::getInstance()->globals += Globals::TYPES;
             class_exists(WpdbStateHandler::class); // registration does not autoload
             $registration->registerHooksFromClass(WpdbStateHandler::class);
+
+            // needs the escapes of the stubs; registerHooksFromClass() doesn't autoload
+            class_exists(ShortcodeTaint::class);
+            $registration->registerHooksFromClass(ShortcodeTaint::class);
         }
 
         // if useDefaultHooks is not set or set to anything except false, we want to load the hooks included in this plugin.

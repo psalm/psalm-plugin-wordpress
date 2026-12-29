@@ -95,7 +95,7 @@ class StubDocblocksTest extends BaseTestCase
         try {
             (new Plugin())($registration);
 
-            $this->assertCount(8, array_filter($registration->stubFiles, 'is_file'));
+            $this->assertCount(9, array_filter($registration->stubFiles, 'is_file'));
             $this->assertArrayHasKey('init', Plugin::$hooks);
         } finally {
             chdir($cwd);

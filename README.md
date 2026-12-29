@@ -15,6 +15,7 @@ This [Psalm](https://psalm.dev/) plugin provides all WordPress and WP CLI stubs,
 - [x] Types for `apply_filters` return values.
 - [x] Types for `add_filter` / `add_action`, where a callback without parameters is accepted if `accepted_args` is not passed
 - [x] Types for `wp_list_pluck` return values.
+- [x] Taint analysis for shortcodes and escaping functions
 - [x] Configuration options to use your own stubs
 
 ## Installation
@@ -157,6 +158,52 @@ Some plugins load their files with `require` or `include` and not with Composer,
 	<!-- project configuration -->
 </psalm>
 ```
+
+## Taint analysis
+
+Psalm's [taint analysis](https://psalm.dev/docs/security_analysis/) follows user input to the places where it's dangerous, for example to find XSS. It runs by default, unless `runTaintAnalysis` is `false` in `psalm.xml` or you pass `--no-taint-analysis`. This plugin tells it about shortcodes and the WordPress escaping functions.
+
+For `add_shortcode( $tag, $callback )`:
+
+* The `$atts` parameter of the callback is user input.
+* The `$content` parameter is user input too, but printing it as HTML is accepted.
+* WordPress prints what the callback returns, so HTML and quotes must not reach it.
+* `shortcode_atts()` keeps the taint of its arguments, also through `extract()`.
+
+The escaping functions remove these kinds of taint. The rest stays: `esc_url()` doesn't protect against SSRF, and `sanitize_text_field()` keeps quotes.
+
+| Function | Removes |
+| --- | --- |
+| `esc_html()`, `esc_attr()`, `esc_textarea()`, `esc_js()` | `html`, `has_quotes` |
+| `esc_url()` | `html`, `has_quotes`, `html_attribute`, `url_scheme`, `header` |
+| `wp_kses()`, `wp_kses_post()` | `html`, `has_quotes` |
+| `sanitize_text_field()` | `html`, `header` |
+| `shortcode_atts()` | `extract` |
+
+All of this needs the [default stubs](#default-wordpress-stubs): `useDefaultStubs` set to `false` turns the taint support of this plugin off.
+
+### Example
+
+```php
+add_shortcode( 'currency', 'currency_shortcode' );
+
+function currency_shortcode( $atts ) {
+	$atts = shortcode_atts( array( 'append' => '*' ), $atts, 'currency' );
+
+	// TaintedHtml: the author of a post chooses the value, as in [currency append="..."]
+	return '<span>' . $atts['append'] . '</span>';
+}
+```
+
+Returning `'<span>' . esc_html( $atts['append'] ) . '</span>'` fixes it.
+
+Psalm reports this at the callback argument of `add_shortcode()`, not at the `return`, so a `@psalm-suppress` belongs on the `add_shortcode()` call.
+
+### Limits
+
+* `wp_kses()` and `wp_kses_post()` in an HTML attribute aren't reported, although the markup they allow can break out of it.
+* Printing `$content` isn't reported, because WordPress filters the content of authors who may not write any HTML. This includes printing it in an HTML attribute, which isn't safe.
+* Callbacks Psalm can't resolve aren't analysed, including `array( static::class, 'method' )` and `'self::method'`.
 
 ## Interested in contributing?
 
