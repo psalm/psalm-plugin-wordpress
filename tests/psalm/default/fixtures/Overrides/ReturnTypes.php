@@ -24,6 +24,11 @@ assertType( 'array{path: string, url: string, subdir: string, basedir: string, b
 $errors = get_settings_errors( 'shop' );
 assertType( 'array<int|string, array{setting: string, code: string, message: string, type: string}>', $errors );
 
+// null means all settings
+function all_errors( ?string $setting = null ): array {
+	return get_settings_errors( $setting );
+}
+
 // is_wp_error() narrows in both branches
 function title( string|\WP_Error $title ): string {
 	if ( is_wp_error( $title ) ) {
