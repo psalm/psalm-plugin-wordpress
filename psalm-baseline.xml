@@ -71,23 +71,4 @@
       <code><![CDATA[empty($use_object->alias->name)]]></code>
     </RiskyTruthyFalsyComparison>
   </file>
-  <file src="test.php">
-    <HookNotFound>
-      <code><![CDATA[add_filter('admin_notices', function () {
-    echo 'hi';
-})]]></code>
-      <code><![CDATA[add_filter('foo', function (bool $post): void {
-    new WP_Post(new stdClass());
-}, 10, 2)]]></code>
-    </HookNotFound>
-    <UnusedClosureParam>
-      <code><![CDATA[$post]]></code>
-    </UnusedClosureParam>
-    <UnusedVariable>
-      <code><![CDATA[$uploads]]></code>
-      <code><![CDATA[$url_host]]></code>
-      <code><![CDATA[$url_parts]]></code>
-      <code><![CDATA[$url_port]]></code>
-    </UnusedVariable>
-  </file>
 </files>

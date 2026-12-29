@@ -85,6 +85,8 @@ apps:
     ref: "2fd6589b4db2e1551ea7826f1ebe2dcc3db9f362"
     groups: [default]
     why: "parsers, few hooks: catches changes outside the hook logic"
+    # MixedAssignment in class-blockmarkupprocessor.php:571 depends on the files that a thread analyses before this one.
+    psalm_args: --threads=1
   - name: query-monitor
     repo: https://github.com/johnbillion/query-monitor
     ref: "a50627730fa80ec7e68cf34fd5afa068a02c1fcc"
