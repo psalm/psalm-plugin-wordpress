@@ -1,6 +1,6 @@
 <?php
 
-namespace PsalmWordPress\Handler;
+namespace Psalm\WordPressPlugin\Handler;
 
 use Psalm\Plugin\EventHandler\AfterClassLikeVisitInterface;
 use Psalm\Plugin\EventHandler\AfterMethodCallAnalysisInterface;
