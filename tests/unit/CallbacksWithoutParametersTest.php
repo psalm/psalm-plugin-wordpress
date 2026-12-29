@@ -87,6 +87,35 @@ class CallbacksWithoutParametersTest extends BaseTestCase
 				EOD,
                 'ignored_issues' => [ 'MissingReturnType' ],
             ],
+            'unknown accepted_args' => [
+                <<<'EOD'
+				<?php
+				/**
+				 * @param string $content The content.
+				 * @param int    $id      The id.
+				 */
+				$result = apply_filters( 'np_valid_count', 'a', 1 );
+				do_action( 'np_valid_count_none' );
+
+				function np_valid_count_zero(): string {
+					return 'b';
+				}
+
+				function np_valid_count_two( string $content, int $id ): string {
+					return $content . $id;
+				}
+
+				function np_valid_count_init(): void {}
+
+				function np_valid_count_register( int $n ): void {
+					add_filter( 'np_valid_count', 'np_valid_count_zero', 10, $n );
+					add_filter( 'np_valid_count', 'np_valid_count_two', 10, $n );
+					add_filter( 'np_valid_count', 'np_valid_count_zero', accepted_args: $n );
+					add_filter( 'np_valid_count', 'np_valid_count_two', accepted_args: $n );
+					add_action( 'np_valid_count_none', 'np_valid_count_init', 10, $n );
+				}
+				EOD,
+            ],
         ];
     }
 
@@ -183,6 +212,35 @@ class CallbacksWithoutParametersTest extends BaseTestCase
 				add_action( 'np_invalid_explicit', 'np_invalid_explicit', 10, 1 );
 				EOD,
                 'error_message' => 'PossiblyInvalidArgument',
+            ],
+            'accepted_args from a variable with a known value' => [
+                <<<'EOD'
+				<?php
+				/** @param string $content The content. */
+				do_action( 'np_invalid_variable', 'a' );
+
+				function np_invalid_variable(): void {}
+
+				$n = 1;
+				add_action( 'np_invalid_variable', 'np_invalid_variable', 10, $n );
+				EOD,
+                'error_message' => 'PossiblyInvalidArgument',
+            ],
+            'wrong filter return type with an unknown accepted_args' => [
+                <<<'EOD'
+				<?php
+				/** @param string $content The content. */
+				$result = apply_filters( 'np_invalid_count_return', 'a' );
+
+				function np_invalid_count_return(): int {
+					return 1;
+				}
+
+				function np_invalid_count_register( int $n ): void {
+					add_filter( 'np_invalid_count_return', 'np_invalid_count_return', accepted_args: $n );
+				}
+				EOD,
+                'error_message' => 'InvalidScalarArgument',
             ],
             'explicit accepted_args on a hook without args' => [
                 <<<'EOD'

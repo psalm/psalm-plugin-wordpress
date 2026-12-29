@@ -949,38 +949,46 @@ final class Plugin implements
             return null;
         }
 
-        // Check how many args the filter is registered with.
-        $accepted_args_provided = false;
-        if ($is_invoke) {
-            // need to deduct 1, since the first argument (string) is the hardcoded hook name, which is added manually later on, since it's not in the PHPDoc.
-            $num_args = count($call_args) - 1;
-        } else {
-            $num_args = 1;
-            if (isset($call_args[3]->value->value) && ! isset($call_args[3]->name)) {
-                $num_args = max(0, (int) $call_args[3]->value->value);
-                $accepted_args_provided = true;
-            }
-
-            // named arguments.
-            foreach ($call_args as $call_arg) {
-                if (isset($call_arg->name) && $call_arg->name instanceof PhpParser\Node\Identifier && $call_arg->name->name === 'accepted_args') {
-                    $num_args = max(0, (int) $call_arg->value->value);
-                    $accepted_args_provided = true;
-                    break;
-                }
-            }
-        }
-
-        // the callback argument, by position or by name.
+        // the arguments of add_action/add_filter, by position or by name.
         $callback = null;
+        $accepted_args = null;
         foreach ($call_args as $position => $call_arg) {
-            if ($call_arg->name === null ? $position === 1 : $call_arg->name->name === 'callback') {
+            $name = $call_arg->name === null ? $position : $call_arg->name->name;
+            if ($name === 1 || $name === 'callback') {
                 $callback = $call_arg->value;
+            } elseif ($name === 3 || $name === 'accepted_args') {
+                $accepted_args = $call_arg->value;
             }
         }
 
         $context = $event->getContext();
         $get_type = static fn(PhpParser\Node\Expr $expr): ?Union => $context === null ? null : static::getTypeFromArg($expr, $context, $statements_source);
+
+        // Check how many args the filter is registered with.
+        $accepted_args_provided = false;
+        $accepted_args_unknown = false;
+        if ($is_invoke) {
+            // need to deduct 1, since the first argument (string) is the hardcoded hook name, which is added manually later on, since it's not in the PHPDoc.
+            $num_args = count($call_args) - 1;
+        } else {
+            $num_args = 1;
+            if ($accepted_args !== null) {
+                $accepted_args_provided = true;
+                $count = null;
+                if ($accepted_args instanceof PhpParser\Node\Scalar\Int_ || $accepted_args instanceof String_ || $accepted_args instanceof PhpParser\Node\Scalar\Float_) {
+                    $count = (int) $accepted_args->value;
+                } else {
+                    $type = $get_type($accepted_args);
+                    if ($type && $type->isSingleIntLiteral()) {
+                        $count = $type->getSingleIntLiteral()->value;
+                    }
+                }
+
+                $accepted_args_unknown = $count === null;
+                // the params are not checked for an unknown count, so none is needed.
+                $num_args = max(0, $count ?? 0);
+            }
+        }
 
         // if the PHPDoc is missing from the do_action/apply_filters, the types can be empty - we assign "mixed" when loading stubs in that case though to avoid this
         // this means these hooks really do not accept any args and the arg
@@ -1080,9 +1088,15 @@ final class Plugin implements
             }
         }
 
-        $args_type = $max_params === 0 || $min_args >= $max_params ? Type::getInt(false, $max_params) : new Union([ new TIntRange($min_args, $max_params) ]);
+        if ($accepted_args_unknown) {
+            $args_type = Type::getInt();
+            // null params: the number of params can't be checked, the return type of a filter still can.
+            $callable_types = [ new TCallable(null, $is_action ? null : $return_type) ];
+        } else {
+            $args_type = $max_params === 0 || $min_args >= $max_params ? Type::getInt(false, $max_params) : new Union([ new TIntRange($min_args, $max_params) ]);
+            $callable_types = [ new TCallable($hook_params, $return_type) ];
+        }
 
-        $callable_types = [ new TCallable($hook_params, $return_type) ];
         if (! $accepted_args_provided) {
             // WordPress passes 1 arg by default, which a callback without params ignores.
             $takes_no_params = match (true) {
