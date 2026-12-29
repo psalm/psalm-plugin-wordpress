@@ -156,15 +156,6 @@ function get_settings_errors($setting = '', $sanitize = false): array {}
 function home_url(string $path = '', $scheme = null): string {}
 
 /**
- * @template TArgs of array<array-key, mixed>
- * @template TDefaults of array<array-key, mixed>
- * @psalm-param TArgs $args
- * @psalm-param TDefaults $defaults
- * @psalm-return TDefaults&TArgs
- */
-function wp_parse_args($args, $defaults) {}
-
-/**
  * @param WP_Error|mixed $error
  * @psalm-assert-if-true WP_Error $error
  */
