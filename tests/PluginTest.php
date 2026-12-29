@@ -63,6 +63,7 @@ final class PluginTest extends TestCase
         ));
         self::assertFalse(HookCallHandler::$requireAllParams);
         self::assertNull(HookRegistry::find('init', HookKind::Action));
+        self::assertNull(HookRegistry::find('the_content', HookKind::Filter));
     }
 
     #[Test]
