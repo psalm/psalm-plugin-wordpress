@@ -32,7 +32,6 @@ return (new Config())
             ->exclude(['vendor', 'wordpress', 'psalm'])
             ->append([
                 __DIR__ . '/Plugin.php',
-                __DIR__ . '/test.php',
                 __FILE__,
             ]),
     )
