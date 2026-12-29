@@ -171,9 +171,26 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
             }
         }
 
-        HookRegistry::register($hook_name, $kind, $types ?? [], $is_deprecated, $has_unknown_args);
+        HookRegistry::register($hook_name, $kind, $types ?? [], $is_deprecated, $has_unknown_args, self::passesReferences($node, $args_position, $kind));
 
         return null;
+    }
+
+    /**
+     * Whether `array( &$order )` is among the arguments.
+     */
+    private static function passesReferences(FuncCall $call, ?int $args_position, ?HookKind $kind): bool
+    {
+        $args = $args_position === null ? null : CallArgument::find($call->args, $args_position, 'args');
+        foreach ($args instanceof Array_ ? $args->items : [] as $item) {
+            // WP_Hook writes the value of a filter to the array. PHP copies the array then, and `&$this` becomes a value.
+            $is_lost = $kind === HookKind::Filter && $item->value instanceof Variable && $item->value->name === 'this';
+            if ($item->byRef && ! $is_lost) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
