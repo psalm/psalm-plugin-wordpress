@@ -35,6 +35,11 @@ class WP_CLI
     public static function error($message, $exit = true) {}
 }
 
+/**
+ * The WordPress 7 stubs' `@property` tags would seal the class, and plugins add their own table properties to $wpdb.
+ *
+ * @psalm-no-seal-properties
+ */
 class wpdb
 {
     /**
