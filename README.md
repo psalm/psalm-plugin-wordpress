@@ -12,6 +12,7 @@ This [Psalm](https://psalm.dev/) plugin provides all WordPress and WP CLI stubs,
 - [x] Stubs for WP CLI
 - [x] Types for `apply_filters` return values.
 - [x] Types for `add_filter` / `add_action`
+- [x] Types for `wp_list_pluck` return values.
 - [x] Configuration options to use your own stubs
 
 ## Installation

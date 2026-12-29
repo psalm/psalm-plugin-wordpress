@@ -171,12 +171,3 @@ function wp_parse_args($args, $defaults) {}
  * @psalm-assert-if-true WP_Error $error
  */
 function is_wp_error($error): bool {}
-
-/**
- * @template T
- * @template K
- * @param array<array-key, array<K, T>> $input_list
- * @param K $field
- * @return list<T>
- */
-function wp_list_pluck(array $input_list, string $field, string $index_key = null): array {}
