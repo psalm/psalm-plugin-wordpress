@@ -7,15 +7,16 @@ use Psalm\Plugin\EventHandler\BeforeAddIssueInterface;
 use Psalm\Plugin\EventHandler\Event\BeforeAddIssueEvent;
 
 /**
- * Drops the UnresolvableInclude of a WordPress core file, such as `ABSPATH . 'wp-admin/includes/file.php'`: the stubs
- * declare what it does. No type of ABSPATH helps, because a known path to a file that is not there is a MissingFile.
+ * Drops the UnresolvableInclude of a literal path in the WordPress installation, such as
+ * `ABSPATH . 'wp-admin/includes/file.php'` or `WP_PLUGIN_DIR . '/bbpress/bbpress.php'`: the installation is known only at
+ * runtime. No type of the constant helps, because a known path to a file that is not there is a MissingFile.
  */
 final class CoreIncludeHandler implements BeforeAddIssueInterface
 {
-    private const CORE_INCLUDE = <<<'REGEXP'
-        ~^(?:include|require)(?:_once)?[\s(]*
-        \\?ABSPATH\s*\.\s*(?:\\?WPINC\s*\.\s*['"]|['"]/?wp-(?:admin|includes))
-        /(?:[\w-]+[./])*[\w-]+\.php['"][\s)]*$~xi
+    private const INSTALLED_FILE = <<<'REGEXP'
+        ~^(?i:(?:include|require)(?:_once)?)[\s(]*
+        \\?(?:ABSPATH\s*\.\s*['"]/?|(?:ABSPATH\s*\.\s*\\?WPINC|WP_CONTENT_DIR|WP_PLUGIN_DIR|WPMU_PLUGIN_DIR)\s*\.\s*['"]/)
+        (?:[\w-]+[./])*[\w-]+\.php['"][\s)]*$~x
         REGEXP;
 
     #[\Override]
@@ -24,6 +25,6 @@ final class CoreIncludeHandler implements BeforeAddIssueInterface
         $issue = $event->getIssue();
 
         return $issue instanceof UnresolvableInclude
-            && preg_match(self::CORE_INCLUDE, $issue->code_location->getSelectedText()) === 1 ? false : null;
+            && preg_match(self::INSTALLED_FILE, $issue->code_location->getSelectedText()) === 1 ? false : null;
     }
 }
