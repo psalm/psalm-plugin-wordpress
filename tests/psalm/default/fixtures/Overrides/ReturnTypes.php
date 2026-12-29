@@ -36,3 +36,24 @@ function title( string|\WP_Error $title ): string {
 function is_failed( mixed $result ): bool {
 	return is_wp_error( $result );
 }
+
+// the parameter has the name of WordPress
+function is_failed_by_name( mixed $result ): bool {
+	return is_wp_error( thing: $result );
+}
+
+// a needless check that the value is no error, as docblocks often do not name the error
+function text( string $value ): string {
+	if ( ! is_wp_error( $value ) ) {
+		return $value;
+	}
+	return '';
+}
+
+// a needless check for an error
+function code( string $value ): string {
+	if ( is_wp_error( $value ) ) { // error: TypeDoesNotContainType "Cannot resolve types for $value - string does not contain WP_Error"
+		return 'error';
+	}
+	return $value;
+}
