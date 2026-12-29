@@ -57,7 +57,6 @@
     <PossiblyFalseOperand>
       <code><![CDATA[$base_dir]]></code>
       <code><![CDATA[$base_dir]]></code>
-      <code><![CDATA[$cwd]]></code>
     </PossiblyFalseOperand>
     <PossiblyInvalidOperand>
       <code><![CDATA[$arg->name]]></code>
