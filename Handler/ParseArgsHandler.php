@@ -6,7 +6,9 @@ use Psalm\Plugin\EventHandler\Event\FunctionReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\FunctionReturnTypeProviderInterface;
 use Psalm\Type;
 use Psalm\Type\Atomic\TArray;
+use Psalm\Type\Atomic\TInt;
 use Psalm\Type\Atomic\TKeyedArray;
+use Psalm\Type\Atomic\TLiteralString;
 use Psalm\Type\Atomic\TNonEmptyArray;
 use Psalm\Type\Union;
 
@@ -53,8 +55,7 @@ final class ParseArgsHandler implements FunctionReturnTypeProviderInterface
         $result = null;
         foreach ($defaults as $default) {
             foreach ($args as $arg) {
-                $merged = $default->isFalsy() ? new Union([$arg]) : self::merge($default, $arg);
-                $result = Type::combineUnionTypes($result, $merged);
+                $result = Type::combineUnionTypes($result, $default->isFalsy() ? new Union([$arg]) : self::merge($default, $arg));
             }
         }
 
@@ -93,9 +94,11 @@ final class ParseArgsHandler implements FunctionReturnTypeProviderInterface
         }
 
         // an unknown key of the args may overwrite a default
-        if ($args_rest !== null && !$args_rest[0]->isInt()) {
+        if ($args_rest !== null) {
             foreach (array_diff_key($properties, $args_properties) as $key => $type) {
-                $properties[$key] = Type::combineUnionTypes($type, $args_rest[1], possibly_undefined: $type->possibly_undefined);
+                if (self::canHoldKey($args_rest[0], (string) $key)) {
+                    $properties[$key] = Type::combineUnionTypes($type, $args_rest[1], possibly_undefined: $type->possibly_undefined);
+                }
             }
         }
 
@@ -103,7 +106,7 @@ final class ParseArgsHandler implements FunctionReturnTypeProviderInterface
             $default = $properties[$key] ?? null;
             if ($type->possibly_undefined && $default !== null) {
                 $type = Type::combineUnionTypes($default, $type, possibly_undefined: $default->possibly_undefined);
-            } elseif ($type->possibly_undefined && $defaults_rest !== null) {
+            } elseif ($type->possibly_undefined && $defaults_rest !== null && self::canHoldKey($defaults_rest[0], (string) $key)) {
                 $type = Type::combineUnionTypes($defaults_rest[1], $type, possibly_undefined: true);
             }
 
@@ -122,14 +125,27 @@ final class ParseArgsHandler implements FunctionReturnTypeProviderInterface
         }
 
         if ($properties) {
-            return new Union([TKeyedArray::make($properties, $class_strings + $args_class_strings ?: null, $rest)]);
+            $array = TKeyedArray::make($properties, $class_strings + $args_class_strings ?: null, $rest);
+            $truthy = $array instanceof TKeyedArray && ($defaults->isTruthy() || $args->isTruthy());
+
+            return new Union([$truthy ? $array->setNonEmpty() : $array]);
         }
 
-        if ($rest === null) {
-            return Type::getEmptyArray();
+        // both sides are empty arrays without a rest
+        return $rest === null
+            ? Type::getEmptyArray()
+            : new Union([$defaults->isTruthy() || $args->isTruthy() ? new TNonEmptyArray($rest) : new TArray($rest)]);
+    }
+
+    private static function canHoldKey(Union $key_type, string $key): bool
+    {
+        foreach ($key_type->getAtomicTypes() as $atomic) {
+            if (!$atomic instanceof TInt && (!$atomic instanceof TLiteralString || $atomic->value === $key)) {
+                return true;
+            }
         }
 
-        return new Union([$defaults->isTruthy() || $args->isTruthy() ? new TNonEmptyArray($rest) : new TArray($rest)]);
+        return false;
     }
 
     /**
@@ -138,10 +154,8 @@ final class ParseArgsHandler implements FunctionReturnTypeProviderInterface
      */
     private static function getParts(TArray|TKeyedArray $array): array
     {
-        if ($array instanceof TKeyedArray) {
-            return [$array->properties, $array->fallback_params, $array->class_strings ?? []];
-        }
-
-        return [[], $array->isEmptyArray() ? null : $array->type_params, []];
+        return $array instanceof TKeyedArray
+            ? [$array->properties, $array->fallback_params, $array->class_strings ?? []]
+            : [[], $array->isEmptyArray() ? null : $array->type_params, []];
     }
 }

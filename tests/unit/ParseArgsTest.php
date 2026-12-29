@@ -105,6 +105,41 @@ class ParseArgsTest extends BaseTestCase
 				EOD,
                 'assertions' => [ '$result===' => "array{foo: 'passed'}" ],
             ],
+            'int keyed rest of the defaults leaves a string key alone' => [
+                <<<'EOD'
+				<?php
+				/** @return array{foo?: string} */
+				function options(): array { return []; }
+				/** @return array<int, int> */
+				function defaults(): array { return []; }
+
+				$result = wp_parse_args( options(), defaults() );
+				EOD,
+                'assertions' => [ '$result===' => 'array{foo?: string, ...<array-key, int>}' ],
+            ],
+            'literal keys of the args cannot overwrite another default' => [
+                <<<'EOD'
+				<?php
+				/** @return array<'bar'|'baz', int> */
+				function options(): array { return []; }
+
+				$result = wp_parse_args( options(), [ 'foo' => 'x' ] );
+				EOD,
+                'assertions' => [ '$result===' => "array{foo: 'x', ...<'bar'|'baz', int>}" ],
+            ],
+            'non-empty args give a non-empty array' => [
+                <<<'EOD'
+				<?php
+				/** @return non-empty-array<string, int> */
+				function options(): array { return [ 'a' => 1 ]; }
+				/** @return array{foo?: int} */
+				function defaults(): array { return []; }
+				/** @param non-empty-array $value */
+				function takes_non_empty( array $value ): void {}
+
+				takes_non_empty( wp_parse_args( options(), defaults() ) );
+				EOD,
+            ],
             'template args' => [
                 <<<'EOD'
 				<?php
