@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<!-- The config of every project of the ecosystem diff, copied into its root. -->
+<psalm
+    xmlns="https://getpsalm.org/schema/config"
+    errorLevel="1"
+    ensureOverrideAttribute="false"
+    loadLibraryPlugins="false"
+    allFunctionsGlobal="true"
+    allConstantsGlobal="true"
+>
+    <projectFiles>
+        <directory name="." />
+        <ignoreFiles allowMissingFiles="true">
+            <directory name="vendor" />
+            <directory name="**/vendor" />
+            <directory name="**/vendor-prefixed" />
+            <directory name="**/vendor_prefixed" />
+            <directory name="**/third-party" />
+            <directory name="**/lib-prefixed" />
+            <directory name="**/node_modules" />
+            <directory name="**/build" />
+            <directory name="**/tests" />
+            <directory name="**/test" />
+            <directory name="**/phpunit" />
+            <directory name="**/e2e" />
+        </ignoreFiles>
+    </projectFiles>
+    <plugins>
+        <pluginClass class="PsalmWordPress\Plugin" />
+    </plugins>
+</psalm>
