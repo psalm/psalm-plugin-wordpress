@@ -185,6 +185,6 @@ function delete_user_meta(int $user_id, string $meta_key, mixed $meta_value = ''
  * @param null $deprecated
  * @param string $bits
  * @param string|null $time
- * @return array{error: non-falsy-string|false, ...<string, string>}
+ * @return array{error: non-falsy-string|false, type: string|false, ...<string, non-empty-string>}
  */
 function wp_upload_bits($name, $deprecated, $bits, $time = null) {}

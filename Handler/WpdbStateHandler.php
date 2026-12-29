@@ -13,7 +13,7 @@ final class WpdbStateHandler implements AfterClassLikeVisitInterface
 {
     private const QUERY_METHODS = [
         'flush', 'query', 'get_results', 'get_row', 'get_var', 'get_col', 'insert', 'replace', 'update', 'delete',
-        'get_col_charset', 'get_col_length', 'strip_invalid_text_for_column',
+        'get_col_charset', 'get_col_length', 'strip_invalid_text_for_column', '_insert_replace_helper',
     ];
 
     // false: the property holds new items, but is not null again
