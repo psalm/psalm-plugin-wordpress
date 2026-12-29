@@ -110,15 +110,9 @@ function sanitize_text_field($str) {}
 function shortcode_atts($pairs, $atts, $shortcode = '') {}
 
 /**
- * @param string|array $value
- * @return string|array
- * @phpstan-template T
- * @phpstan-param T $value
- * @phpstan-return (
- *     T is string ? string : (
- *         T is array ? array<key-of<T>, ( value-of<T> is string ? string : value-of<T> )> : T
- *     )
- * )
+ * @template T
+ * @param T $value
+ * @return (T is string ? string : T)
  * @psalm-taint-specialize
  * @psalm-flow ($value) -> return
  */
@@ -152,6 +146,7 @@ class WP_REST_Request
      * @phpstan-param TOffset $key
      * @phpstan-return T[TOffset]|null
      * @psalm-taint-source input
+     * @psalm-taint-escape (T[TOffset] is int ? 'input_except_sleep' : null)
      */
     public function get_param($key) {}
 
@@ -159,6 +154,7 @@ class WP_REST_Request
      * @return array<mixed>
      * @phpstan-return T
      * @psalm-taint-source input
+     * @psalm-taint-escape (T is array<array-key, int> ? 'input_except_sleep' : null)
      */
     public function get_params() {}
 
@@ -185,91 +181,4 @@ class WP_REST_Request
      * @psalm-taint-source input
      */
     public function get_json_params() {}
-}
-
-class wpdb
-{
-    /**
-     * @param string $query
-     * @return int|bool
-     * @psalm-taint-sink sql $query
-     */
-    public function query($query) {}
-
-    /**
-     * @param string|null $query
-     * @param int $x
-     * @param int $y
-     * @return string|null
-     * @phpstan-return non-empty-string|null
-     * @psalm-taint-sink sql $query
-     */
-    public function get_var($query = null, $x = 0, $y = 0) {}
-
-    /**
-     * @param string|null $query
-     * @param string $output
-     * @param int $y
-     * @return array|object|null
-     * @phpstan-param 'OBJECT'|'ARRAY_A'|'ARRAY_N' $output
-     * @phpstan-param int<0, max> $y
-     * @phpstan-return (
-     *     $query is non-falsy-string
-     *         ? (
-     *             $output is 'OBJECT'
-     *                 ? stdClass|null
-     *                 : (
-     *                     $output is 'ARRAY_A'
-     *                         ? array<array-key, mixed>|null
-     *                         : (
-     *                             $output is 'ARRAY_N'
-     *                                 ? list<mixed>|null
-     *                                 : null
-     *                         )
-     *                 )
-     *         )
-     *         : null
-     * )
-     * @psalm-taint-sink sql $query
-     */
-    public function get_row($query = null, $output = \OBJECT, $y = 0) {}
-
-    /**
-     * @param string|null $query
-     * @param int $x
-     * @return array
-     * @phpstan-return list<non-empty-string|null>
-     * @psalm-taint-sink sql $query
-     */
-    public function get_col($query = null, $x = 0) {}
-
-    /**
-     * @param string|null $query
-     * @param string $output
-     * @return array|null
-     * @phpstan-param 'OBJECT'|'OBJECT_K'|'ARRAY_A'|'ARRAY_N' $output
-     * @phpstan-return (
-     *     $query is non-falsy-string
-     *         ? (
-     *             $output is 'OBJECT'
-     *                 ? list<stdClass>|null
-     *                 : (
-     *                     $output is 'OBJECT_K'
-     *                         ? array<array-key, stdClass>
-     *                         : (
-     *                             $output is 'ARRAY_A'
-     *                                 ? list<array<array-key, mixed>>
-     *                                 : (
-     *                                     $output is 'ARRAY_N'
-     *                                         ? list<list<mixed>>
-     *                                         : null
-     *                                 )
-     *                         )
-     *                 )
-     *         )
-     *         : null
-     * )
-     * @psalm-taint-sink sql $query
-     */
-    public function get_results($query = null, $output = \OBJECT) {}
 }

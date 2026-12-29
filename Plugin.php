@@ -58,7 +58,7 @@ use PsalmWordPress\Handler\ListPluckHandler;
 use PsalmWordPress\Handler\ParseArgsHandler;
 use PsalmWordPress\Handler\ShortcodeTaint;
 use PsalmWordPress\Handler\StubDocblockHandler;
-use PsalmWordPress\Handler\WpdbStateHandler;
+use PsalmWordPress\Handler\WpdbHandler;
 use SimpleXMLElement;
 
 /**
@@ -135,8 +135,8 @@ final class Plugin implements
                 '$wp_version' => 'string',
                 '$wpdb' => 'wpdb',
             ];
-            class_exists(WpdbStateHandler::class); // registration does not autoload
-            $registration->registerHooksFromClass(WpdbStateHandler::class);
+            class_exists(WpdbHandler::class); // registration does not autoload
+            $registration->registerHooksFromClass(WpdbHandler::class);
 
             // needs the escapes of the stubs; registerHooksFromClass() doesn't autoload
             class_exists(ShortcodeTaint::class);
