@@ -60,6 +60,7 @@ use PsalmWordPress\Handler\ParseArgsHandler;
 use PsalmWordPress\Handler\ShortcodeTaint;
 use PsalmWordPress\Handler\StubDocblockHandler;
 use PsalmWordPress\Handler\WpdbHandler;
+use PsalmWordPress\Handler\WpQueryHandler;
 use SimpleXMLElement;
 
 /**
@@ -145,7 +146,7 @@ final class Plugin implements
             class_exists(ShortcodeTaint::class);
             $registration->registerHooksFromClass(ShortcodeTaint::class);
 
-            foreach ([ ListPluckHandler::class, ParseArgsHandler::class ] as $handler) {
+            foreach ([ ListPluckHandler::class, ParseArgsHandler::class, WpQueryHandler::class ] as $handler) {
                 class_exists($handler);
                 $registration->registerHooksFromClass($handler);
             }
