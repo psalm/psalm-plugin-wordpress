@@ -50,7 +50,9 @@ final class Plugin implements PluginEntryPointInterface
                 [ $registration, 'addStubFile' ],
                 [
                     ...$vendor_stubs,
-                    dirname(__DIR__) . '/stubs/globals.php',
+                    dirname(__DIR__) . '/stubs/constants.php',
+                    dirname(__DIR__) . '/stubs/wp-cli.php',
+                    dirname(__DIR__) . '/stubs/wpdb.php',
                     dirname(__DIR__) . '/stubs/overrides.php',
                     // last: it replaces the declarations of wordpress-stubs
                     dirname(__DIR__) . '/stubs/taint.php',
