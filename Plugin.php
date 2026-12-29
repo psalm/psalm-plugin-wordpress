@@ -102,13 +102,6 @@ final class Plugin implements
         // Psalm takes only loaded classes
         class_exists(Handler\HookCollector::class);
         $registration->registerHooksFromClass(Handler\HookCollector::class);
-        // Psalm calls class_exists() without autoloading
-        require_once __DIR__ . '/Handler/ParseArgsHandler.php';
-        $registration->registerHooksFromClass(ParseArgsHandler::class);
-
-        // Psalm calls class_exists() without autoloading
-        require_once __DIR__ . '/Handler/ListPluckHandler.php';
-        $registration->registerHooksFromClass(ListPluckHandler::class);
 
         // if all possible params of an apply_filters should be required.
         static::$requireAllParams = isset($config->requireAllParams['value']) && (string) $config->requireAllParams['value'] === 'true';
@@ -144,6 +137,11 @@ final class Plugin implements
             // needs the escapes of the stubs; registerHooksFromClass() doesn't autoload
             class_exists(ShortcodeTaint::class);
             $registration->registerHooksFromClass(ShortcodeTaint::class);
+
+            foreach ([ ListPluckHandler::class, ParseArgsHandler::class ] as $handler) {
+                class_exists($handler);
+                $registration->registerHooksFromClass($handler);
+            }
         }
 
         // if useDefaultHooks is not set or set to anything except false, we want to load the hooks included in this plugin.
