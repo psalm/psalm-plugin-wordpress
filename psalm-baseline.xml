@@ -52,9 +52,6 @@
     <InvalidReturnType>
       <code><![CDATA[?string]]></code>
     </InvalidReturnType>
-    <MissingParamType>
-      <code><![CDATA[$parser_param]]></code>
-    </MissingParamType>
     <PossiblyFalseArgument>
       <code><![CDATA[file_get_contents($filepath)]]></code>
     </PossiblyFalseArgument>
@@ -64,28 +61,13 @@
     </PossiblyFalseOperand>
     <PossiblyNullArgument>
       <code><![CDATA[$code_location]]></code>
-      <code><![CDATA[$event->getContext()]]></code>
       <code><![CDATA[$normalized_dynamic_hook_names]]></code>
       <code><![CDATA[$normalized_hook_name]]></code>
     </PossiblyNullArgument>
-    <PossiblyUndefinedVariable>
-      <code><![CDATA[$doc_block]]></code>
-    </PossiblyUndefinedVariable>
     <RiskyTruthyFalsyComparison>
       <code><![CDATA[! $extended_var_id]]></code>
       <code><![CDATA[! $found]]></code>
       <code><![CDATA[! $hook_name]]></code>
-      <code><![CDATA[! $hook_name]]></code>
-      <code><![CDATA[! $hook_name]]></code>
-      <code><![CDATA[! $potential_hook_name]]></code>
-      <code><![CDATA[! $potential_hook_name]]></code>
-      <code><![CDATA[! $potential_hook_name]]></code>
-      <code><![CDATA[$potential_hook_name]]></code>
-      <code><![CDATA[$potential_hook_name]]></code>
-      <code><![CDATA[$potential_hook_name]]></code>
-      <code><![CDATA[$potential_hook_name]]></code>
-      <code><![CDATA[$potential_hook_name]]></code>
-      <code><![CDATA[$potential_hook_name]]></code>
       <code><![CDATA[empty($config->hooks)]]></code>
       <code><![CDATA[empty($node->alias->name)]]></code>
       <code><![CDATA[empty($this->useStatements[ $class_name ])]]></code>

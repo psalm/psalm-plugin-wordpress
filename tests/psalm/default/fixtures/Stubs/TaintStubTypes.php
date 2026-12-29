@@ -8,13 +8,13 @@ use function Psalm\Testing\assertType;
 $html = esc_html( "a" );
 $atts = shortcode_atts( [ "k" => 1 ], [] );
 assertType( 'string', $html );
-assertType( 'array{k: mixed, ...<array-key, mixed>}', $atts );
+assertType( 'array{k: mixed}', $atts );
 
 // optional key
 /** @param array{x?: string} $pairs */
 function optional_key( array $pairs ): void {
 	$atts = shortcode_atts( $pairs, [] );
-	assertType( 'array{x?: mixed, ...<array-key, mixed>}', $atts );
+	assertType( 'array{x?: mixed}', $atts );
 	if ( $atts ) {}
 }
 

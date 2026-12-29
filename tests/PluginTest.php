@@ -19,11 +19,11 @@ final class PluginTest extends TestCase
     public function globals_of_the_user_are_kept(): void
     {
         $config = $this->loadConfig();
-        $config->globals = ['$wp_query' => 'WP_Query|null'];
+        $config->globals = ['$wp_version' => 'string|null'];
 
         (new Plugin())($this->createStub(RegistrationInterface::class));
 
-        self::assertSame('WP_Query|null', $config->globals['$wp_query']);
+        self::assertSame('string|null', $config->globals['$wp_version']);
         self::assertSame('wpdb', $config->globals['$wpdb']);
     }
 
@@ -39,6 +39,28 @@ final class PluginTest extends TestCase
         );
 
         self::assertSame([], $config->globals);
+    }
+
+    #[Test]
+    public function second_initialization_keeps_nothing_of_the_first(): void
+    {
+        $this->loadConfig();
+        $registration = $this->createStub(RegistrationInterface::class);
+        $directory = dirname(__DIR__);
+
+        (new Plugin())($registration, new \SimpleXMLElement(
+            "<pluginClass><requireAllParams value=\"true\" /><hooks><file name=\"$directory/composer.json\" /></hooks></pluginClass>",
+        ));
+        self::assertTrue(Plugin::$requireAllParams);
+        self::assertArrayHasKey('init', Plugin::$hooks);
+        self::assertCount(1, Plugin::$parseErrors);
+
+        (new Plugin())($registration, new \SimpleXMLElement(
+            '<pluginClass><useDefaultStubs value="false" /><useDefaultHooks value="false" /></pluginClass>',
+        ));
+        self::assertFalse(Plugin::$requireAllParams);
+        self::assertSame([], Plugin::$hooks);
+        self::assertSame([], Plugin::$parseErrors);
     }
 
     #[Test]
@@ -58,18 +80,15 @@ final class PluginTest extends TestCase
         };
 
         $cwd = (string) getcwd();
-        $hooks = Plugin::$hooks;
-        Plugin::$hooks = [];
         chdir(sys_get_temp_dir());
 
         try {
             (new Plugin())($registration);
 
-            self::assertCount(9, array_filter($registration->stubFiles, 'is_file'));
+            self::assertCount(11, array_filter($registration->stubFiles, 'is_file'));
             self::assertArrayHasKey('init', Plugin::$hooks);
         } finally {
             chdir($cwd);
-            Plugin::$hooks = $hooks;
         }
     }
 

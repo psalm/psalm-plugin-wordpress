@@ -45,22 +45,59 @@ class wpdb
     /**
      * @param string $query
      * @param array<scalar|null>|scalar|null ...$args
-     * @return string
+     * @return string|null
+     * @psalm-ignore-nullable-return
      * @psalm-taint-specialize
      * @psalm-flow ($query) -> return
      */
     public function prepare($query, ...$args) {}
+
+    /**
+     * Null only when the query is empty, the output mode is unknown, or the database is not connected.
+     *
+     * @param string|null $query
+     * @param 'OBJECT'|'OBJECT_K'|'ARRAY_A'|'ARRAY_N' $output
+     * @return (
+     *     $query is non-falsy-string
+     *         ? (
+     *             $output is 'OBJECT'
+     *                 ? list<stdClass>|null
+     *                 : (
+     *                     $output is 'OBJECT_K'
+     *                         ? array<array-key, stdClass>
+     *                         : (
+     *                             $output is 'ARRAY_A'
+     *                                 ? list<array<array-key, mixed>>
+     *                                 : (
+     *                                     $output is 'ARRAY_N'
+     *                                         ? list<list<mixed>>
+     *                                         : null
+     *                                 )
+     *                         )
+     *                 )
+     *         )
+     *         : null
+     * )
+     * @psalm-ignore-nullable-return
+     */
+    public function get_results($query = null, $output = OBJECT) {}
+
+    /**
+     * @param string $text
+     * @return string
+     * @psalm-taint-specialize
+     * @psalm-flow ($text) -> return
+     */
+    public function esc_like($text) {}
 }
 
 // The `@property` tags of the WordPress 7 stubs would seal these classes, but their __get() serves
 // more properties than the tags name.
 
 /** @psalm-no-seal-properties */
-#[\AllowDynamicProperties]
 class WP_List_Table {}
 
 /** @psalm-no-seal-properties */
-#[\AllowDynamicProperties]
 class WP_Object_Cache {}
 
 /**
@@ -74,6 +111,19 @@ class WP_Object_Cache {}
  * }
  */
 function wp_get_upload_dir() {}
+
+/**
+ * WordPress passes three arguments, but a callback may take fewer. Psalm accepts that only for closures, so each number
+ * of parameters is a type of its own.
+ *
+ * @param non-empty-string $tag
+ * @param (callable(array<string>, string|null, string): string)
+ *     |(callable(array<string>, string|null): string)
+ *     |(callable(array<string>): string)
+ *     |(callable(): string) $callback
+ * @return void
+ */
+function add_shortcode($tag, $callback) {}
 
 /**
  * @template TFilterValue
@@ -157,3 +207,35 @@ function is_wp_error($error): bool {}
  * @return array<array-key, mixed>
  */
 function wp_parse_args($args, $defaults = []) {}
+
+// The WordPress 7 stubs reject arguments that WordPress accepts: the query variable of a custom taxonomy, the `string`
+// of plugins_url(), the `int` post ID of a hook, and 'Or'.
+
+/**
+ * @param array<array-key, mixed>|string|null $args
+ * @return ($args is array{fields: 'ids'|'id=>parent', ...} ? array<int, int> : array<int, WP_Post>)
+ */
+function get_posts($args = null) {}
+
+function wp_register_script(string $handle, string|false $src, array $deps = [], string|bool|null $ver = false, array|bool $args = []): bool {}
+
+function wp_list_filter(array $input_list, array $args = [], string $operator = 'and'): array {}
+
+function delete_comment_meta(int $comment_id, string $meta_key, mixed $meta_value = ''): bool {}
+
+function delete_post_meta(int $post_id, string $meta_key, mixed $meta_value = ''): bool {}
+
+function delete_term_meta(int $term_id, string $meta_key, mixed $meta_value = ''): bool {}
+
+function delete_user_meta(int $user_id, string $meta_key, mixed $meta_value = ''): bool {}
+
+/**
+ * The other keys depend on `error`, but Psalm does not find that out from `! empty( $upload['error'] )`.
+ *
+ * @param string $name
+ * @param null $deprecated
+ * @param string $bits
+ * @param string|null $time
+ * @return array{error: non-falsy-string|false, type: string|false, ...<string, non-empty-string>}
+ */
+function wp_upload_bits($name, $deprecated, $bits, $time = null) {}
