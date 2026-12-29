@@ -17,6 +17,4 @@ echo file_get_contents( esc_url( $u ) ); // error: TaintedFile, TaintedSSRF
 echo sanitize_text_field( $u ); // error: TaintedTextWithQuotes
 
 // esc_sql() keeps the other taints
-/** @var string $escaped */
-$escaped = esc_sql( $u );
-echo $escaped; // error: TaintedHtml, TaintedTextWithQuotes
+echo esc_sql( $u ); // error: TaintedHtml, TaintedTextWithQuotes

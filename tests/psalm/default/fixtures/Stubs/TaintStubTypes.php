@@ -25,16 +25,26 @@ function request( \WP_REST_Request $r ): void {
 	$offset = $r["id"];
 	$params = $r->get_params();
 	$url = $r->get_url_params();
+	$json = $r->get_json_params();
+	if ( null === $json || is_scalar( $json ) ) {
+		return;
+	}
 	$header = $r->get_header( "a" );
 	assertType( 'int|null', $param );
 	assertType( 'int|null', $offset );
 	assertType( 'array{id: int}', $params );
-	assertType( 'array<array-key, mixed>', $url );
+	assertType( 'array<string, mixed>', $url );
+	assertType( 'array<array-key, mixed>', $json );
 	assertType( 'null|string', $header );
 }
 
 $new = new \WP_REST_Request();
 assertType( '\WP_REST_Request<array<string, mixed>>', $new );
+
+// numbers can be escaped
+function numbers( \WP_Post $post, float $price ): string {
+	return esc_attr( $post->ID ) . esc_html( $price ) . esc_js( $post->ID ) . esc_textarea( $price );
+}
 
 // wpdb and esc_sql()
 $wpdb = new \wpdb( "", "", "", "" );
@@ -42,10 +52,12 @@ $query = $wpdb->query( "SELECT 1" );
 $var = $wpdb->get_var();
 $col = $wpdb->get_col();
 $escaped = esc_sql( "a" );
+$escaped_list = esc_sql( [ 1 => "a" ] );
 assertType( 'bool|int', $query );
-assertType( 'null|string', $var );
-assertType( 'array<array-key, mixed>', $col );
-assertType( 'array<array-key, mixed>|string', $escaped );
+assertType( 'non-empty-string|null', $var );
+assertType( 'list<non-empty-string|null>', $col );
+assertType( 'string', $escaped );
+assertType( 'array<1, string>', $escaped_list );
 
 // parameter type
-esc_html( [] ); // error: InvalidArgument "Argument 1 of esc_html expects string"
+esc_html( [] ); // error: InvalidArgument "Argument 1 of esc_html expects float|int|string"

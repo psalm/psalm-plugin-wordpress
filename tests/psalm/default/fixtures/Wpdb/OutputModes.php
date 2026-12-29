@@ -17,7 +17,7 @@ assertType( 'list<\stdClass>|null', $default );
 assertType( 'list<\stdClass>|null', $object );
 assertType( 'array<array-key, \stdClass>|null', $object_k );
 assertType( 'list<array<array-key, mixed>>|null', $array_a );
-assertType( 'list<array<int, mixed>>|null', $array_n );
+assertType( 'list<list<mixed>>|null', $array_n );
 
 // get_row for each output mode
 $default = $wpdb->get_row( $sql );

@@ -6,11 +6,10 @@ namespace Wpdb\Sanitizers;
 function escaped( \wpdb $wpdb ): void {
     /** @var string $a */
     $a = $_GET["a"];
-    /** @var string $escaped */
-    $escaped = esc_sql( $a );
-    $wpdb->query( "SELECT * FROM t WHERE a = '" . $escaped . "'" );
-    /** @var list<string> $list */
-    $list = esc_sql( (array) $_GET["b"] );
+    $wpdb->query( "SELECT * FROM t WHERE a = '" . esc_sql( $a ) . "'" );
+    /** @var list<string> $b */
+    $b = $_GET["b"];
+    $list = esc_sql( $b );
     $wpdb->query( "SELECT * FROM t WHERE a IN ('" . implode( "','", $list ) . "')" );
 }
 

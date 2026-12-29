@@ -24,3 +24,15 @@ function magic_rows(): array { return []; }
 
 $ids = wp_list_pluck( magic_rows(), 'id', 'key' );
 assertType( 'array<int|string, int>', $ids );
+
+// a string index field may still give an int key
+/** @return list<array{id: string, name: string}> */
+function string_rows(): array { return [ [ 'id' => '42', 'name' => 'Ann' ] ]; }
+
+$names = wp_list_pluck( string_rows(), 'name', 'id' );
+foreach ( $names as $key => $name ) {
+	if ( is_int( $key ) ) {
+		echo $key + 1, $name;
+	}
+}
+assertType( 'array<string, string>', $names );

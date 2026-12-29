@@ -24,7 +24,9 @@ function from_body_params( \WP_REST_Request $r, \wpdb $wpdb ): void {
 
 // source get_json_params()
 function from_json_params( \WP_REST_Request $r, \wpdb $wpdb ): void {
-    $wpdb->query( 'SELECT ' . (string) $r->get_json_params()["a"] ); // error: TaintedSql
+    /** @var array<string, string> $json */
+    $json = $r->get_json_params();
+    $wpdb->query( 'SELECT ' . $json["a"] ); // error: TaintedSql
 }
 
 // source get_url_params()
