@@ -22,6 +22,6 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write # create and update the draft release
-      pull-requests: read # read titles and labels of merged pull requests
+      pull-requests: read # read merged pull requests
     steps:
       - uses: release-drafter/release-drafter@v8
