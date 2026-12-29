@@ -46,6 +46,7 @@ use Psalm\Type\Atomic;
 use Psalm\Type\Atomic\TCallable;
 use Psalm\Type\Atomic\TIntRange;
 use Psalm\Type\Union;
+use PsalmWordPress\Handler\ParseArgsHandler;
 use SimpleXMLElement;
 
 /**
@@ -85,6 +86,9 @@ final class Plugin implements
     public function __invoke(RegistrationInterface $registration, ?\SimpleXMLElement $config = null): void
     {
         $registration->registerHooksFromClass(static::class);
+        // Psalm calls class_exists() without autoloading
+        require_once __DIR__ . '/Handler/ParseArgsHandler.php';
+        $registration->registerHooksFromClass(ParseArgsHandler::class);
 
         // if all possible params of an apply_filters should be required.
         if (isset($config->requireAllParams['value']) && (string) $config->requireAllParams['value'] === 'true') {

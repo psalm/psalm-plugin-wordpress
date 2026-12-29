@@ -24,6 +24,7 @@ return (new Config())
     ->setFinder(
         (new Finder())
             ->in([
+                __DIR__ . '/Handler',
                 __DIR__ . '/stubs',
                 __DIR__ . '/tests',
             ])
