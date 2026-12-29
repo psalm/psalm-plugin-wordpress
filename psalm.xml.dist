@@ -9,11 +9,23 @@
 	<projectFiles>
 		<file name="./test.php" />
 		<file name="./Plugin.php" />
+		<directory name="./Handler" />
 		<ignoreFiles>
 			<directory name="vendor" />
 		</ignoreFiles>
 	</projectFiles>
 	<issueHandlers>
+		<!-- collecting the hooks of all files needs what Psalm has no public API for -->
+		<InternalClass>
+			<errorLevel type="suppress">
+				<file name="./Handler/HookCollector.php" />
+			</errorLevel>
+		</InternalClass>
+		<InternalMethod>
+			<errorLevel type="suppress">
+				<file name="./Handler/HookCollector.php" />
+			</errorLevel>
+		</InternalMethod>
 		<!-- The WordPress and WP-CLI stubs loaded by the plugin have docblocks Psalm can't parse -->
 		<InvalidDocblock>
 			<errorLevel type="suppress">
