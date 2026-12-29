@@ -35,7 +35,6 @@ use Psalm\Internal\Analyzer\Statements\Expression\ExpressionIdentifier;
 use Psalm\Internal\Analyzer\Statements\Expression\Fetch\ConstFetchAnalyzer;
 use Psalm\Internal\Analyzer\Statements\Expression\SimpleTypeInferer;
 use Psalm\Internal\Provider\ReturnTypeProvider\ParseUrlReturnTypeProvider;
-use Psalm\Issue\InvalidDocblock;
 use Psalm\Issue\PluginIssue;
 use Psalm\IssueBuffer;
 use Psalm\Plugin\EventHandler\AfterEveryFunctionCallAnalysisInterface;
@@ -94,17 +93,11 @@ final class Plugin implements
     /** @var array<string, true> names of hooks a variable probably holds, without a kind */
     public static array $guesses = [];
 
-    /**
-     * @var string[]
-     */
-    public static $parseErrors = [];
-
     #[\Override]
     public function __invoke(RegistrationInterface $registration, ?\SimpleXMLElement $config = null): void
     {
         static::$hooks = [];
         static::$guesses = [];
-        static::$parseErrors = [];
 
         $registration->registerHooksFromClass(static::class);
         // Psalm takes only loaded classes
@@ -112,10 +105,10 @@ final class Plugin implements
         $registration->registerHooksFromClass(Handler\HookCollector::class);
 
         // if all possible params of an apply_filters should be required.
-        static::$requireAllParams = isset($config->requireAllParams['value']) && (string) $config->requireAllParams['value'] === 'true';
+        static::$requireAllParams = isset($config->requireAllParams) && self::getBool('requireAllParams', $config->requireAllParams['value']);
 
-        // if useDefaultStubs is not set or set to anything except false, we want to load the stubs included in this plugin.
-        if (! isset($config->useDefaultStubs['value']) || (string) $config->useDefaultStubs['value'] !== 'false') {
+        // the stubs included in this plugin are loaded by default.
+        if (! isset($config->useDefaultStubs) || self::getBool('useDefaultStubs', $config->useDefaultStubs['value'])) {
             $vendor_stubs = self::getVendorStubFiles();
             array_map(
                 [ $registration, 'addStubFile' ],
@@ -152,8 +145,8 @@ final class Plugin implements
             }
         }
 
-        // if useDefaultHooks is not set or set to anything except false, we want to load the hooks included in this plugin.
-        if (! isset($config->useDefaultHooks['value']) || (string) $config->useDefaultHooks['value'] !== 'false') {
+        // the hooks included in this plugin are loaded by default.
+        if (! isset($config->useDefaultHooks) || self::getBool('useDefaultHooks', $config->useDefaultHooks['value'])) {
             $wp_hooks_data_dir = self::getPackageDir('wp-hooks/wordpress-core') . '/hooks';
 
             static::loadHooksFromFile($wp_hooks_data_dir . '/actions.json');
@@ -200,7 +193,7 @@ final class Plugin implements
                         }
 
                         $directories = [ $directory ];
-                        if (isset($data['recursive']) && (string) $data['recursive'] === 'true') {
+                        if (isset($data['recursive']) && self::getBool('recursive', $data['recursive'])) {
                             $sub_directories = glob($directory . '/*', GLOB_ONLYDIR);
                             if ($sub_directories !== false) {
                                 $directories = array_merge($sub_directories, $directories);
@@ -223,6 +216,22 @@ final class Plugin implements
                 static::loadHooksFromFile($file);
             }
         }
+    }
+
+    /**
+     * @param ?\SimpleXMLElement $value the attribute with the value, null if it is missing
+     */
+    private static function getBool(string $option, ?\SimpleXMLElement $value): bool
+    {
+        return match ((string) $value) {
+            'true' => true,
+            'false' => false,
+            default => throw new \RuntimeException(sprintf(
+                'The value of "%s" in the config of the WordPress plugin must be "true" or "false", %s given',
+                $option,
+                $value === null ? 'no "value" attribute' : '"' . (string) $value . '"',
+            )),
+        };
     }
 
     /**
@@ -299,10 +308,13 @@ final class Plugin implements
 
     protected static function loadHooksFromFile(string $filepath): void
     {
-        $data = json_decode(file_get_contents($filepath), true);
-        if (! isset($data['hooks']) || ! is_array($data['hooks'])) {
-            static::$parseErrors[] = 'Invalid hook file ' . $filepath;
-            return;
+        $data = json_decode((string) file_get_contents($filepath), true);
+        if (! is_array($data) || ! is_array($data['hooks'] ?? null)) {
+            throw new \RuntimeException(sprintf(
+                'Invalid hook file "%s": %s',
+                $filepath,
+                json_last_error() === JSON_ERROR_NONE ? 'it has no list of "hooks"' : json_last_error_msg(),
+            ));
         }
 
         /**
@@ -322,8 +334,11 @@ final class Plugin implements
          */
         $hooks = $data['hooks'];
 
-        $plugin_slug = basename(dirname($filepath));
-        foreach ($hooks as $hook) {
+        foreach ($hooks as $i => $hook) {
+            if (! isset($hook['name'], $hook['type'], $hook['args'], $hook['doc']['tags'])) {
+                throw new \RuntimeException(sprintf('Invalid hook file "%s": hooks[%s] needs "name", "type", "args" and "doc" with "tags"', $filepath, $i));
+            }
+
             $params = array_filter($hook['doc']['tags'], function ($tag) {
                 return $tag['name'] === 'param';
             });
@@ -356,10 +371,8 @@ final class Plugin implements
                 return $param;
             }, $params);
 
-            $types = array_column($params, 'types');
-
-            // remove empty elements which can happen with invalid phpdoc - must be done before parseString to avoid notice there.
-            $types = array_filter($types);
+            // a param without a type, which can happen with invalid phpdoc, leaves a gap: it is mixed.
+            $types = array_filter(array_map(static fn(array $param): array => $param['types'] ?? [], array_values($params)));
 
             $types = array_map(function ($type): string {
                 natcasesort($type);
@@ -373,14 +386,13 @@ final class Plugin implements
                 ksort($types);
             }
 
-            // skip invalid ones.
-            try {
-                $parsed_types = array_map([ Type::class, 'parseString' ], $types);
-            } catch (TypeParseTreeException $e) {
-                static::$parseErrors[] = $e->getMessage() . ' for hook ' . $hook['name'] . ' of hook file ' . $filepath . ' in ' . $plugin_slug . '/' . $hook['file'];
-
-                continue;
-            }
+            $parsed_types = array_map(static function (string $type): Union {
+                try {
+                    return Type::parseString($type);
+                } catch (TypeParseTreeException) {
+                    return Type::getMixed();
+                }
+            }, $types);
 
             $hook_type = str_starts_with($hook['type'], 'action') ? 'action' : 'filter';
             // hook files of wp-hooks/generator before 1.0 have the "_deprecated" kinds.
@@ -740,18 +752,6 @@ final class Plugin implements
 
         $statements_source = $event->getStatementsSource();
         $code_location = $event->getCodeLocation();
-
-        // output any parse errors.
-        foreach (static::$parseErrors as $error_message) {
-            // do not allow suppressing this.
-            IssueBuffer::accepts(
-                new InvalidDocblock(
-                    $error_message,
-                    $code_location, // this can be completely wrong (even completely wrong file), since the parse error might be taken from the hooks file, so ideally we would create the correct code location before adding to $parseErrors.
-                ),
-            );
-        }
-        static::$parseErrors = [];
 
         $is_action = $function_id === 'add_action';
         $is_action_not_filter = str_contains($function_id, 'action');

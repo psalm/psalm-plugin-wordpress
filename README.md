@@ -35,7 +35,7 @@ The arguments of `--init` are the directory to analyze and the [error level](htt
 
 ## Configuration
 
-If you follow the installation instructions, the `psalm-plugin` command will add this plugin configuration to the `psalm.xml` configuration file.
+If you follow the installation instructions, the `psalm-plugin` command will add this plugin configuration to the `psalm.xml` configuration file. The options below take `true` or `false`, and any other value stops the run.
 
 ```xml
 <?xml version="1.0"?>
@@ -125,7 +125,7 @@ If a directory is provided, the plugin will search for the following files:
 * `filters.json`
 * `hooks.json`
 
-The plugin expects a JSON representation of the hooks as per [wp-hooks/generator](https://github.com/wp-hooks/generator).
+The plugin expects a JSON representation of the hooks as per [wp-hooks/generator](https://github.com/wp-hooks/generator). A broken file stops the run, and so does a listed file or directory that does not exist.
 
 ### Require passing all parameters
 

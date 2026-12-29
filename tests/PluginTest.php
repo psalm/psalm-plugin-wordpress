@@ -3,6 +3,7 @@
 namespace PsalmWordPress\Tests;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psalm\Config;
@@ -15,6 +16,9 @@ use PsalmWordPress\Plugin;
 #[CoversClass(Plugin::class)]
 final class PluginTest extends TestCase
 {
+    /** @var list<string> */
+    private array $hookFiles = [];
+
     #[Test]
     public function globals_of_the_user_are_kept(): void
     {
@@ -46,21 +50,71 @@ final class PluginTest extends TestCase
     {
         $this->loadConfig();
         $registration = $this->createStub(RegistrationInterface::class);
-        $directory = dirname(__DIR__);
 
-        (new Plugin())($registration, new \SimpleXMLElement(
-            "<pluginClass><requireAllParams value=\"true\" /><hooks><file name=\"$directory/composer.json\" /></hooks></pluginClass>",
-        ));
+        (new Plugin())($registration, new \SimpleXMLElement('<pluginClass><requireAllParams value="true" /></pluginClass>'));
         self::assertTrue(Plugin::$requireAllParams);
         self::assertArrayHasKey('init', Plugin::$hooks);
-        self::assertCount(1, Plugin::$parseErrors);
 
         (new Plugin())($registration, new \SimpleXMLElement(
             '<pluginClass><useDefaultStubs value="false" /><useDefaultHooks value="false" /></pluginClass>',
         ));
         self::assertFalse(Plugin::$requireAllParams);
         self::assertSame([], Plugin::$hooks);
-        self::assertSame([], Plugin::$parseErrors);
+    }
+
+    #[Test]
+    #[DataProvider('provideInvalidOptions')]
+    public function wrong_option_value_stops_the_run(string $xml, string $message): void
+    {
+        $this->loadConfig();
+
+        $this->expectExceptionMessage($message);
+        (new Plugin())($this->createStub(RegistrationInterface::class), new \SimpleXMLElement("<pluginClass>$xml</pluginClass>"));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function provideInvalidOptions(): iterable
+    {
+        yield 'upper case' => ['<useDefaultStubs value="False" />', '"useDefaultStubs" in the config of the WordPress plugin must be "true" or "false", "False" given'];
+        yield 'number' => ['<useDefaultHooks value="0" />', '"useDefaultHooks" in the config of the WordPress plugin must be "true" or "false", "0" given'];
+        yield 'no value attribute' => ['<requireAllParams>true</requireAllParams>', '"requireAllParams" in the config of the WordPress plugin must be "true" or "false", no "value" attribute given'];
+        yield 'attribute of a directory' => ['<hooks><directory name="' . __DIR__ . '" recursive="yes" /></hooks>', '"recursive" in the config of the WordPress plugin must be "true" or "false", "yes" given'];
+    }
+
+    #[Test]
+    #[DataProvider('provideBrokenHookFiles')]
+    public function broken_hook_file_stops_the_run(string $json, string $message): void
+    {
+        $file = $this->writeHookFile($json);
+
+        $this->expectExceptionMessage("Invalid hook file \"$file\": $message");
+        $this->loadHookFile($file);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function provideBrokenHookFiles(): iterable
+    {
+        yield 'no JSON' => ['<?php', 'Syntax error'];
+        yield 'JSON of something else' => ['{"name": "acme/shop"}', 'it has no list of "hooks"'];
+        yield 'no array' => ['"hooks"', 'it has no list of "hooks"'];
+        yield 'incomplete hook' => [
+            '{"hooks": [{"name": "acme_paid", "type": "action", "args": 0, "doc": {"tags": []}}, {"name": "acme_sent"}]}',
+            'hooks[1] needs "name", "type", "args" and "doc" with "tags"',
+        ];
+    }
+
+    #[Test]
+    public function missing_or_broken_type_is_mixed(): void
+    {
+        $this->loadHookFile($this->writeHookFile(<<<'EOD'
+            {"hooks": [{"name": "acme_paid", "type": "action", "args": 3, "doc": {"tags": [
+                {"name": "param", "content": ""},
+                {"name": "param", "content": "", "types": ["array{"]},
+                {"name": "param", "content": "", "types": ["int"]}
+            ]}}]}
+            EOD));
+
+        self::assertSame(['mixed', 'mixed', 'int'], array_map(strval(...), Plugin::$hooks['acme_paid']['types']));
     }
 
     #[Test]
@@ -91,6 +145,28 @@ final class PluginTest extends TestCase
         } finally {
             chdir($cwd);
         }
+    }
+
+    protected function tearDown(): void
+    {
+        array_map(unlink(...), $this->hookFiles);
+    }
+
+    private function writeHookFile(string $json): string
+    {
+        $file = (string) tempnam(sys_get_temp_dir(), 'psalm-wp-hooks');
+        $this->hookFiles[] = $file;
+        file_put_contents($file, $json);
+
+        return $file;
+    }
+
+    private function loadHookFile(string $file): void
+    {
+        $this->loadConfig();
+        (new Plugin())($this->createStub(RegistrationInterface::class), new \SimpleXMLElement(
+            "<pluginClass><useDefaultStubs value=\"false\" /><useDefaultHooks value=\"false\" /><hooks><file name=\"$file\" /></hooks></pluginClass>",
+        ));
     }
 
     /**
