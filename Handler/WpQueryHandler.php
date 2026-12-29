@@ -4,6 +4,7 @@ namespace PsalmWordPress\Handler;
 
 use Psalm\Plugin\EventHandler\AfterClassLikeVisitInterface;
 use Psalm\Plugin\EventHandler\Event\AfterClassLikeVisitEvent;
+use Psalm\Type;
 
 /**
  * WP_Query::$posts is null until a query runs. Correct code reads it directly, or checks it for null: the type
@@ -20,6 +21,7 @@ final class WpQueryHandler implements AfterClassLikeVisitInterface
         }
 
         $posts = $storage->properties['posts'];
-        $posts->type = $posts->type?->setProperties([ 'ignore_nullable_issues' => true ]);
+        // the WordPress 6.9 stubs do not mention null
+        $posts->type = Type::combineUnionTypes($posts->type, Type::getNull())->setProperties([ 'ignore_nullable_issues' => true ]);
     }
 }

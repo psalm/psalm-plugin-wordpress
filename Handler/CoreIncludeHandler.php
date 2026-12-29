@@ -16,7 +16,7 @@ final class CoreIncludeHandler implements BeforeAddIssueInterface
     private const INSTALLED_FILE = <<<'REGEXP'
         ~^(?i:(?:include|require)(?:_once)?)[\s(]*
         \\?(?:ABSPATH\s*\.\s*['"]/?|(?:ABSPATH\s*\.\s*\\?WPINC|WP_CONTENT_DIR|WP_PLUGIN_DIR|WPMU_PLUGIN_DIR)\s*\.\s*['"]/)
-        (?:[\w-]+[./])*[\w-]+\.php['"][\s)]*$~x
+        (?:[\w-]+[./])*[\w-]+\.(?i:php)['"][\s)]*$~x
         REGEXP;
 
     #[\Override]

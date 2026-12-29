@@ -11,6 +11,7 @@ function core_files(): void {
 }
 
 function content_files(): void {
+    require ABSPATH . 'wp-admin/includes/file.PHP';
     require_once WP_PLUGIN_DIR . '/bbpress/bbpress.php';
     include_once( \WPMU_PLUGIN_DIR . "/shared/class-api.client.php" );
     require WP_CONTENT_DIR . '/themes/shop/functions.php';

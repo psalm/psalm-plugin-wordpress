@@ -1,7 +1,5 @@
 <?php // WP_Query::$posts is read directly or checked for null
 
-// psalm-tester: requires php-stubs/wordpress-stubs ^7
-
 namespace WpQuery\Posts;
 
 use function Psalm\Testing\assertType;
