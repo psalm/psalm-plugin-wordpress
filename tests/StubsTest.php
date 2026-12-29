@@ -67,7 +67,7 @@ final class StubsTest extends TestCase
     #[Test]
     public function uses_the_packages_installed_with_the_plugin(): void
     {
-        $files = $this->getVendorFilesWith(['acme/metapackage' => null] + array_fill_keys([
+        $files = $this->getVendorFilesWith(array_fill_keys([
             'psalm/plugin-wordpress',
             'php-stubs/wordpress-stubs',
             'php-stubs/wordpress-globals',
@@ -114,7 +114,7 @@ final class StubsTest extends TestCase
     /**
      * The stub files that the plugin finds with one more Composer installation in the process.
      *
-     * @param array<string, ?string> $packages install paths by package name, null for a metapackage
+     * @param array<string, string> $packages install paths by package name
      * @return list<string>
      */
     private function getVendorFilesWith(array $packages): array
@@ -122,7 +122,7 @@ final class StubsTest extends TestCase
         $installed = [
             'root' => ['name' => 'other/project'],
             'versions' => array_map(
-                static fn(?string $path): array => ['install_path' => $path, 'dev_requirement' => false],
+                static fn(string $path): array => ['install_path' => $path, 'dev_requirement' => false],
                 $packages,
             ),
         ];
