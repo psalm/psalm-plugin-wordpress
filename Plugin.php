@@ -66,7 +66,7 @@ use SimpleXMLElement;
 /**
  * minimum_invoke_args: null if some invocation may pass anything, types are the known ones then
  *
- * @psalm-type Hook = array{hook_type: string, types: list<Union>, deprecated: bool, minimum_invoke_args: ?int<0, max>}
+ * @psalm-type Hook = array{hook_type: ''|'action'|'filter', types: list<Union>, deprecated: bool, minimum_invoke_args: ?int<0, max>}
  */
 final class Plugin implements
     AfterEveryFunctionCallAnalysisInterface,
@@ -382,24 +382,21 @@ final class Plugin implements
                 continue;
             }
 
-            if ($hook['type'] === 'filter_deprecated') {
-                $is_deprecated = true;
-                $hook['type'] = 'filter';
-            } elseif ($hook['type'] === 'action_deprecated') {
-                $is_deprecated = true;
-                $hook['type'] = 'action';
-            } else {
-                $deprecated_tags = array_filter($hook['doc']['tags'], function ($tag) {
-                    return $tag['name'] === 'deprecated';
-                });
-                $is_deprecated = $deprecated_tags === [] ? false : true;
+            $hook_type = str_starts_with($hook['type'], 'action') ? 'action' : 'filter';
+            // hook files of wp-hooks/generator before 1.0 have the "_deprecated" kinds.
+            $is_deprecated = str_ends_with($hook['type'], '_deprecated') || in_array('deprecated', array_column($hook['doc']['tags'], 'name'), true);
+            // do_action_ref_array() takes one argument after the name. The core passes three for "requests-{$hook}" and
+            // documents these, but the callback gets the elements of the first one.
+            $has_unknown_args = str_ends_with($hook['type'], '_reference') && $hook['args'] !== 1;
+            if ($has_unknown_args) {
+                $parsed_types = [];
             }
 
-            static::registerHook($hook['name'], $parsed_types, $hook['type'], $is_deprecated);
+            static::registerHook($hook['name'], $parsed_types, $hook_type, $is_deprecated, $has_unknown_args);
 
             if (isset($hook['aliases'])) {
                 foreach ($hook['aliases'] as $alias_name) {
-                    static::registerHook($alias_name, $parsed_types, $hook['type'], $is_deprecated);
+                    static::registerHook($alias_name, $parsed_types, $hook_type, $is_deprecated, $has_unknown_args);
                 }
             }
         }
@@ -574,26 +571,21 @@ final class Plugin implements
             return strlen($b) - strlen($a);
         });
 
+        $hook_type = $is_action_not_filter ? 'action' : 'filter';
+
         // the hook name has a variable, so we first check it against hooks that use a variable too only, to see if we get a match here already.
         $dynamic_hook_name_key = array_search($normalized_hook_name, $dynamic_hook_names, true);
-        if ($dynamic_hook_name_key !== false && $is_action_not_filter && static::$hooks[ $dynamic_hook_name_key ]['hook_type'] !== 'action') {
-            // action used as filter.
-            return null;
-        } elseif ($dynamic_hook_name_key !== false && ! $is_action_not_filter && static::$hooks[ $dynamic_hook_name_key ]['hook_type'] !== 'filter') {
-            // filter used as action.
-            return null;
-        } elseif ($dynamic_hook_name_key !== false) {
-            return static::$hooks[ $dynamic_hook_name_key ];
+        if ($dynamic_hook_name_key !== false) {
+            $hook = static::$hooks[ $dynamic_hook_name_key ];
+
+            // null: action used as filter, or the other way around.
+            return $hook['hook_type'] === $hook_type ? $hook : null;
         }
 
         $unsure_match = null;
         foreach ($dynamic_hook_names as $dynamic_hook_name => $normalized_dynamic_hook_name) {
-            if ($is_action_not_filter && ! in_array(static::$hooks[ $dynamic_hook_name ]['hook_type'], [ 'action', 'action_reference', 'action_deprecated' ], true)) {
+            if (static::$hooks[ $dynamic_hook_name ]['hook_type'] !== $hook_type) {
                 // don't match actions with filters here, so we will get an error later on.
-                continue;
-            }
-
-            if (! $is_action_not_filter && ! in_array(static::$hooks[ $dynamic_hook_name ]['hook_type'], [ 'filter', 'filter_reference', 'filter_deprecated' ], true)) {
                 continue;
             }
 
@@ -615,7 +607,7 @@ final class Plugin implements
             // e.g. a class name or an empty string: it can be this hook, or an unrelated one.
             if (preg_match('/^' . str_replace('\{\$abc\}', '.*', $preg_hook_name) . '$/s', $hook_name) === 1) {
                 $unsure_match ??= [
-                    'hook_type' => static::$hooks[ $dynamic_hook_name ]['hook_type'],
+                    'hook_type' => $hook_type,
                     'types' => [],
                     'deprecated' => false,
                     'minimum_invoke_args' => null,
@@ -806,8 +798,7 @@ final class Plugin implements
 
         $hook_type = $hook['hook_type'];
 
-        // action_reference for do_action_ref_array.
-        if ($is_action_not_filter && ! in_array($hook_type, [ 'action', 'action_reference', 'action_deprecated' ], true)) {
+        if ($is_action_not_filter && $hook_type !== 'action') {
             if ($code_location) {
                 IssueBuffer::accepts(
                     new HookNotFound(
@@ -821,8 +812,7 @@ final class Plugin implements
             return null;
         }
 
-        // filter_reference for apply_filters_ref_array.
-        if (! $is_action_not_filter && ! in_array($hook_type, [ 'filter', 'filter_reference', 'filter_deprecated' ], true)) {
+        if (! $is_action_not_filter && $hook_type !== 'filter') {
             if ($code_location) {
                 IssueBuffer::accepts(
                     new HookNotFound(
@@ -1009,7 +999,7 @@ final class Plugin implements
         $hook = static::$hooks[ $hook_name ] ?? static::getDynamicHookData($hook_name, false);
 
         // if it's not a filter.
-        if (isset($hook['hook_type']) && ! in_array($hook['hook_type'], [ 'filter', 'filter_reference', 'filter_deprecated' ], true)) {
+        if (isset($hook['hook_type']) && $hook['hook_type'] !== 'filter') {
             // can't happen unless there is a filter and an action with the same name
             // or a dynamic filter name matches an action name.
             return Type::getNull();
@@ -1063,6 +1053,7 @@ final class Plugin implements
     /**
      * @param string $hook_name
      * @param array<int<0, max>, Union> $types
+     * @param ''|'action'|'filter' $hook_type
      * @param bool $has_unknown_args whether there may be other arguments than $types
      * @return void
      */
@@ -1157,7 +1148,7 @@ final class HookNodeVisitor extends PhpParser\NodeVisitorAbstract
     /** @var ?PhpParser\Comment\Doc */
     protected $last_doc = null;
 
-    /** @var list<array{name: string, hook_type: string, types: list<Union>, deprecated: bool, has_unknown_args: bool}> */
+    /** @var list<array{name: string, hook_type: ''|'action'|'filter', types: list<Union>, deprecated: bool, has_unknown_args: bool}> */
     public $hooks = [];
 
     /** @var array<string, true> */
