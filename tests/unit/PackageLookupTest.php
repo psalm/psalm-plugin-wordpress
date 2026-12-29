@@ -43,7 +43,7 @@ class PackageLookupTest extends BaseTestCase
         try {
             (new Plugin())($registration, new \SimpleXMLElement('<pluginClass><useDefaultHooks value="false" /></pluginClass>'));
 
-            $this->assertCount(7, $registration->stubFiles);
+            $this->assertCount(9, $registration->stubFiles);
             $this->assertSame([], array_filter(
                 $registration->stubFiles,
                 static fn(string $file): bool => ! str_starts_with($file, dirname(__DIR__, 2)),

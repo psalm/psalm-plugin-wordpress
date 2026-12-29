@@ -19,6 +19,7 @@ use PhpParser\Node\Stmt\Namespace_;
 use PhpParser\Node\Stmt\Return_;
 use PhpParser\Node\UseItem;
 use Psalm;
+use Psalm\Codebase;
 use Psalm\CodeLocation;
 use Psalm\Config;
 use Psalm\Context;
@@ -31,9 +32,7 @@ use Psalm\Issue\InvalidDocblock;
 use Psalm\Issue\PluginIssue;
 use Psalm\IssueBuffer;
 use Psalm\Plugin\EventHandler\AfterEveryFunctionCallAnalysisInterface;
-use Psalm\Plugin\EventHandler\BeforeFileAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterEveryFunctionCallAnalysisEvent;
-use Psalm\Plugin\EventHandler\Event\BeforeFileAnalysisEvent;
 use Psalm\Plugin\EventHandler\Event\FunctionParamsProviderEvent;
 use Psalm\Plugin\EventHandler\Event\FunctionReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\FunctionParamsProviderInterface;
@@ -47,7 +46,12 @@ use Psalm\Type\Atomic;
 use Psalm\Type\Atomic\TCallable;
 use Psalm\Type\Atomic\TIntRange;
 use Psalm\Type\Union;
+use PsalmWordPress\Handler\HookCallback;
+use PsalmWordPress\Handler\ListPluckHandler;
+use PsalmWordPress\Handler\ParseArgsHandler;
+use PsalmWordPress\Handler\ShortcodeTaint;
 use PsalmWordPress\Handler\StubDocblockHandler;
+use PsalmWordPress\Handler\WpdbStateHandler;
 use SimpleXMLElement;
 
 /**
@@ -55,7 +59,6 @@ use SimpleXMLElement;
  */
 final class Plugin implements
     AfterEveryFunctionCallAnalysisInterface,
-    BeforeFileAnalysisInterface,
     FunctionParamsProviderInterface,
     FunctionReturnTypeProviderInterface,
     PluginEntryPointInterface
@@ -87,6 +90,16 @@ final class Plugin implements
     public function __invoke(RegistrationInterface $registration, ?\SimpleXMLElement $config = null): void
     {
         $registration->registerHooksFromClass(static::class);
+        // Psalm takes only loaded classes
+        class_exists(Handler\HookCollector::class);
+        $registration->registerHooksFromClass(Handler\HookCollector::class);
+        // Psalm calls class_exists() without autoloading
+        require_once __DIR__ . '/Handler/ParseArgsHandler.php';
+        $registration->registerHooksFromClass(ParseArgsHandler::class);
+
+        // Psalm calls class_exists() without autoloading
+        require_once __DIR__ . '/Handler/ListPluckHandler.php';
+        $registration->registerHooksFromClass(ListPluckHandler::class);
 
         // if all possible params of an apply_filters should be required.
         if (isset($config->requireAllParams['value']) && (string) $config->requireAllParams['value'] === 'true') {
@@ -98,11 +111,24 @@ final class Plugin implements
             $vendor_stubs = self::getVendorStubFiles();
             array_map(
                 [ $registration, 'addStubFile' ],
-                [ ...$vendor_stubs, __DIR__ . '/stubs/globals.php', __DIR__ . '/stubs/overrides.php' ],
+                [
+                    ...$vendor_stubs,
+                    __DIR__ . '/stubs/globals.php',
+                    __DIR__ . '/stubs/overrides.php',
+                    // last: it replaces the declarations of wordpress-stubs
+                    __DIR__ . '/stubs/taint.php',
+                ],
             );
 
             StubDocblockHandler::$stubFiles = array_fill_keys($vendor_stubs, true);
             $registration->registerHooksFromClass(StubDocblockHandler::class);
+            Config::getInstance()->globals += Globals::TYPES;
+            class_exists(WpdbStateHandler::class); // registration does not autoload
+            $registration->registerHooksFromClass(WpdbStateHandler::class);
+
+            // needs the escapes of the stubs; registerHooksFromClass() doesn't autoload
+            class_exists(ShortcodeTaint::class);
+            $registration->registerHooksFromClass(ShortcodeTaint::class);
         }
 
         // if useDefaultHooks is not set or set to anything except false, we want to load the hooks included in this plugin.
@@ -215,6 +241,7 @@ final class Plugin implements
     private static function getVendorStubFiles(): array
     {
         $wp_cli = self::getPackageDir('php-stubs/wp-cli-stubs') . DIRECTORY_SEPARATOR;
+        $tests_stubs = 'php-stubs/wordpress-tests-stubs';
 
         return [
             self::getPackageDir('php-stubs/wordpress-stubs') . DIRECTORY_SEPARATOR . 'wordpress-stubs.php',
@@ -222,6 +249,8 @@ final class Plugin implements
             $wp_cli . 'wp-cli-stubs.php',
             $wp_cli . 'wp-cli-commands-stubs.php',
             $wp_cli . 'wp-cli-i18n-stubs.php',
+            // optional
+            ...(InstalledVersions::isInstalled($tests_stubs) ? [ self::getPackageDir($tests_stubs) . DIRECTORY_SEPARATOR . 'wordpress-tests-stubs.php' ] : []),
         ];
     }
 
@@ -351,26 +380,17 @@ final class Plugin implements
         }
     }
 
-    #[\Override]
-    public static function beforeAnalyzeFile(BeforeFileAnalysisEvent $event): void
+    public static function getDynamicHookName(object $arg): ?string
     {
-        $file_path = $event->getStatementsSource()->getFilePath();
-        $statements = $event->getCodebase()->getStatementsForFile($file_path);
-        $traverser = new PhpParser\NodeTraverser();
-        $hook_visitor = new HookNodeVisitor();
-        $traverser->addVisitor($hook_visitor);
-        try {
-            $traverser->traverse($statements);
-        } catch (\Exception $e) {
-            // collecting the hooks of the file is best effort: register those found before the failure.
-        }
+        $hook_name = self::getHookNamePattern($arg);
 
-        foreach ($hook_visitor->hooks as $hook) {
-            static::registerHook($hook['name'], $hook['types'], $hook['hook_type'], $hook['deprecated']);
-        }
+        // "{$hook}" of one file says nothing about "{$hook}" of another one: without a literal part the name is unknown.
+        return $hook_name !== null && trim((string) preg_replace('/{(?:[^{}]+|(?R))*+}/', '', $hook_name), '_') !== ''
+            ? $hook_name
+            : null;
     }
 
-    public static function getDynamicHookName(object $arg): ?string
+    private static function getHookNamePattern(object $arg): ?string
     {
         // variable or 'foo' . $bar variable hook name
         // "foo_{$my_var}_bar" is the wp-hooks-generator style, we need to mimic.
@@ -381,7 +401,7 @@ final class Plugin implements
         if ($arg instanceof PhpParser\Node\Scalar\InterpolatedString) {
             $hook_name = '';
             foreach ($arg->parts as $part) {
-                $resolved_part = static::getDynamicHookName($part);
+                $resolved_part = self::getHookNamePattern($part);
                 if ($resolved_part === null) {
                     return null;
                 }
@@ -393,12 +413,12 @@ final class Plugin implements
         }
 
         if ($arg instanceof PhpParser\Node\Expr\BinaryOp\Concat) {
-            $hook_name = static::getDynamicHookName($arg->left);
+            $hook_name = self::getHookNamePattern($arg->left);
             if (is_null($hook_name)) {
                 return null;
             }
 
-            $temp = static::getDynamicHookName($arg->right);
+            $temp = self::getHookNamePattern($arg->right);
             if (is_null($temp)) {
                 return null;
             }
@@ -430,7 +450,7 @@ final class Plugin implements
             }
 
             // need to check recursively.
-            $temp = static::getDynamicHookName($arg->class);
+            $temp = self::getHookNamePattern($arg->class);
             if (is_null($temp)) {
                 return null;
             }
@@ -445,7 +465,7 @@ final class Plugin implements
             }
 
             // need to check recursively.
-            $temp = static::getDynamicHookName($arg->var);
+            $temp = self::getHookNamePattern($arg->var);
             if (is_null($temp)) {
                 return null;
             }
@@ -461,13 +481,13 @@ final class Plugin implements
         }
 
         if ($arg instanceof PhpParser\Node\Expr\ArrayDimFetch) {
-            $key_hook_name = $arg->dim === null ? null : static::getDynamicHookName($arg->dim);
+            $key_hook_name = $arg->dim === null ? null : self::getHookNamePattern($arg->dim);
             if (is_null($key_hook_name)) {
                 return null;
             }
 
             // need to check recursively.
-            $temp = static::getDynamicHookName($arg->var);
+            $temp = self::getHookNamePattern($arg->var);
             if (is_null($temp)) {
                 return null;
             }
@@ -838,7 +858,7 @@ final class Plugin implements
             return null;
         }
 
-        // the collector skipped a name getDynamicHookName() cannot read, so "not found" proves nothing for it.
+        // the collector may not have read a name only the analysis resolves, so "not found" proves nothing for it.
         $is_unread_name = false;
         if (! $call_args[0]->value instanceof String_) {
             try {
@@ -862,7 +882,12 @@ final class Plugin implements
                 if (is_null($hook_name) && ! $potential_hook_name) {
                     return null;
                 }
-                $is_unread_name = is_null($hook_name);
+                $is_unread_name = is_null($hook_name) && Handler\HookCollector::getLiteralHookName(
+                    $statements_source->getCodebase(),
+                    $call_args[0]->value,
+                    $statements_source->getNamespace(),
+                    $statements_source->getFQCLN(),
+                ) === null;
 
                 if ($potential_hook_name) {
                     if (is_null($hook_name) || ! isset(static::$hooks[ $hook_name ])) {
@@ -897,7 +922,7 @@ final class Plugin implements
         // if it were an add_filter/add_action, we would have returned above if the $hook is not set
         // if the $hook is still not set, it means we have a do_action/apply_filters here
         // it may be empty if it's missing in the actions/filters.json
-        // or if it's not documented in the file. e.g. a do_action without a phpdoc, an action that is only declared in a wp_schedule_event,... and thus not picked up by beforeAnalyzeFile
+        // or if it's not documented in the file. e.g. a do_action without a phpdoc, an action that is only declared in a wp_schedule_event,... and thus not picked up by the collector
         // since we have no details on it, we skip it.
         if (! $hook) {
             // returning no params would give an error that the do_action does not expect any arguments: the stubbed ones are used.
@@ -951,25 +976,44 @@ final class Plugin implements
             return null;
         }
 
+        // the arguments of add_action/add_filter, by position or by name.
+        $callback = null;
+        $accepted_args = null;
+        foreach ($call_args as $position => $call_arg) {
+            $name = $call_arg->name === null ? $position : $call_arg->name->name;
+            if ($name === 1 || $name === 'callback') {
+                $callback = $call_arg->value;
+            } elseif ($name === 3 || $name === 'accepted_args') {
+                $accepted_args = $call_arg->value;
+            }
+        }
+
+        $context = $event->getContext();
+        $get_type = static fn(PhpParser\Node\Expr $expr): ?Union => $context === null ? null : static::getTypeFromArg($expr, $context, $statements_source);
+
         // Check how many args the filter is registered with.
         $accepted_args_provided = false;
+        $accepted_args_unknown = false;
         if ($is_invoke) {
             // need to deduct 1, since the first argument (string) is the hardcoded hook name, which is added manually later on, since it's not in the PHPDoc.
             $num_args = count($call_args) - 1;
         } else {
             $num_args = 1;
-            if (isset($call_args[3]->value->value) && ! isset($call_args[3]->name)) {
-                $num_args = max(0, (int) $call_args[3]->value->value);
+            if ($accepted_args !== null) {
                 $accepted_args_provided = true;
-            }
-
-            // named arguments.
-            foreach ($call_args as $call_arg) {
-                if (isset($call_arg->name) && $call_arg->name instanceof PhpParser\Node\Identifier && $call_arg->name->name === 'accepted_args') {
-                    $num_args = max(0, (int) $call_arg->value->value);
-                    $accepted_args_provided = true;
-                    break;
+                $count = null;
+                if ($accepted_args instanceof PhpParser\Node\Scalar\Int_ || $accepted_args instanceof String_ || $accepted_args instanceof PhpParser\Node\Scalar\Float_) {
+                    $count = (int) $accepted_args->value;
+                } else {
+                    $type = $get_type($accepted_args);
+                    if ($type && $type->isSingleIntLiteral()) {
+                        $count = $type->getSingleIntLiteral()->value;
+                    }
                 }
+
+                $accepted_args_unknown = $count === null;
+                // the params are not checked for an unknown count, so none is needed.
+                $num_args = max(0, $count ?? 0);
             }
         }
 
@@ -985,16 +1029,20 @@ final class Plugin implements
             } else {
                 // add_action default has 1 arg, but this hook does not accept any args.
                 if ($is_action) {
-                    // if accepted args are not provided, it will use the default value, so we need to give an error
-                    // if it's provided psalm will report an InvalidArgument error by default already.
-                    if ($code_location && $accepted_args_provided === false) {
-                        IssueBuffer::accepts(
-                            new HookInvalidArgs(
-                                'Hook "' . $hook_name . '" does not accept any args, but the default number of args of add_action is 1. Please pass 0 as 4th argument',
-                                $code_location,
-                            ),
-                            $statements_source->getSuppressedIssues(),
-                        );
+                    // with the default of 1 accepted arg WordPress passes an empty string to the callback,
+                    // which user functions ignore, but built-in ones don't.
+                    // if accepted args are provided psalm will report an InvalidArgument error by default already.
+                    if ($code_location && $accepted_args_provided === false && $callback !== null) {
+                        $built_in = HookCallback::getBuiltInWithoutParams($callback, $get_type);
+                        if ($built_in !== null) {
+                            IssueBuffer::accepts(
+                                new HookInvalidArgs(
+                                    'Hook "' . $hook_name . '" does not accept any args, but WordPress passes an empty string to the callback and the built-in function "' . $built_in . '" throws on it. Please pass 0 as 4th argument',
+                                    $code_location,
+                                ),
+                                $statements_source->getSuppressedIssues(),
+                            );
+                        }
                     }
                     $hook_types = [];
                 } else {
@@ -1064,17 +1112,35 @@ final class Plugin implements
             }
         }
 
-        $args_type = $max_params === 0 || $min_args >= $max_params ? Type::getInt(false, $max_params) : new Union([ new TIntRange($min_args, $max_params) ]);
+        if ($accepted_args_unknown) {
+            $args_type = Type::getInt();
+            // null params: the number of params can't be checked, the return type of a filter still can.
+            $callable_types = [ new TCallable(null, $is_action ? null : $return_type) ];
+        } else {
+            $args_type = $max_params === 0 || $min_args >= $max_params ? Type::getInt(false, $max_params) : new Union([ new TIntRange($min_args, $max_params) ]);
+            $callable_types = [ new TCallable($hook_params, $return_type) ];
+        }
+
+        if (! $accepted_args_provided) {
+            // WordPress passes 1 arg by default, which a callback without params ignores.
+            if ($hook_params === []) {
+                $takes_no_params = true;
+            } else {
+                $takes_no_params = $callback === null ? null : HookCallback::takesNoParams($callback, $get_type, $statements_source);
+            }
+
+            if ($takes_no_params !== false) {
+                // a null return type also accepts action callbacks which don't declare one.
+                $no_params_type = new TCallable([], $is_action ? null : $return_type);
+                // a union loses the signature in the messages, so only use it if the callback is unknown.
+                $callable_types = $takes_no_params ? [ $no_params_type ] : [ $no_params_type, ...$callable_types ];
+            }
+        }
 
         $return = [
             // the first argument of each FunctionLikeParameter must match the param name of the function to allow the use of named arguments.
             new FunctionLikeParameter('hook_name', false, Type::getNonEmptyString(), null, null, null, false),
-            new FunctionLikeParameter('callback', false, new Union([
-                new TCallable(
-                    $hook_params,
-                    $return_type,
-                ),
-            ]), null, null, null, false),
+            new FunctionLikeParameter('callback', false, new Union($callable_types), null, null, null, false),
             // $is_optional arg in FunctionLikeParameter is true by default, so we can just set type of int directly without null (since it's not nullable anyway)
             new FunctionLikeParameter('priority', false, Type::getInt()),
             new FunctionLikeParameter('accepted_args', false, $args_type),
@@ -1198,6 +1264,8 @@ final class Plugin implements
                 $parser_param,
                 $statements_source->getAliases(),
                 $statements_source,
+                null,
+                $statements_source->getFQCLN(),
             );
 
             if (! $mode_type && $parser_param instanceof PhpParser\Node\Expr\ConstFetch) {
@@ -1329,6 +1397,32 @@ final class HookNodeVisitor extends PhpParser\NodeVisitorAbstract
      */
     protected $useStatementsNonClass = false;
 
+    /** @var list<?string> */
+    private array $class_names = [];
+
+    public function __construct(private Codebase $codebase) {}
+
+    private function getHookName(PhpParser\Node\Expr $name): ?string
+    {
+        // hooks of other files are matched by value, so a constant has to be resolved to its value
+        return Handler\HookCollector::getLiteralHookName(
+            $this->codebase,
+            $name,
+            $this->useNamespace === '' ? null : $this->useNamespace,
+            $this->class_names === [] ? null : end($this->class_names),
+        ) ?? Plugin::getDynamicHookName($name);
+    }
+
+    #[\Override]
+    public function leaveNode(PhpParser\Node $node)
+    {
+        if ($node instanceof PhpParser\Node\Stmt\ClassLike) {
+            array_pop($this->class_names);
+        }
+
+        return null;
+    }
+
     #[\Override]
     public function enterNode(PhpParser\Node $node)
     {
@@ -1357,6 +1451,10 @@ final class HookNodeVisitor extends PhpParser\NodeVisitorAbstract
             'as_schedule_single_action',
             'as_enqueue_async_action',
         ];
+
+        if ($node instanceof PhpParser\Node\Stmt\ClassLike) {
+            $this->class_names[] = $node->name === null ? null : ltrim($this->useNamespace . '\\' . $node->name->toString(), '\\');
+        }
 
         // see visitor.php for original code.
         if (($this->useNamespace !== '' || $this->useStatements !== [] || $this->useStatementsNonClass !== false) && $this->maxLine > $node->getStartLine()) {
@@ -1483,11 +1581,7 @@ final class HookNodeVisitor extends PhpParser\NodeVisitorAbstract
 
             if ($hook_type === 'deprecated') {
                 // ignore dynamic hooks.
-                if ($name_arg->value instanceof String_) {
-                    $hook_name = $name_arg->value->value;
-                } else {
-                    $hook_name = Plugin::getDynamicHookName($name_arg->value);
-                }
+                $hook_name = $this->getHookName($name_arg->value);
 
                 if (! $hook_name) {
                     $this->last_doc = null;
@@ -1508,11 +1602,7 @@ final class HookNodeVisitor extends PhpParser\NodeVisitorAbstract
             $types = [];
             $override_num_args_from_docblock = false;
             if ($hook_type === 'cron-action') {
-                if ($name_arg->value instanceof String_) {
-                    $hook_name = $name_arg->value->value;
-                } else {
-                    $hook_name = Plugin::getDynamicHookName($name_arg->value);
-                }
+                $hook_name = $this->getHookName($name_arg->value);
 
                 if (! $hook_name) {
                     $this->last_doc = null;
@@ -1562,11 +1652,7 @@ final class HookNodeVisitor extends PhpParser\NodeVisitorAbstract
                 // since it's just a regular action and we don't need to differentiate anymore now.
                 $hook_type = 'action';
             } else {
-                if ($name_arg->value instanceof String_) {
-                    $hook_name = $name_arg->value->value;
-                } else {
-                    $hook_name = Plugin::getDynamicHookName($name_arg->value);
-                }
+                $hook_name = $this->getHookName($name_arg->value);
 
                 if (! $hook_name) {
                     $this->last_doc = null;

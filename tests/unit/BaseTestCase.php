@@ -7,6 +7,7 @@ use Psalm\Config;
 use Psalm\Config\ProjectFileFilter;
 use Psalm\Internal\Analyzer\FileAnalyzer;
 use Psalm\Internal\IncludeCollector;
+use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
 
 abstract class BaseTestCase extends Psalm\Tests\TestCase
 {
@@ -40,6 +41,8 @@ abstract class BaseTestCase extends Psalm\Tests\TestCase
         $codebase->addFilesToAnalyze([ $file_path => $file_path ]);
 
         $codebase->scanFiles();
+        // as ProjectAnalyzer does between the scan and the analysis
+        $codebase->config->eventDispatcher->dispatchAfterCodebasePopulated(new AfterCodebasePopulatedEvent($codebase));
         $this->project_analyzer->trackUnusedSuppressions();
 
         $file_analyzer = new FileAnalyzer(
@@ -61,7 +64,7 @@ class TestConfig extends Config
         $this->throw_exception = true;
         $this->base_dir = (string) getcwd();
         $this->project_files = ProjectFileFilter::loadFromXMLElement(
-            new \SimpleXMLElement('<projectFiles><directory name="./" /></projectFiles>'),
+            new \SimpleXMLElement('<projectFiles><directory name="./" /><ignoreFiles><directory name="vendor" /></ignoreFiles></projectFiles>'),
             $this->base_dir,
             true,
         );

@@ -6,13 +6,13 @@ class WP_CLI
 {
     /**
      * @param string $name
-     * @param callable|class-string $callable
+     * @param callable|class-string|object $callable
      * @param array{
      *     before_invoke?: callable,
      *     after_invoke?: callable,
      *     shortdesc?: string,
      *     longdesc?: string,
-     *     synopsis?: string,
+     *     synopsis?: string|array<array-key, mixed>,
      *     when?: string,
      *     is_deferred?: bool
      * } $args
@@ -35,33 +35,33 @@ class WP_CLI
     public static function error($message, $exit = true) {}
 }
 
+/**
+ * The WordPress 7 stubs' `@property` tags would seal the class, and plugins add their own table properties to $wpdb.
+ *
+ * @psalm-no-seal-properties
+ */
 class wpdb
 {
     /**
      * @param string $query
-     * @param array<scalar>|scalar $args
-     * @return string|void
+     * @param array<scalar|null>|scalar|null ...$args
+     * @return string
+     * @psalm-taint-specialize
+     * @psalm-flow ($query) -> return
      */
-    public function prepare($query, $args) {}
-
-    /**
-     * @template TObject of ARRAY_A|ARRAY_N|OBJECT|OBJECT_K
-     * @param string|null $query
-     * @psalm-param TObject $output
-     * @return (
-     *     TObject is OBJECT
-     *     ? list<ArrayObject<string, string>>
-     *     : ( TObject is ARRAY_A
-     *         ? list<array<string, scalar>>
-     *         : ( TObject is ARRAY_N
-     *             ? list<array<scalar>>
-     *             : array<string, ArrayObject<string, scalar>>
-     *           )
-     *       )
-     * )|null
-     */
-    public function get_results($query = null, $output = \OBJECT) {}
+    public function prepare($query, ...$args) {}
 }
+
+// The `@property` tags of the WordPress 7 stubs would seal these classes, but their __get() serves
+// more properties than the tags name.
+
+/** @psalm-no-seal-properties */
+#[\AllowDynamicProperties]
+class WP_List_Table {}
+
+/** @psalm-no-seal-properties */
+#[\AllowDynamicProperties]
+class WP_Object_Cache {}
 
 /**
  * @return array{
@@ -120,13 +120,6 @@ function apply_filters(string $hook_name, $value, ...$args) {}
 function wp_parse_url(string $url, int $component = -1) {}
 
 /**
- * @param string $option
- * @param mixed $default_value
- * @return mixed
- */
-function get_option(string $option, $default_value = null) {}
-
-/**
  * @return array[] {
  *     Array of settings error arrays.
  *
@@ -151,32 +144,16 @@ function get_option(string $option, $default_value = null) {}
 function get_settings_errors($setting = '', $sanitize = false): array {}
 
 /**
- * @param string $path
- * @param 'https'|'http'|'relative'|'rest' $scheme
- * @return string
- */
-function home_url(string $path = '', $scheme = null): string {}
-
-/**
- * @template TArgs of array<array-key, mixed>
- * @template TDefaults of array<array-key, mixed>
- * @psalm-param TArgs $args
- * @psalm-param TDefaults $defaults
- * @psalm-return TDefaults&TArgs
- */
-function wp_parse_args($args, $defaults) {}
-
-/**
  * @param WP_Error|mixed $error
  * @psalm-assert-if-true WP_Error $error
  */
 function is_wp_error($error): bool {}
 
 /**
- * @template T
- * @template K
- * @param array<array-key, array<K, T>> $input_list
- * @param K $field
- * @return list<T>
+ * The WordPress 7 stubs allow only string keys, but int keys work too.
+ *
+ * @param string|array<array-key, mixed>|object $args
+ * @param array<array-key, mixed> $defaults
+ * @return array<array-key, mixed>
  */
-function wp_list_pluck(array $input_list, string $field, string $index_key = null): array {}
+function wp_parse_args($args, $defaults = []) {}
