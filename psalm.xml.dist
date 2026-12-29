@@ -9,6 +9,7 @@
 	<projectFiles>
 		<file name="./test.php" />
 		<file name="./Plugin.php" />
+		<file name="./Globals.php" />
 		<ignoreFiles>
 			<directory name="vendor" />
 		</ignoreFiles>

@@ -94,6 +94,7 @@ final class Plugin implements
         // if useDefaultStubs is not set or set to anything except false, we want to load the stubs included in this plugin.
         if (! isset($config->useDefaultStubs['value']) || (string) $config->useDefaultStubs['value'] !== 'false') {
             array_map([ $registration, 'addStubFile' ], $this->getStubFiles());
+            Config::getInstance()->globals += Globals::TYPES;
         }
 
         // if useDefaultHooks is not set or set to anything except false, we want to load the hooks included in this plugin.

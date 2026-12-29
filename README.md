@@ -10,6 +10,7 @@ This [Psalm](https://psalm.dev/) plugin provides all WordPress and WP CLI stubs,
 
 - [x] Stubs for all of WordPress Core
 - [x] Stubs for WP CLI
+- [x] Types for common WordPress globals such as `$wpdb` and `$wp_query`
 - [x] Types for `apply_filters` return values.
 - [x] Types for `add_filter` / `add_action`
 - [x] Configuration options to use your own stubs
@@ -51,6 +52,20 @@ If you do not want to use the default WordPress class/method/function stubs, whi
 	<useDefaultStubs value="false" />
 </pluginClass>
 ```
+
+### WordPress globals
+
+Common WordPress globals are typed, so `global $wpdb;` gives you a `wpdb` instance. The typed globals are those that WordPress has set by the `init` action, so none of them is nullable.
+
+To type a global that the plugin leaves out, or to change one of its types, declare it in `psalm.xml`:
+
+```xml
+<globals>
+	<var name="post" type="WP_Post|null" />
+</globals>
+```
+
+Setting `useDefaultStubs` to `false` also turns off the types of these globals.
 
 ### Default WordPress hooks
 
