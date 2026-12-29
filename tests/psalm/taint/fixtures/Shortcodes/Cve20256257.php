@@ -3,6 +3,7 @@
 namespace Shortcodes\Cve20256257;
 
 // CVE-2025-6257
+// the PossiblyInvalidArgument on add_shortcode() is a known false positive, not a wish
 final class EuroFxRef {
     public function __construct() {
         add_shortcode( 'currency', array( $this, 'currency_shortcode' ) ); // error: PossiblyInvalidArgument, TaintedHtml, TaintedTextWithQuotes

@@ -1,6 +1,7 @@
 <?xml version="1.0"?>
 <psalm
-    errorLevel="1" runTaintAnalysis="true"
+    errorLevel="1"
+    runTaintAnalysis="true"
     findUnusedCode="false"
     findUnusedPsalmSuppress="true"
     loadLibraryPlugins="false"

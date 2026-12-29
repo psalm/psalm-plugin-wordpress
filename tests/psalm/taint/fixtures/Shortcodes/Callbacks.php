@@ -4,9 +4,9 @@ namespace Shortcodes\Callbacks;
 
 // static method
 final class Foo {
-    public static function f( array $atts ): string { return (string) $atts["x"]; }
+    public static function f( array $atts, ?string $content, string $tag ): string { return (string) $atts["x"]; }
 }
-add_shortcode( "static_method", [ Foo::class, "f" ] ); // error: PossiblyInvalidArgument, TaintedHtml, TaintedTextWithQuotes
+add_shortcode( "static_method", [ Foo::class, "f" ] ); // error: TaintedHtml, TaintedTextWithQuotes
 
 // closure
 add_shortcode( "closure", fn( array $atts ): string => $atts["x"] ); // error: TaintedHtml, TaintedTextWithQuotes
