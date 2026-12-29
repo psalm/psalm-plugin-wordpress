@@ -43,12 +43,6 @@
     </PossiblyNullArgument>
   </file>
   <file src="src/Plugin.php">
-    <InternalClass>
-      <code><![CDATA[ParseUrlReturnTypeProvider::getFunctionReturnType($event)]]></code>
-    </InternalClass>
-    <InternalMethod>
-      <code><![CDATA[ParseUrlReturnTypeProvider::getFunctionReturnType($event)]]></code>
-    </InternalMethod>
     <PossiblyFalseOperand>
       <code><![CDATA[$base_dir]]></code>
       <code><![CDATA[$base_dir]]></code>

@@ -20,6 +20,7 @@
 				<file name="src/Handler/HookCollector.php" />
 				<file name="src/Handler/ListPluckHandler.php" />
 				<file name="src/Handler/ParseArgsHandler.php" />
+				<file name="src/Handler/ParseUrlHandler.php" />
 				<file name="src/Hooks/CallArgument.php" />
 				<file name="src/Hooks/HookName.php" />
 			</errorLevel>
@@ -29,6 +30,7 @@
 				<file name="src/Handler/HookCollector.php" />
 				<file name="src/Handler/ListPluckHandler.php" />
 				<file name="src/Handler/ParseArgsHandler.php" />
+				<file name="src/Handler/ParseUrlHandler.php" />
 				<file name="src/Hooks/CallArgument.php" />
 				<file name="src/Hooks/HookName.php" />
 			</errorLevel>

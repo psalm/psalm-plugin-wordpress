@@ -11,6 +11,7 @@ use Psalm\Internal\Analyzer\ProjectAnalyzer;
 use Psalm\Internal\Provider\FileProvider;
 use Psalm\Internal\Provider\Providers;
 use Psalm\Plugin\RegistrationInterface;
+use PsalmWordPress\Handler\HookCallHandler;
 use PsalmWordPress\Hooks\HookRegistry;
 use PsalmWordPress\Plugin;
 
@@ -53,13 +54,13 @@ final class PluginTest extends TestCase
         $registration = $this->createStub(RegistrationInterface::class);
 
         (new Plugin())($registration, new \SimpleXMLElement('<pluginClass><requireAllParams value="true" /></pluginClass>'));
-        self::assertTrue(Plugin::$requireAllParams);
+        self::assertTrue(HookCallHandler::$requireAllParams);
         self::assertArrayHasKey('init', HookRegistry::$hooks);
 
         (new Plugin())($registration, new \SimpleXMLElement(
             '<pluginClass><useDefaultStubs value="false" /><useDefaultHooks value="false" /></pluginClass>',
         ));
-        self::assertFalse(Plugin::$requireAllParams);
+        self::assertFalse(HookCallHandler::$requireAllParams);
         self::assertSame([], HookRegistry::$hooks);
     }
 

@@ -21,8 +21,8 @@ there. Don't hide a problem with a suppression or a baseline entry.
 
 - A stub annotation comes before a hook, a hook before a rewrite. Delete an override when php-stubs is the same or
   better (#95, #101).
-- A handler is its own class in `src/Handler/`, registered in `Plugin::__invoke()`. `Plugin.php` is already too large:
-  put no new logic there.
+- `src/Handler/` holds the classes that Psalm calls, one per topic, registered in `Plugin::__invoke()`. `src/Hooks/` is
+  what they know about WordPress hooks. `Plugin.php` only registers: put no other logic there.
 - `registerHooksFromClass()` does not autoload: it throws "Plugins must be loaded before registration". Load the class
   first, unless it is used before.
 - Stubs of one topic get their own file in `stubs/`. Whatever depends on the default stubs must be off when
