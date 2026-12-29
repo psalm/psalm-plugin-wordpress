@@ -41,6 +41,11 @@ final class Plugin implements PluginEntryPointInterface
     #[\Override]
     public function __invoke(RegistrationInterface $registration, ?\SimpleXMLElement $config = null): void
     {
+        // e.g. psalm-plugin added the new class name next to the old one with options
+        if ($config === null && PluginConfig::hasEntryWithOptions()) {
+            return;
+        }
+
         $options = PluginConfig::fromXml($config);
 
         if ($options->useDefaultStubs) {

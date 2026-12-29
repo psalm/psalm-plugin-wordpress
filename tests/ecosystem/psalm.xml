@@ -26,6 +26,7 @@
         </ignoreFiles>
     </projectFiles>
     <plugins>
+        <!-- The name before 4.0, as the base of a pull request can be older than the new one -->
         <pluginClass class="PsalmWordPress\Plugin" />
     </plugins>
 </psalm>

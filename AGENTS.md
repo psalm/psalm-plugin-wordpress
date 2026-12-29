@@ -27,6 +27,7 @@ there. Don't hide a problem with a suppression or a baseline entry.
   `Plugin::DEFAULT_STUBS_HANDLERS`, any other in `Plugin::HANDLERS`.
 - Stubs of one topic get their own file in `stubs/`, listed in `Stubs::getOwnFiles()`.
 - Only `Plugin`, the options in `psalm.xml` and the names of the issues are public. A new class is `@internal`.
+- `compat/` has the class name that `psalm.xml` files from before 4.0 use. Nothing else belongs there.
 - Composer ships the repository. A new development file needs an `export-ignore` line in `.gitattributes`.
 
 ## Psalm traps

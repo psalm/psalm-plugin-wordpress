@@ -31,6 +31,21 @@ final readonly class PluginConfig
         );
     }
 
+    /**
+     * Whether the config of Psalm has options for this plugin, under any of its names.
+     */
+    public static function hasEntryWithOptions(): bool
+    {
+        foreach (Config::getInstance()->getPluginClasses() as ['class' => $class, 'config' => $options]) {
+            // is_a() could autoload the other name from another installation
+            if ($options !== null && in_array(strtolower(ltrim($class, '\\')), [ 'psalm\wordpressplugin\plugin', 'psalmwordpress\plugin' ], true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static function getOption(?\SimpleXMLElement $config, string $name, bool $default): bool
     {
         return isset($config->{$name}) ? self::getBool($name, $config->{$name}['value']) : $default;

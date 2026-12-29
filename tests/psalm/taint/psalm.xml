@@ -16,6 +16,6 @@
     </projectFiles>
 
     <plugins>
-        <pluginClass class="PsalmWordPress\Plugin"/>
+        <pluginClass class="Psalm\WordPressPlugin\Plugin"/>
     </plugins>
 </psalm>

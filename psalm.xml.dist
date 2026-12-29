@@ -8,37 +8,8 @@
 	<projectFiles>
 		<directory name="src" />
 	</projectFiles>
-	<issueHandlers>
-		<!-- Psalm has no public API to list the files of the project, to merge arrays, to read the type of a property, and to
-		     get the type of an expression before its analysis -->
-		<InternalClass>
-			<errorLevel type="suppress">
-				<file name="src/Handler/HookCollector.php" />
-				<file name="src/Handler/ListPluckHandler.php" />
-				<file name="src/Handler/ParseArgsHandler.php" />
-				<file name="src/Handler/ParseUrlHandler.php" />
-				<file name="src/Hooks/CallArgument.php" />
-				<file name="src/Hooks/HookName.php" />
-			</errorLevel>
-		</InternalClass>
-		<InternalMethod>
-			<errorLevel type="suppress">
-				<file name="src/Handler/HookCollector.php" />
-				<file name="src/Handler/ListPluckHandler.php" />
-				<file name="src/Handler/ParseArgsHandler.php" />
-				<file name="src/Handler/ParseUrlHandler.php" />
-				<file name="src/Hooks/CallArgument.php" />
-				<file name="src/Hooks/HookName.php" />
-			</errorLevel>
-		</InternalMethod>
-		<InternalProperty>
-			<errorLevel type="suppress">
-				<file name="src/Hooks/CallArgument.php" />
-			</errorLevel>
-		</InternalProperty>
-	</issueHandlers>
 	<plugins>
-		<pluginClass class="PsalmWordPress\Plugin" />
+		<pluginClass class="Psalm\WordPressPlugin\Plugin" />
 		<pluginClass class="Psalm\PhpUnitPlugin\Plugin" />
 	</plugins>
 </psalm>
