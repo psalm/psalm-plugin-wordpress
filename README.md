@@ -52,6 +52,16 @@ If you do not want to use the default WordPress class/method/function stubs, whi
 </pluginClass>
 ```
 
+### WordPress test library
+
+To analyze tests that extend `WP_UnitTestCase`, install the stubs of the WordPress test library, and the plugin loads them along with the default stubs:
+
+```shell
+composer require --dev php-stubs/wordpress-tests-stubs:^7.2
+```
+
+`yoast/phpunit-polyfills`, which the test library itself needs, has to be installed with Composer too. We also recommend [psalm/plugin-phpunit](https://github.com/psalm/psalm-plugin-phpunit), which teaches Psalm how PHPUnit runs tests.
+
 ### Default WordPress hooks
 
 If you do not want to use the default WordPress hooks, which are part of this plugin, `useDefaultHooks` must be set to `false`:

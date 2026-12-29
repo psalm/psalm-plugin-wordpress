@@ -2,6 +2,7 @@
 
 namespace PsalmWordPress;
 
+use Composer\InstalledVersions;
 use phpDocumentor;
 use PhpParser;
 use PhpParser\Node\Arg;
@@ -217,6 +218,9 @@ final class Plugin implements
      */
     private function getStubFiles(): array
     {
+        $tests_stubs = 'php-stubs/wordpress-tests-stubs';
+        $tests_stubs_dir = InstalledVersions::isInstalled($tests_stubs) ? InstalledVersions::getInstallPath($tests_stubs) : null;
+
         return [
             self::getVendorDir('vendor/php-stubs/wordpress-stubs') . '/wordpress-stubs.php',
             self::getVendorDir('vendor/php-stubs/wordpress-globals') . '/wordpress-globals.php',
@@ -225,6 +229,7 @@ final class Plugin implements
             self::getVendorDir('vendor/php-stubs/wp-cli-stubs') . '/wp-cli-i18n-stubs.php',
             __DIR__ . '/stubs/globals.php',
             __DIR__ . '/stubs/overrides.php',
+            ...($tests_stubs_dir === null ? [] : [ $tests_stubs_dir . '/wordpress-tests-stubs.php' ]),
         ];
     }
 
