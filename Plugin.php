@@ -879,13 +879,10 @@ final class Plugin implements
             }
         }
 
-        // add_action callback return value can be anything, but is discarded anyway, therefore should be void.
         $min_args = 0;
         if ($is_action) {
-            // by setting this to "Type::getVoid()", the callback can return ANY value (e.g. int, string,...)
-            // by setting this to "Type::getNull()", the callback must explicitly return null or void
-            // using null is too strict, as you would have to create tons of unnecessary wrapper functions then.
-            $return_type = Type::getVoid();
+            // WordPress discards the value. Even void is too strict: a callback without a declared return type is reported.
+            $return_type = null;
         } else {
             // technically 0 is allowed for add_filter, however it doesn't make sense since any previously filtered values would not be used and this is the wrong way to use a filter.
             $min_args = 1;
@@ -903,7 +900,7 @@ final class Plugin implements
         if ($num_args === null) {
             $args_type = Type::getInt();
             // null params: the number of params can't be checked, the return type of a filter still can.
-            $callable_types = [ new TCallable(null, $is_action ? null : $return_type) ];
+            $callable_types = [ new TCallable(null, $return_type) ];
             // the params of a closure take their types from the hook. Psalm does not check the return type of a string against a union.
             if ($callback instanceof Expr\Closure || $callback instanceof Expr\ArrowFunction) {
                 $other_params = $has_all_params ? [] : [ new FunctionLikeParameter('params', false, Type::getMixed(), is_variadic: true) ];
@@ -923,8 +920,7 @@ final class Plugin implements
             };
 
             if ($takes_no_params !== false) {
-                // a null return type also accepts action callbacks which don't declare one.
-                $no_params_type = new TCallable([], $is_action ? null : $return_type);
+                $no_params_type = new TCallable([], $return_type);
                 // a union loses the signature in the messages, so only use it if the callback is unknown.
                 $callable_types = $takes_no_params ? [ $no_params_type ] : [ $no_params_type, ...$callable_types ];
             }
