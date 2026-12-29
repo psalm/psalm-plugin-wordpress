@@ -50,8 +50,5 @@
     <RiskyTruthyFalsyComparison>
       <code><![CDATA[empty($config->hooks)]]></code>
     </RiskyTruthyFalsyComparison>
-    <UnusedMethod>
-      <code><![CDATA[hasEntryWithOptions]]></code>
-    </UnusedMethod>
   </file>
 </files>
