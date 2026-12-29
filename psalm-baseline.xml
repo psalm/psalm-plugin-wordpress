@@ -58,11 +58,7 @@
       <code><![CDATA[$base_dir]]></code>
       <code><![CDATA[$base_dir]]></code>
     </PossiblyFalseOperand>
-    <PossiblyInvalidOperand>
-      <code><![CDATA[$arg->name]]></code>
-    </PossiblyInvalidOperand>
     <PossiblyNullArgument>
-      <code><![CDATA[$arg->dim]]></code>
       <code><![CDATA[$code_location]]></code>
       <code><![CDATA[$event->getContext()]]></code>
       <code><![CDATA[$normalized_dynamic_hook_names]]></code>
@@ -97,12 +93,6 @@
     </RiskyTruthyFalsyComparison>
     <UndefinedPropertyFetch>
       <code><![CDATA[$call_arg->value->value]]></code>
-      <code><![CDATA[$node->args[ $hook_index ]->value]]></code>
-      <code><![CDATA[$node->args[ $hook_index ]->value]]></code>
-      <code><![CDATA[$node->args[0]->value]]></code>
-      <code><![CDATA[$node->args[0]->value]]></code>
-      <code><![CDATA[$node->args[0]->value]]></code>
-      <code><![CDATA[$node->args[0]->value]]></code>
     </UndefinedPropertyFetch>
   </file>
   <file src="test.php">
