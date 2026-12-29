@@ -3,10 +3,14 @@
 namespace PsalmWordPress\Handler;
 
 use Psalm\Plugin\EventHandler\AfterClassLikeVisitInterface;
+use Psalm\Plugin\EventHandler\AfterMethodCallAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterClassLikeVisitEvent;
+use Psalm\Plugin\EventHandler\Event\AfterMethodCallAnalysisEvent;
+use Psalm\Type\TaintKind;
 
-final class WpdbStateHandler implements AfterClassLikeVisitInterface
+final class WpdbHandler implements AfterClassLikeVisitInterface, AfterMethodCallAnalysisInterface
 {
+    private const SQL_METHODS = [ 'query', 'get_results', 'get_row', 'get_var', 'get_col' ];
     private const QUERY_METHODS = [ 'flush', 'query', 'get_results', 'get_row', 'get_var', 'get_col', 'insert', 'replace', 'update', 'delete' ];
 
     #[\Override]
@@ -32,6 +36,26 @@ final class WpdbStateHandler implements AfterClassLikeVisitInterface
                     'queries' => true,
                 ];
             }
+        }
+
+        foreach (self::SQL_METHODS as $name) {
+            // $query: an annotation in a stub would replace the types of wordpress-stubs
+            if (isset($storage->methods[$name]->params[0])) {
+                $storage->methods[$name]->params[0]->sinks |= TaintKind::INPUT_SQL;
+            }
+        }
+    }
+
+    #[\Override]
+    public static function afterMethodCallAnalysis(AfterMethodCallAnalysisEvent $event): void
+    {
+        // Psalm gives every item of an unpacked argument to the query, so also the taints of the values, which are safe
+        if (
+            $event->getDeclaringMethodId() === 'wpdb::prepare'
+            && !$event->getExpr()->isFirstClassCallable()
+            && ($event->getExpr()->getArgs()[0]->unpack ?? false)
+        ) {
+            $event->setReturnTypeCandidate($event->getReturnTypeCandidate()?->setParentNodes([]));
         }
     }
 }
