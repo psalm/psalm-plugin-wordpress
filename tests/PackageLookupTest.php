@@ -116,13 +116,11 @@ final class PackageLookupTest extends TestCase
         // Prepended, as the autoloader of a Psalm installed outside of the project is.
         $loader = new ClassLoader($this->otherVendor);
         $loader->register(true);
-        $configHooks = Plugin::$configHooks;
 
         try {
             (new Plugin())($registration, new \SimpleXMLElement('<pluginClass><useDefaultHooks value="false" /></pluginClass>'));
         } finally {
             $loader->unregister();
-            Plugin::$configHooks = $configHooks;
         }
 
         return $registration->stubFiles;
