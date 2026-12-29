@@ -89,11 +89,9 @@ The stubs replace the declarations of your own test bootstrap. If the `autoloade
 
 The plugin loads the stubs of WooCommerce and Advanced Custom Fields along with the default stubs once they are installed. If you listed these files in `<stubs>`, you can remove them from there.
 
-For WooCommerce, run `composer require --dev php-stubs/woocommerce-stubs` and pick the version of your WooCommerce.
+For WooCommerce, run `composer require --dev php-stubs/woocommerce-stubs` and pick the version of your WooCommerce. The stubs are 5 MB, which adds about 2 seconds and 200 MB of memory to each run.
 
 For Advanced Custom Fields, run `composer require --dev php-stubs/acf-pro-stubs` and pick the version of your ACF.
-
-The WooCommerce stubs are 5 MB. They add about 2 seconds and 200 MB of memory to a run without cache.
 
 Don't install the stubs of the plugin you are analyzing, such as WooCommerce or ACF itself. They replace the declarations of its code.
 
