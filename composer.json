@@ -70,7 +70,6 @@
 			"@test:phpunit"
 		],
 		"test:psalm": "psalm-tester run",
-		"test:phpunit": "phpunit",
-		"generate-wordpress-stubs": "cd wordpress ; composer init -n ; composer require "
+		"test:phpunit": "phpunit"
 	}
 }
