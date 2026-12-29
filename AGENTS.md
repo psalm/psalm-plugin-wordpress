@@ -21,14 +21,13 @@ there. Don't hide a problem with a suppression or a baseline entry.
 
 - A stub annotation comes before a hook, a hook before a rewrite. Delete an override when php-stubs is the same or
   better (#95, #101).
-- A handler is its own class in `Handler/`, registered in `Plugin::__invoke()`. `Plugin.php` is already too large: put
-  no new logic there.
+- A handler is its own class in `src/Handler/`, registered in `Plugin::__invoke()`. `Plugin.php` is already too large:
+  put no new logic there.
 - `registerHooksFromClass()` does not autoload: it throws "Plugins must be loaded before registration". Load the class
   first, unless it is used before.
 - Stubs of one topic get their own file in `stubs/`. Whatever depends on the default stubs must be off when
   `useDefaultStubs` is `false`.
-- The repository root is the PSR-4 root and is what Composer ships. A new development file needs an `export-ignore` line
-  in `.gitattributes`.
+- Composer ships the repository. A new development file needs an `export-ignore` line in `.gitattributes`.
 
 ## Psalm traps
 

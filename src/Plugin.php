@@ -114,10 +114,10 @@ final class Plugin implements
                 [ $registration, 'addStubFile' ],
                 [
                     ...$vendor_stubs,
-                    __DIR__ . '/stubs/globals.php',
-                    __DIR__ . '/stubs/overrides.php',
+                    dirname(__DIR__) . '/stubs/globals.php',
+                    dirname(__DIR__) . '/stubs/overrides.php',
                     // last: it replaces the declarations of wordpress-stubs
-                    __DIR__ . '/stubs/taint.php',
+                    dirname(__DIR__) . '/stubs/taint.php',
                 ],
             );
 
@@ -262,7 +262,7 @@ final class Plugin implements
         // Psalm installed outside of the project has its own packages: use those installed with this plugin.
         foreach (InstalledVersions::getAllRawData() as ['versions' => $packages]) {
             $plugin_path = $packages['humanmade/psalm-plugin-wordpress']['install_path'] ?? null;
-            if ($plugin_path !== null && realpath($plugin_path) === __DIR__) {
+            if ($plugin_path !== null && realpath($plugin_path) === dirname(__DIR__)) {
                 $path = $packages[$package]['install_path'] ?? null;
                 break;
             }
@@ -291,7 +291,7 @@ final class Plugin implements
             }
 
             if ($package === 'php-stubs/wordpress-tests-stubs') {
-                $optional[] = __DIR__ . '/stubs/test-library.php';
+                $optional[] = dirname(__DIR__) . '/stubs/test-library.php';
             }
         }
 

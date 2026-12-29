@@ -47,7 +47,7 @@
 	},
 	"autoload": {
 		"psr-4": {
-			"PsalmWordPress\\": ["."]
+			"PsalmWordPress\\": "src/"
 		}
 	},
 	"autoload-dev": {

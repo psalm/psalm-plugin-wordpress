@@ -7,8 +7,7 @@
 	findUnusedPsalmSuppress="true"
 >
 	<projectFiles>
-		<file name="./Plugin.php" />
-		<directory name="./Handler" />
+		<directory name="src" />
 		<ignoreFiles>
 			<directory name="vendor" />
 		</ignoreFiles>
@@ -17,16 +16,16 @@
 		<!-- collecting the hooks of all files, merging arrays and reading a property type need what Psalm has no public API for -->
 		<InternalClass>
 			<errorLevel type="suppress">
-				<file name="./Handler/HookCollector.php" />
-				<file name="./Handler/ListPluckHandler.php" />
-				<file name="./Handler/ParseArgsHandler.php" />
+				<file name="src/Handler/HookCollector.php" />
+				<file name="src/Handler/ListPluckHandler.php" />
+				<file name="src/Handler/ParseArgsHandler.php" />
 			</errorLevel>
 		</InternalClass>
 		<InternalMethod>
 			<errorLevel type="suppress">
-				<file name="./Handler/HookCollector.php" />
-				<file name="./Handler/ListPluckHandler.php" />
-				<file name="./Handler/ParseArgsHandler.php" />
+				<file name="src/Handler/HookCollector.php" />
+				<file name="src/Handler/ListPluckHandler.php" />
+				<file name="src/Handler/ParseArgsHandler.php" />
 			</errorLevel>
 		</InternalMethod>
 	</issueHandlers>

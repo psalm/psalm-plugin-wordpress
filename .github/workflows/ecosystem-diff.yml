@@ -7,8 +7,7 @@ name: Ecosystem diff
 on:
   pull_request:
     paths:
-      - '*.php'
-      - Handler/**
+      - src/**
       - stubs/**
       - composer.json
       - .github/workflows/ecosystem-diff.yml # a new version of the tool tries itself
