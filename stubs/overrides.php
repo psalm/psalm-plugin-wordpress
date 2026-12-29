@@ -1,7 +1,5 @@
 <?php
 
-// phpcs:disable HM.Functions.NamespacedFunctions.MissingNamespace,PEAR.NamingConventions.ValidClassName.StartWithCapital,PSR1.Classes.ClassDeclaration.MissingNamespace,Squiz.Commenting.FunctionComment.InvalidNoReturn,Squiz.Commenting.FunctionComment.MissingParamName
-
 class WP_CLI
 {
     /**
@@ -18,7 +16,6 @@ class WP_CLI
      * } $args
      * @return bool
      */
-    // phpcs:ignore Universal.NamingConventions.NoReservedKeywordParameterNames -- WP-CLI's parameter name, for named arguments.
     public static function add_command(string $name, $callable, array $args = []) {}
 
     /**
@@ -31,7 +28,6 @@ class WP_CLI
      *     : null
      * )
      */
-    // phpcs:ignore Universal.NamingConventions.NoReservedKeywordParameterNames -- WP-CLI's parameter name, for named arguments.
     public static function error($message, $exit = true) {}
 }
 
@@ -170,34 +166,22 @@ function apply_filters(string $hook_name, $value, ...$args) {}
 function wp_parse_url(string $url, int $component = -1) {}
 
 /**
- * @return array[] {
- *     Array of settings error arrays.
+ * The stubs allow no null for $setting, but WordPress takes it like an empty string: the errors of all settings.
  *
- *     @type array ...$0 {
- *         Associative array of setting error data.
- *
- *         @type string $setting Slug title of the setting to which this error applies.
- *         @type string $code    Slug-name to identify the error. Used as part of 'id' attribute in HTML output.
- *         @type string $message The formatted message text to display to the user (will be shown inside styled
- *                               `<div>` and `<p>` tags).
- *         @type string $type    Optional. Message type, controls HTML class. Possible values include 'error',
- *                               'success', 'warning', 'info'. Default 'error'.
- *     }
- * }
- * @psalm-return array<int|string, array{
- *   setting: string,
- *   code: string,
- *   message: string,
- *   type: string,
- * }>
+ * @param string|null $setting
+ * @param bool $sanitize
+ * @return array<int|string, array{setting: string, code: string, message: string, type: string}>
  */
 function get_settings_errors($setting = '', $sanitize = false): array {}
 
 /**
- * @param WP_Error|mixed $error
- * @psalm-assert-if-true WP_Error $error
+ * The conditional return type of the stubs would report `! is_wp_error( $value )` when the type of $value has no
+ * WP_Error, but such a type often comes from an incomplete docblock.
+ *
+ * @param mixed $thing
+ * @psalm-assert-if-true WP_Error $thing
  */
-function is_wp_error($error): bool {}
+function is_wp_error($thing): bool {}
 
 /**
  * The WordPress 7 stubs allow only string keys, but int keys work too.

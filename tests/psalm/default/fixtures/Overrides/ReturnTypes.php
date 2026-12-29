@@ -24,6 +24,11 @@ assertType( 'array{path: string, url: string, subdir: string, basedir: string, b
 $errors = get_settings_errors( 'shop' );
 assertType( 'array<int|string, array{setting: string, code: string, message: string, type: string}>', $errors );
 
+// null means all settings
+function all_errors( ?string $setting = null ): array {
+	return get_settings_errors( $setting );
+}
+
 // is_wp_error() narrows in both branches
 function title( string|\WP_Error $title ): string {
 	if ( is_wp_error( $title ) ) {
@@ -35,4 +40,25 @@ function title( string|\WP_Error $title ): string {
 // the result of is_wp_error() is a bool
 function is_failed( mixed $result ): bool {
 	return is_wp_error( $result );
+}
+
+// the parameter has the name of WordPress
+function is_failed_by_name( mixed $result ): bool {
+	return is_wp_error( thing: $result );
+}
+
+// a needless check that the value is no error, as docblocks often do not name the error
+function text( string $value ): string {
+	if ( ! is_wp_error( $value ) ) {
+		return $value;
+	}
+	return '';
+}
+
+// a needless check for an error
+function code( string $value ): string {
+	if ( is_wp_error( $value ) ) { // error: TypeDoesNotContainType "Cannot resolve types for $value - string does not contain WP_Error"
+		return 'error';
+	}
+	return $value;
 }
