@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# The "Installation" steps of README.md in an empty Composer project, with the package as Composer ships this
+# checkout (uncommitted changes of tracked files included):
+#   tests/installation/run
+set -euo pipefail
+
+fail() {
+    echo "${output:-}"
+    echo "Installation check failed: $1" >&2
+    exit 1
+}
+
+root=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)
+# the first shell block of the section
+commands=$(awk '/^## /{s = $0 == "## Installation"} s && /^```/{if (f) exit; f = $0 == "```shell"; next} f' "$root/README.md")
+[ -n "$commands" ] || fail 'README.md has no ```shell block under "## Installation"'
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/package" "$tmp/project"
+# a commit of the uncommitted changes, without an entry in the stash list
+git -C "$root" update-index -q --refresh # or stash create exits with 1 when a file only has a new mtime
+ref=$(git -C "$root" stash create)
+git -C "$root" archive "${ref:-HEAD}" | tar -x -C "$tmp/package"
+
+cd "$tmp/project"
+cat >composer.json <<'JSON'
+{"repositories": [{"type": "path", "url": "../package",
+    "options": {"symlink": false, "versions": {"psalm/plugin-wordpress": "4.0.0"}}}]}
+JSON
+printf '<?php\n\nadd_action("admin_int", static function (): void {});\n' >plugin.php
+
+export COMPOSER_NO_INTERACTION=1
+status=0
+output=$(bash -e -c "$commands" 2>&1) || status=$?
+# the report of plain psalm depends on the environment (CI, colors), this one has one line per issue
+issues=$(./vendor/bin/psalm --output-format=text 2>/dev/null) || true
+
+# 2: Psalm found issues
+if [[ $status != 2 || $output != *HookNotFound* || $issues != *HookNotFound* || $issues == *$'\n'* ]]; then
+    fail "expected exit code 2 and only HookNotFound, got exit code $status and: ${issues:-no report}"
+fi
+# composer.json and the PHP files must be those of this checkout: Psalm ignores a missing stub file, and after a rename
+# in composer.json only, Composer would take a release from Packagist
+for file in $(git -C "$root" ls-files composer.json '*.php' ':!tests' ':!.*'); do
+    # a file deleted here may still be in the index
+    [ ! -f "$root/$file" ] || cmp -s "$root/$file" "vendor/psalm/plugin-wordpress/$file" ||
+        fail "the installed package doesn't have $file of this checkout"
+done
+echo 'Installation check passed: the steps of README.md give a working plugin'
