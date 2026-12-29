@@ -211,6 +211,7 @@ final class Plugin implements
     private static function getVendorStubFiles(): array
     {
         $wp_cli = self::getPackageDir('php-stubs/wp-cli-stubs') . DIRECTORY_SEPARATOR;
+        $tests_stubs = 'php-stubs/wordpress-tests-stubs';
 
         return [
             self::getPackageDir('php-stubs/wordpress-stubs') . DIRECTORY_SEPARATOR . 'wordpress-stubs.php',
@@ -218,6 +219,8 @@ final class Plugin implements
             $wp_cli . 'wp-cli-stubs.php',
             $wp_cli . 'wp-cli-commands-stubs.php',
             $wp_cli . 'wp-cli-i18n-stubs.php',
+            // optional
+            ...(InstalledVersions::isInstalled($tests_stubs) ? [ self::getPackageDir($tests_stubs) . DIRECTORY_SEPARATOR . 'wordpress-tests-stubs.php' ] : []),
         ];
     }
 
