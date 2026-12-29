@@ -166,6 +166,15 @@ function apply_filters(string $hook_name, $value, ...$args) {}
 function wp_parse_url(string $url, int $component = -1) {}
 
 /**
+ * The stubs allow no null for $setting, but WordPress takes it like an empty string: the errors of all settings.
+ *
+ * @param string|null $setting
+ * @param bool $sanitize
+ * @return array<int|string, array{setting: string, code: string, message: string, type: string}>
+ */
+function get_settings_errors($setting = '', $sanitize = false): array {}
+
+/**
  * The conditional return type of the stubs would report `! is_wp_error( $value )` when the type of $value has no
  * WP_Error, but such a type often comes from an incomplete docblock.
  *
