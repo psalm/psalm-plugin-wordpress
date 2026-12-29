@@ -4,42 +4,6 @@
     <ArgumentTypeCoercion>
       <code><![CDATA[$statements_source]]></code>
     </ArgumentTypeCoercion>
-    <InternalClass>
-      <code><![CDATA[ConstFetchAnalyzer::getFetchedConstType($statements_source, $parser_param, $context)]]></code>
-      <code><![CDATA[ExpressionIdentifier::getExtendedVarId(
-            $parser_param,
-            null,
-            $statements_source,
-        )]]></code>
-      <code><![CDATA[ParseUrlReturnTypeProvider::getFunctionReturnType($event)]]></code>
-      <code><![CDATA[SimpleTypeInferer::infer(
-                $statements_source->getCodebase(),
-                $statements_source->node_data,
-                $parser_param,
-                $statements_source->getAliases(),
-                $statements_source,
-                null,
-                $statements_source->getFQCLN(),
-            )]]></code>
-    </InternalClass>
-    <InternalMethod>
-      <code><![CDATA[ConstFetchAnalyzer::getFetchedConstType($statements_source, $parser_param, $context)]]></code>
-      <code><![CDATA[ExpressionIdentifier::getExtendedVarId(
-            $parser_param,
-            null,
-            $statements_source,
-        )]]></code>
-      <code><![CDATA[ParseUrlReturnTypeProvider::getFunctionReturnType($event)]]></code>
-      <code><![CDATA[SimpleTypeInferer::infer(
-                $statements_source->getCodebase(),
-                $statements_source->node_data,
-                $parser_param,
-                $statements_source->getAliases(),
-                $statements_source,
-                null,
-                $statements_source->getFQCLN(),
-            )]]></code>
-    </InternalMethod>
     <InvalidPropertyAssignmentValue>
       <code><![CDATA[$this->useStatements]]></code>
       <code><![CDATA[$this->useStatements]]></code>

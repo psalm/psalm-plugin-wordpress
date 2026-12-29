@@ -48,17 +48,18 @@
 	},
 	"extra": {
 		"psalm" : {
-			"pluginClass": "PsalmWordPress\\Plugin"
+			"pluginClass": "Psalm\\WordPressPlugin\\Plugin"
 		}
 	},
 	"autoload": {
 		"psr-4": {
-			"PsalmWordPress\\": "src/"
+			"Psalm\\WordPressPlugin\\": "src/",
+			"PsalmWordPress\\": "compat/"
 		}
 	},
 	"autoload-dev": {
 		"psr-4": {
-			"PsalmWordPress\\Tests\\": "tests/"
+			"Psalm\\WordPressPlugin\\Tests\\": "tests/"
 		}
 	},
 	"config": {
