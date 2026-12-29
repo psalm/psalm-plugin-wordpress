@@ -101,7 +101,7 @@ final class PluginConfigTest extends TestCase
     public static function provideMissingPaths(): iterable
     {
         yield 'file' => ['<file name="missing.json" />', 'Hook file "%s/missing.json" does not exist'];
-        yield 'directory' => ['<directory name="missing" />', 'Hook directory "%s/missing" does not exist'];
+        yield 'directory' => ['<directory name="missing/" />', 'Hook directory "%s/missing" does not exist'];
         yield 'file without a name' => ['<file />', 'Hook file "" does not exist'];
         yield 'directory without a name' => ['<directory />', 'Hook directory "" does not exist'];
     }

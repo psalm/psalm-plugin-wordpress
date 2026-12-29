@@ -83,12 +83,13 @@ final readonly class PluginConfig
 
                     $files[] = $path;
                 } elseif ($type === 'directory') {
+                    $path = rtrim($path, '/');
                     if (! is_dir($path)) {
                         throw new \BadMethodCallException(sprintf('Hook directory "%s" does not exist', $path));
                     }
 
                     $is_recursive = isset($element['recursive']) && self::getBool('recursive', $element['recursive']);
-                    array_push($files, ...self::findHookFiles(rtrim($path, '/'), $is_recursive));
+                    array_push($files, ...self::findHookFiles($path, $is_recursive));
                 }
             }
         }
