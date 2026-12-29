@@ -1,6 +1,6 @@
 <?php
 
-namespace PsalmWordPress\Hooks;
+namespace Psalm\WordPressPlugin\Hooks;
 
 use Psalm\Type\Union;
 

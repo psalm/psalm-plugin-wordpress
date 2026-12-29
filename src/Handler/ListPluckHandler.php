@@ -1,6 +1,6 @@
 <?php
 
-namespace PsalmWordPress\Handler;
+namespace Psalm\WordPressPlugin\Handler;
 
 use Psalm\Codebase;
 use Psalm\Internal\Type\TypeExpander;

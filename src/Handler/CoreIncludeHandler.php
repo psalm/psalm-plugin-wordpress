@@ -1,6 +1,6 @@
 <?php
 
-namespace PsalmWordPress\Handler;
+namespace Psalm\WordPressPlugin\Handler;
 
 use Psalm\Issue\UnresolvableInclude;
 use Psalm\Plugin\EventHandler\BeforeAddIssueInterface;

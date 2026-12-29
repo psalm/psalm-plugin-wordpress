@@ -1,13 +1,13 @@
 <?php
 
-namespace PsalmWordPress\Tests;
+namespace Psalm\WordPressPlugin\Tests;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psalm\Config;
-use PsalmWordPress\PluginConfig;
+use Psalm\WordPressPlugin\PluginConfig;
 
 #[CoversClass(PluginConfig::class)]
 final class PluginConfigTest extends TestCase

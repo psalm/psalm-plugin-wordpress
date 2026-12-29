@@ -1,13 +1,13 @@
 <?php
 
-namespace PsalmWordPress\Tests;
+namespace Psalm\WordPressPlugin\Tests;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psalm\Type;
-use PsalmWordPress\Hooks\HookKind;
-use PsalmWordPress\Hooks\HookRegistry;
+use Psalm\WordPressPlugin\Hooks\HookKind;
+use Psalm\WordPressPlugin\Hooks\HookRegistry;
 
 #[CoversClass(HookRegistry::class)]
 final class HookRegistryTest extends TestCase

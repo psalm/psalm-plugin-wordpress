@@ -1,6 +1,6 @@
 <?php
 
-namespace PsalmWordPress\Tests;
+namespace Psalm\WordPressPlugin\Tests;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -15,7 +15,7 @@ use Psalm\Issue\MissingDocblockType;
 use Psalm\Issue\PossiblyInvalidDocblockTag;
 use Psalm\Issue\UndefinedDocblockClass;
 use Psalm\Plugin\EventHandler\Event\BeforeAddIssueEvent;
-use PsalmWordPress\Handler\StubDocblockHandler;
+use Psalm\WordPressPlugin\Handler\StubDocblockHandler;
 
 #[CoversClass(StubDocblockHandler::class)]
 final class StubDocblockHandlerTest extends TestCase

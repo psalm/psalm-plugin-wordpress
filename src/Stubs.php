@@ -1,6 +1,6 @@
 <?php
 
-namespace PsalmWordPress;
+namespace Psalm\WordPressPlugin;
 
 /**
  * The stubs that the plugin loads.

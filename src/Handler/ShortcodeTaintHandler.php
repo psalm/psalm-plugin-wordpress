@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace PsalmWordPress\Handler;
+namespace Psalm\WordPressPlugin\Handler;
 
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;

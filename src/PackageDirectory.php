@@ -1,6 +1,6 @@
 <?php
 
-namespace PsalmWordPress;
+namespace Psalm\WordPressPlugin;
 
 use Composer\InstalledVersions;
 use Psalm\Config;

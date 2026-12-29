@@ -1,22 +1,22 @@
 <?php
 
-namespace PsalmWordPress;
+namespace Psalm\WordPressPlugin;
 
 use Psalm\Config;
 use Psalm\Plugin\PluginEntryPointInterface;
 use Psalm\Plugin\RegistrationInterface;
-use PsalmWordPress\Handler\CoreIncludeHandler;
-use PsalmWordPress\Handler\HookCallHandler;
-use PsalmWordPress\Handler\HookCollector;
-use PsalmWordPress\Handler\ListPluckHandler;
-use PsalmWordPress\Handler\ParseArgsHandler;
-use PsalmWordPress\Handler\ParseUrlHandler;
-use PsalmWordPress\Handler\ShortcodeTaintHandler;
-use PsalmWordPress\Handler\StubDocblockHandler;
-use PsalmWordPress\Handler\WpdbHandler;
-use PsalmWordPress\Handler\WpQueryHandler;
-use PsalmWordPress\Hooks\HookFile;
-use PsalmWordPress\Hooks\HookRegistry;
+use Psalm\WordPressPlugin\Handler\CoreIncludeHandler;
+use Psalm\WordPressPlugin\Handler\HookCallHandler;
+use Psalm\WordPressPlugin\Handler\HookCollector;
+use Psalm\WordPressPlugin\Handler\ListPluckHandler;
+use Psalm\WordPressPlugin\Handler\ParseArgsHandler;
+use Psalm\WordPressPlugin\Handler\ParseUrlHandler;
+use Psalm\WordPressPlugin\Handler\ShortcodeTaintHandler;
+use Psalm\WordPressPlugin\Handler\StubDocblockHandler;
+use Psalm\WordPressPlugin\Handler\WpdbHandler;
+use Psalm\WordPressPlugin\Handler\WpQueryHandler;
+use Psalm\WordPressPlugin\Hooks\HookFile;
+use Psalm\WordPressPlugin\Hooks\HookRegistry;
 
 /** @api */
 final class Plugin implements PluginEntryPointInterface

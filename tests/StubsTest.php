@@ -1,6 +1,6 @@
 <?php
 
-namespace PsalmWordPress\Tests;
+namespace Psalm\WordPressPlugin\Tests;
 
 use Composer\Autoload\ClassLoader;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -8,8 +8,8 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psalm\Config;
-use PsalmWordPress\PackageDirectory;
-use PsalmWordPress\Stubs;
+use Psalm\WordPressPlugin\PackageDirectory;
+use Psalm\WordPressPlugin\Stubs;
 
 #[CoversClass(Stubs::class)]
 #[CoversClass(PackageDirectory::class)]

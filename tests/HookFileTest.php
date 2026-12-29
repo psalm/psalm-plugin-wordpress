@@ -1,6 +1,6 @@
 <?php
 
-namespace PsalmWordPress\Tests;
+namespace Psalm\WordPressPlugin\Tests;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -10,9 +10,9 @@ use Psalm\Config;
 use Psalm\Internal\Analyzer\ProjectAnalyzer;
 use Psalm\Internal\Provider\FileProvider;
 use Psalm\Internal\Provider\Providers;
-use PsalmWordPress\Hooks\HookFile;
-use PsalmWordPress\Hooks\HookKind;
-use PsalmWordPress\Hooks\HookRegistry;
+use Psalm\WordPressPlugin\Hooks\HookFile;
+use Psalm\WordPressPlugin\Hooks\HookKind;
+use Psalm\WordPressPlugin\Hooks\HookRegistry;
 
 #[CoversClass(HookFile::class)]
 final class HookFileTest extends TestCase

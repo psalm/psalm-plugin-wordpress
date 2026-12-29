@@ -1,6 +1,6 @@
 <?php
 
-namespace PsalmWordPress\Handler;
+namespace Psalm\WordPressPlugin\Handler;
 
 use PhpParser;
 use PhpParser\Node\Arg;
@@ -20,15 +20,15 @@ use Psalm\Type;
 use Psalm\Type\Atomic\TCallable;
 use Psalm\Type\Atomic\TIntRange;
 use Psalm\Type\Union;
-use PsalmWordPress\Hooks\CallArgument;
-use PsalmWordPress\Hooks\Hook;
-use PsalmWordPress\Hooks\HookCallback;
-use PsalmWordPress\Hooks\HookKind;
-use PsalmWordPress\Hooks\HookName;
-use PsalmWordPress\Hooks\HookRegistry;
-use PsalmWordPress\Issue\DeprecatedHook;
-use PsalmWordPress\Issue\HookInvalidArgs;
-use PsalmWordPress\Issue\HookNotFound;
+use Psalm\WordPressPlugin\Hooks\CallArgument;
+use Psalm\WordPressPlugin\Hooks\Hook;
+use Psalm\WordPressPlugin\Hooks\HookCallback;
+use Psalm\WordPressPlugin\Hooks\HookKind;
+use Psalm\WordPressPlugin\Hooks\HookName;
+use Psalm\WordPressPlugin\Hooks\HookRegistry;
+use Psalm\WordPressPlugin\Issue\DeprecatedHook;
+use Psalm\WordPressPlugin\Issue\HookInvalidArgs;
+use Psalm\WordPressPlugin\Issue\HookNotFound;
 
 /**
  * Types and checks the calls of the hook functions, such as add_action() and apply_filters().
