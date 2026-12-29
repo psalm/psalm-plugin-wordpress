@@ -199,15 +199,26 @@ class TaintTest extends BaseTestCase
                     $offset = $r["id"];
                     $params = $r->get_params();
                     $url = $r->get_url_params();
+                    $json = $r->get_json_params();
+                    if ( null === $json || is_scalar( $json ) ) {
+                        return;
+                    }
                     $header = $r->get_header( "a" );
                     /** @psalm-check-type-exact $param = int|null */
                     /** @psalm-check-type-exact $offset = int|null */
                     /** @psalm-check-type-exact $params = array{id: int} */
-                    /** @psalm-check-type-exact $url = array<array-key, mixed> */
+                    /** @psalm-check-type-exact $url = array<string, mixed> */
+                    /** @psalm-check-type-exact $json = array<array-key, mixed> */
                     /** @psalm-check-type-exact $header = null|string */
                 }
                 $new = new WP_REST_Request();',
             'assertions' => ['$new===' => 'WP_REST_Request<array<string, mixed>>'],
+        ];
+        yield 'numbers can be escaped' => [
+            'code' => '<?php
+                function f( WP_Post $post, float $price ): string {
+                    return esc_attr( $post->ID ) . esc_html( $price ) . esc_js( $post->ID ) . esc_textarea( $price );
+                }',
         ];
         yield 'wpdb and esc_sql()' => [
             'code' => '<?php
@@ -215,12 +226,14 @@ class TaintTest extends BaseTestCase
                 $query = $wpdb->query( "SELECT 1" );
                 $var = $wpdb->get_var();
                 $col = $wpdb->get_col();
-                $escaped = esc_sql( "a" );',
+                $escaped = esc_sql( "a" );
+                $escaped_list = esc_sql( [ 1 => "a" ] );',
             'assertions' => [
                 '$query===' => 'bool|int',
-                '$var===' => 'null|string',
-                '$col===' => 'array<array-key, mixed>',
-                '$escaped===' => 'array<array-key, mixed>|string',
+                '$var===' => 'non-empty-string|null',
+                '$col===' => 'list<non-empty-string|null>',
+                '$escaped===' => 'string',
+                '$escaped_list===' => 'array<1, string>',
             ],
         ];
     }

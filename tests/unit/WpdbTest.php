@@ -51,7 +51,7 @@ class WpdbTest extends BaseTestCase
                     '$object===' => 'list<stdClass>|null',
                     '$object_k===' => 'array<array-key, stdClass>|null',
                     '$array_a===' => 'list<array<array-key, mixed>>|null',
-                    '$array_n===' => 'list<array<int, mixed>>|null',
+                    '$array_n===' => 'list<list<mixed>>|null',
                 ],
             ],
             'get_row for each output mode' => [
