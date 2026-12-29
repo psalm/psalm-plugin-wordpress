@@ -123,7 +123,7 @@ You could require WordPress' default constants functions but that requires a lot
 
 ### Legacy plugins
 
-Some plugins load their files with `require` or `include` and not with Composer. Psalm then reports `UndefinedFunction` or `UndefinedConstant`. These options make functions and constants declared in any scanned file known everywhere:
+Some plugins load their files with `require` or `include` and not with Composer, so Psalm may then report `UndefinedFunction` or `UndefinedConstant`. These options make functions and constants declared in any scanned file known everywhere:
 
 ```xml
 <psalm allFunctionsGlobal="true" allConstantsGlobal="true" xmlns="https://getpsalm.org/schema/config">
