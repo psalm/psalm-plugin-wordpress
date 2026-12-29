@@ -1,0 +1,152 @@
+# Real WordPress projects that the ecosystem diff analyses with the base and the head of a pull request.
+# Fields: https://github.com/psalm/ecosystem-diff#appsyml
+#
+# `default` runs on every pull request that changes the plugin. A project belongs there only while its job stays
+# within the limit: the whole check may take 5 minutes, and 1.5 times the test job once several threads are safe.
+base_branch: master
+php: "8.4"
+# The projects are only downloaded. Psalm and this plugin are installed once, beside them.
+composer: false
+# Several threads report different hooks from run to run until the hook order is fixed (#100, #113).
+psalm_args: --threads=1
+timeout: 5
+
+groups:
+  default: Runs on every pull request that changes the plugin
+  full: Large projects, on request and before a release
+  taint: Projects with many sources and sinks
+  rest: REST endpoints
+  wpdb: Custom tables and $wpdb
+  hooks: Custom hooks across files
+  cli: WP-CLI commands
+  theme: Themes
+
+apps:
+  - name: wordpress-org
+    repo: https://github.com/WordPress/wordpress.org
+    ref: "c69f0168af2e99e02262b04ae95e655a3520ab5f"
+    groups: [default, taint, rest, wpdb]
+    # Do not analyse the whole repository: trac-notifications defines OBJECT as PDO::FETCH_OBJ, which allConstantsGlobal
+    # spreads to every file and which breaks the types of wpdb::get_results().
+    dirs:
+      - wordpress.org/public_html/wp-content/plugins/plugin-directory
+      - wordpress.org/public_html/wp-content/plugins/support-forums
+      - wordpress.org/public_html/wp-content/plugins/theme-directory
+      - wordpress.org/public_html/wp-content/themes/pub/wporg-login
+      - wordpress.org/public_html/wp-content/mu-plugins/pub
+    why: "production site code: custom plugins, a classic theme, mu-plugins. The most changes caught of all"
+  - name: polylang
+    repo: https://github.com/polylang/polylang
+    ref: "8395c6aa24b4f2cfdf374149ce492f51adfe9d0e"
+    groups: [default]
+    why: "mid-size, admin forms, many superglobals and hooks"
+  - name: acf
+    repo: https://github.com/AdvancedCustomFields/acf
+    ref: "fdca5a780cd66794657d12e43943aa2189cea4ae"
+    groups: [default, taint]
+    why: "old procedural code next to classes, forms, many filters"
+  - name: contact-form-7
+    repo: https://github.com/rocklobster-in/contact-form-7
+    ref: "5d4a44326f29502b97ce561f6bf77c2b718ce654"
+    groups: [default, taint]
+    why: "shortcodes, wp_parse_args(), functions in includes"
+  - name: storefront
+    repo: https://github.com/woocommerce/storefront
+    ref: "54ab6e4ea1f6c9148125abd8f364b43cc8f24c27"
+    groups: [default, theme]
+    why: "classic WooCommerce theme: templates, hooks, customizer"
+  - name: performance
+    repo: https://github.com/WordPress/performance
+    ref: "64e60b33bb0cbfdfd4fd0b292becd3d8b6b89403"
+    groups: [default]
+    why: "WordPress performance team monorepo, strict types; its own code is checked with PHPStan"
+  - name: action-scheduler
+    repo: https://github.com/woocommerce/action-scheduler
+    ref: "67fb3c3630fe20b427eb12d8589f14fde8254832"
+    groups: [default, wpdb]
+    why: "custom tables, $wpdb, cron hooks, WP-CLI"
+  - name: entity-command
+    repo: https://github.com/wp-cli/entity-command
+    ref: "6eef2f7e96f76be9d6d878b2daa83e80950a8b23"
+    groups: [default, cli]
+    why: "WP-CLI commands: WP_CLI::add_command(), get_flag_value(), exit types"
+  - name: co-authors-plus
+    repo: https://github.com/Automattic/co-authors-plus
+    ref: "5f405504c06f797d5e93108494f65308a9efbc07"
+    groups: [default, wpdb, cli]
+    why: "$wpdb, REST, blocks and WP-CLI in one mid-size plugin"
+  - name: elasticpress
+    repo: https://github.com/10up/ElasticPress
+    ref: "1fa98f4a0bb76772b21a965edeec2c06007e0341"
+    groups: [default, rest]
+    why: "namespaced, features as classes, documented filters"
+  - name: wordpress-importer
+    repo: https://github.com/WordPress/wordpress-importer
+    ref: "2fd6589b4db2e1551ea7826f1ebe2dcc3db9f362"
+    groups: [default]
+    why: "parsers, few hooks: catches changes outside the hook logic"
+  - name: query-monitor
+    repo: https://github.com/johnbillion/query-monitor
+    ref: "a50627730fa80ec7e68cf34fd5afa068a02c1fcc"
+    groups: [default, hooks]
+    why: "custom hooks declared in other files, empty array filter defaults"
+  - name: distributor
+    repo: https://github.com/10up/distributor
+    ref: "4108533951c112d65a63b31c83bc9367fbb23d74"
+    groups: [default, rest]
+    why: "multisite, REST client and server"
+  - name: edit-flow
+    repo: https://github.com/Automattic/Edit-Flow
+    ref: "2d1df45be9b0cad35528f496fc7537be481977bd"
+    groups: [default]
+    why: "legacy style: many globals and $_POST"
+  - name: two-factor
+    repo: https://github.com/WordPress/two-factor
+    ref: "244e4d86e280d3887615c0e7786de17b5db81243"
+    groups: [default, hooks]
+    why: "regression case: crashed the plugin before 3.4.1 (__CLASS__ in a hook name)"
+  - name: sensei
+    repo: https://github.com/Automattic/sensei
+    ref: "bfd469d9f6148a3e692d0459a55d3af608b87bee"
+    groups: [full]
+    why: "large LMS, WooCommerce and blocks"
+  - name: wordpress-seo
+    repo: https://github.com/Yoast/wordpress-seo
+    ref: "b56a995ff7ed60a1d0c6395c1a5c7b6f8fab693f"
+    groups: [full]
+    why: "large, namespaced, dependency injection"
+  - name: buddypress
+    repo: https://github.com/buddypress/buddypress
+    ref: "5136f712449c90617fc14fa97db7190ce4053e0d"
+    groups: [full]
+    why: "large, legacy API with thousands of hook calls"
+  - name: wp-graphql
+    repo: https://github.com/wp-graphql/wp-graphql
+    ref: "8bff796eb9e1086476a90dacfd26424340bd9a7e"
+    groups: [full]
+    why: "GraphQL layer over WordPress objects"
+  - name: bbpress
+    repo: https://github.com/bbpress/bbPress
+    ref: "2eb8721a1761dd1f05c7d1e4c72d391f7026097e"
+    groups: [full]
+    why: "forum: shortcodes and templates"
+  - name: givewp
+    repo: https://github.com/impress-org/givewp
+    ref: "e60c2e51660206518d3ec92654345f16305a1626"
+    groups: [full]
+    why: "donations: shortcodes, REST, migrations"
+  - name: pods
+    repo: https://github.com/pods-framework/pods
+    ref: "e298bcc0b92dbe3a4e5c0e730ffb4efe4b746f3f"
+    groups: [full]
+    why: "custom fields, $wpdb"
+  - name: easy-digital-downloads
+    repo: https://github.com/awesomemotive/easy-digital-downloads
+    ref: "a64aa61e7c4ec93d9ab722df95dc2ec6c536ebe4"
+    groups: [full]
+    why: "shop with its own tables; large"
+  - name: woocommerce
+    repo: https://github.com/woocommerce/woocommerce
+    ref: "5658a78456887169a423589c898d593852c5bcaa"
+    groups: [full]
+    why: "the largest plugin; slow, run it before a release"
