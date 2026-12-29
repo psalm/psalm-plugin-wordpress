@@ -35,6 +35,11 @@ class WP_CLI
     public static function error($message, $exit = true) {}
 }
 
+/**
+ * The WordPress 7 stubs' `@property` tags would seal the class, and plugins add their own table properties to $wpdb.
+ *
+ * @psalm-no-seal-properties
+ */
 class wpdb
 {
     /**
@@ -46,6 +51,17 @@ class wpdb
      */
     public function prepare($query, ...$args) {}
 }
+
+// The `@property` tags of the WordPress 7 stubs would seal these classes, but their __get() serves
+// more properties than the tags name.
+
+/** @psalm-no-seal-properties */
+#[\AllowDynamicProperties]
+class WP_List_Table {}
+
+/** @psalm-no-seal-properties */
+#[\AllowDynamicProperties]
+class WP_Object_Cache {}
 
 /**
  * @return array{
