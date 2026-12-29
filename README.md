@@ -22,10 +22,12 @@ Install the package (it installs Psalm too), enable the plugin and run Psalm:
 
 ```shell
 composer require --dev humanmade/psalm-plugin-wordpress
-./vendor/bin/psalm --init # only if you have no psalm.xml yet
+./vendor/bin/psalm --init . 4 # only if you have no psalm.xml yet
 ./vendor/bin/psalm-plugin enable humanmade/psalm-plugin-wordpress
 ./vendor/bin/psalm
 ```
+
+The arguments of `--init` are the directory to analyze and the [error level](https://psalm.dev/docs/running_psalm/error_levels/). Without them Psalm chooses both itself: it may analyze only `src` and skip the main plugin file, or choose a level that hides errors.
 
 ## Configuration
 
