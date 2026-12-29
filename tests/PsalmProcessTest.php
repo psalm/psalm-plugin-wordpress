@@ -1,11 +1,12 @@
 <?php
 
-namespace PsalmWordPress\Tests;
+namespace Psalm\WordPressPlugin\Tests;
 
 use Composer\InstalledVersions;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psalm\WordPressPlugin\Plugin;
 
 /**
  * What a fixture cannot test: it needs a config or a command line of its own.
@@ -111,6 +112,17 @@ final class PsalmProcessTest extends TestCase
         ));
     }
 
+    #[Test]
+    public function class_name_before_4_0_still_loads_the_plugin(): void
+    {
+        $this->write('src/hook.php', "<?php\nadd_action( 'no_such_hook', function (): void {} );\n");
+
+        self::assertSame(
+            ['hook.php: HookNotFound: Hook "no_such_hook" not found'],
+            $this->runPsalm(1, pluginClass: 'PsalmWordPress\Plugin'),
+        );
+    }
+
     private function write(string $name, string $code): void
     {
         file_put_contents("$this->dir/$name", $code);
@@ -121,8 +133,12 @@ final class PsalmProcessTest extends TestCase
      *
      * @return list<string> the issues as "file: type: message", sorted
      */
-    private function runPsalm(int $threads, ?string $stubFile = null, string $pluginConfig = ''): array
-    {
+    private function runPsalm(
+        int $threads,
+        ?string $stubFile = null,
+        string $pluginConfig = '',
+        string $pluginClass = Plugin::class,
+    ): array {
         $stubs = $stubFile === null ? '' : "<stubs><file name=\"$stubFile\" /></stubs>";
         if (!is_file("$this->dir/src/empty.php")) {
             $this->write('src/empty.php', "<?php\n");
@@ -136,7 +152,7 @@ final class PsalmProcessTest extends TestCase
                 </projectFiles>
                 $stubs
                 <plugins>
-                    <pluginClass class="PsalmWordPress\Plugin">$pluginConfig</pluginClass>
+                    <pluginClass class="$pluginClass">$pluginConfig</pluginClass>
                 </plugins>
             </psalm>
             EOD);

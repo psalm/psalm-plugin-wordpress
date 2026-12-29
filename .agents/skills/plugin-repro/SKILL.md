@@ -14,7 +14,7 @@ description: Use when reproducing a plugin bug from the CLI, comparing a branch 
    <?xml version="1.0"?>
    <psalm errorLevel="1" findUnusedCode="false">
        <projectFiles><directory name="src"/></projectFiles>
-       <plugins><pluginClass class="PsalmWordPress\Plugin"/></plugins>
+       <plugins><pluginClass class="Psalm\WordPressPlugin\Plugin"/></plugins>
    </psalm>
    ```
 

@@ -1,6 +1,6 @@
 <?php
 
-namespace PsalmWordPress;
+namespace Psalm\WordPressPlugin;
 
 use Composer\InstalledVersions;
 use phpDocumentor;
@@ -51,15 +51,15 @@ use Psalm\Type;
 use Psalm\Type\Atomic\TCallable;
 use Psalm\Type\Atomic\TIntRange;
 use Psalm\Type\Union;
-use PsalmWordPress\Handler\CallArgument;
-use PsalmWordPress\Handler\CoreIncludeHandler;
-use PsalmWordPress\Handler\HookCallback;
-use PsalmWordPress\Handler\ListPluckHandler;
-use PsalmWordPress\Handler\ParseArgsHandler;
-use PsalmWordPress\Handler\ShortcodeTaint;
-use PsalmWordPress\Handler\StubDocblockHandler;
-use PsalmWordPress\Handler\WpdbHandler;
-use PsalmWordPress\Handler\WpQueryHandler;
+use Psalm\WordPressPlugin\Handler\CallArgument;
+use Psalm\WordPressPlugin\Handler\CoreIncludeHandler;
+use Psalm\WordPressPlugin\Handler\HookCallback;
+use Psalm\WordPressPlugin\Handler\ListPluckHandler;
+use Psalm\WordPressPlugin\Handler\ParseArgsHandler;
+use Psalm\WordPressPlugin\Handler\ShortcodeTaint;
+use Psalm\WordPressPlugin\Handler\StubDocblockHandler;
+use Psalm\WordPressPlugin\Handler\WpdbHandler;
+use Psalm\WordPressPlugin\Handler\WpQueryHandler;
 use SimpleXMLElement;
 
 /**
