@@ -1,6 +1,6 @@
 <?php
 
-namespace PsalmWordPress\Issue;
+namespace Psalm\WordPressPlugin\Issue;
 
 use Psalm\Issue\PluginIssue;
 
