@@ -74,7 +74,7 @@ class ConstantsTest extends BaseTestCase
 				$post = get_post( 1, ARRAY_A );
 				EOD,
                 'assertions' => [
-                    '$post===' => 'array<string, mixed>|null',
+                    '$post===' => 'non-empty-array<string, mixed>|null',
                 ],
             ],
         ];

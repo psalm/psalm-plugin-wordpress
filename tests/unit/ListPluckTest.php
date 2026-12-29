@@ -24,7 +24,7 @@ class ListPluckTest extends BaseTestCase
 
 				$ids = wp_list_pluck( posts(), 'ID' );
 				EOD,
-                'assertions' => ['$ids===' => 'list<int>'],
+                'assertions' => ['$ids===' => 'list<int<0, max>>'],
             ],
             'an index key makes the keys' => [
                 <<<'EOD'
@@ -34,7 +34,7 @@ class ListPluckTest extends BaseTestCase
 
 				$titles = wp_list_pluck( posts(), 'post_title', 'ID' );
 				EOD,
-                'assertions' => ['$titles===' => 'non-empty-array<int, string>'],
+                'assertions' => ['$titles===' => 'non-empty-array<int<0, max>, string>'],
             ],
             'string keys are kept' => [
                 <<<'EOD'
@@ -44,7 +44,7 @@ class ListPluckTest extends BaseTestCase
 
 				$ids = wp_list_pluck( posts(), 'ID' );
 				EOD,
-                'assertions' => ['$ids===' => 'array<string, int>'],
+                'assertions' => ['$ids===' => 'array<string, int<0, max>>'],
             ],
             'an optional shape field may be null' => [
                 <<<'EOD'
@@ -121,7 +121,7 @@ class ListPluckTest extends BaseTestCase
 
 				$ids = wp_list_pluck( posts(), 'ID', '' );
 				EOD,
-                'assertions' => ['$ids===' => 'list<int>'],
+                'assertions' => ['$ids===' => 'list<int<0, max>>'],
             ],
             'named arguments' => [
                 <<<'EOD'
@@ -131,7 +131,7 @@ class ListPluckTest extends BaseTestCase
 
 				$titles = wp_list_pluck( field: 'post_title', index_key: 'ID', input_list: posts() );
 				EOD,
-                'assertions' => ['$titles===' => 'array<int, string>'],
+                'assertions' => ['$titles===' => 'array<int<0, max>, string>'],
             ],
             'a nullable index field adds int keys' => [
                 <<<'EOD'

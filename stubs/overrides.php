@@ -148,3 +148,12 @@ function get_settings_errors($setting = '', $sanitize = false): array {}
  * @psalm-assert-if-true WP_Error $error
  */
 function is_wp_error($error): bool {}
+
+/**
+ * The WordPress 7 stubs allow only string keys, but int keys work too.
+ *
+ * @param string|array<array-key, mixed>|object $args
+ * @param array<array-key, mixed> $defaults
+ * @return array<array-key, mixed>
+ */
+function wp_parse_args($args, $defaults = []) {}
