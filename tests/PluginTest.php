@@ -85,7 +85,8 @@ final class PluginTest extends TestCase
         try {
             (new Plugin())($registration);
 
-            self::assertCount(11, array_filter($registration->stubFiles, 'is_file'));
+            self::assertNotEmpty($registration->stubFiles);
+            self::assertSame($registration->stubFiles, array_values(array_filter($registration->stubFiles, 'is_file')));
             self::assertArrayHasKey('init', Plugin::$hooks);
         } finally {
             chdir($cwd);
