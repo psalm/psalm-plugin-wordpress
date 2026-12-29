@@ -1,15 +1,15 @@
 # Real WordPress projects that the ecosystem diff analyses with the base and the head of a pull request.
 # Fields: https://github.com/psalm/ecosystem-diff#appsyml
 #
-# `default` runs on every pull request that changes the plugin. A project belongs there only while its job stays
-# within the limit: the whole check may take 5 minutes, and 1.5 times the test job once several threads are safe.
+# `default` runs on every pull request that changes the plugin. A project belongs there only while the whole check
+# takes at most 5 minutes, and 1.5 times the test job once several threads are safe. This rule chooses the projects,
+# it is no `timeout`: a job may take the 12 minutes that the tool gives it.
 base_branch: master
 php: "8.4"
 # The projects are only downloaded. Psalm and this plugin are installed once, beside them.
 composer: false
 # Several threads report different hooks from run to run until the hook order is fixed (#100, #113).
 psalm_args: --threads=1
-timeout: 5
 
 groups:
   default: Runs on every pull request that changes the plugin
