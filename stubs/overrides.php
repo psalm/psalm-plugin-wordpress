@@ -68,6 +68,17 @@ class wpdb
     public function get_results($query = null, $output = \OBJECT) {}
 }
 
+// The `@property` tags of the WordPress 7 stubs would seal these classes, but their __get() serves
+// more properties than the tags name.
+
+/** @psalm-no-seal-properties */
+#[\AllowDynamicProperties]
+class WP_List_Table {}
+
+/** @psalm-no-seal-properties */
+#[\AllowDynamicProperties]
+class WP_Object_Cache {}
+
 /**
  * @return array{
  *   path: string,
