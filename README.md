@@ -151,7 +151,7 @@ add_shortcode( 'currency', 'currency_shortcode' );
 function currency_shortcode( $atts ) {
 	$atts = shortcode_atts( array( 'append' => '*' ), $atts, 'currency' );
 
-	// TaintedHtml: an author can write [currency append="<script>..."]
+	// TaintedHtml: the author of a post chooses the value, as in [currency append="..."]
 	return '<span>' . $atts['append'] . '</span>';
 }
 ```
@@ -163,7 +163,7 @@ Psalm reports this at the callback argument of `add_shortcode()`, not at the `re
 ### Limits
 
 * `wp_kses()` and `wp_kses_post()` in an HTML attribute aren't reported, although the markup they allow can break out of it.
-* Printing `$content` isn't reported, because WordPress filters the content of authors who may not write any HTML.
+* Printing `$content` isn't reported, because WordPress filters the content of authors who may not write any HTML. This includes printing it in an HTML attribute, which isn't safe.
 * Callbacks Psalm can't resolve aren't analysed, including `array( static::class, 'method' )` and `'self::method'`.
 
 ## Interested in contributing?
