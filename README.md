@@ -4,14 +4,14 @@
 [![Packagist](https://img.shields.io/packagist/dt/humanmade/psalm-plugin-wordpress.svg)](https://packagist.org/packages/humanmade/psalm-plugin-wordpress)
 
 Write type-safe WordPress code.
-This plugin supports WordPress 6 and 7 (currently up to WP 7.2) and generally also works on WordPress trunk and beta/RC versions.
+This plugin supports WordPress 6.9 and 7 (currently up to WP 7.2) and generally also works on WordPress trunk and beta/RC versions.
 To analyze against an older WordPress version, require its stubs, for example `composer require --dev php-stubs/wordpress-stubs:~6.9.0`.
 
 This [Psalm](https://psalm.dev/) plugin provides all WordPress and WP CLI stubs, so your WordPress based project or plugin will have type information for calls to WordPress APIs. This ensures your WordPress plugin or theme has less bugs!
 
 - [x] Stubs for all of WordPress Core
 - [x] Stubs for WP CLI
-- [x] Types for common WordPress globals such as `$wpdb` and `$wp_query`
+- [x] Types for common WordPress globals such as `$wpdb`
 - [x] Types for `apply_filters` return values.
 - [x] Types for `add_filter` / `add_action`, where a callback without parameters is accepted if `accepted_args` is not passed
 - [x] Types for `wp_list_pluck` return values.
@@ -60,13 +60,14 @@ If you do not want to use the default WordPress class/method/function stubs, whi
 
 ### WordPress globals
 
-Common WordPress globals are typed, so `global $wpdb;` gives you a `wpdb` instance. The typed globals are those that WordPress has set by the `init` action, so none of them is nullable.
+`global $wpdb;` gives you a `wpdb` instance. `$wp_filter`, `$wp_version` and `$table_prefix` have types too. The plugin leaves out globals such as `$wp_query`, because WordPress sets them after the first hooks have run.
 
 To type a global that the plugin leaves out, or to change one of its types, declare it in `psalm.xml`:
 
 ```xml
 <globals>
 	<var name="post" type="WP_Post|null" />
+	<var name="wp_query" type="WP_Query" />
 </globals>
 ```
 
@@ -77,10 +78,10 @@ Setting `useDefaultStubs` to `false` also turns off the types of these globals.
 To analyze tests that extend `WP_UnitTestCase`, install the stubs of the WordPress test library, and the plugin loads them along with the default stubs:
 
 ```shell
-composer require --dev php-stubs/wordpress-tests-stubs:^7.2
+composer require --dev php-stubs/wordpress-tests-stubs:^7.2 yoast/phpunit-polyfills
 ```
 
-`yoast/phpunit-polyfills`, which the test library itself needs, has to be installed with Composer too. We also recommend [psalm/plugin-phpunit](https://github.com/psalm/psalm-plugin-phpunit), which teaches Psalm how PHPUnit runs tests.
+The stubs replace the declarations of your own test bootstrap. If the `autoloader` in `psalm.xml` already loads the test library, you don't need them. We also recommend [psalm/plugin-phpunit](https://github.com/psalm/psalm-plugin-phpunit), which teaches Psalm how PHPUnit runs tests.
 
 ### Default WordPress hooks
 

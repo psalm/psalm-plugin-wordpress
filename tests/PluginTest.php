@@ -15,11 +15,11 @@ class PluginTest extends TestCase
     public function testGlobalsOfTheUserAreKept(): void
     {
         $config = $this->loadConfig();
-        $config->globals = ['$wp_query' => 'WP_Query|null'];
+        $config->globals = ['$wp_version' => 'string|null'];
 
         (new Plugin())($this->createStub(RegistrationInterface::class));
 
-        self::assertSame('WP_Query|null', $config->globals['$wp_query']);
+        self::assertSame('string|null', $config->globals['$wp_version']);
         self::assertSame('wpdb', $config->globals['$wpdb']);
     }
 
@@ -59,7 +59,7 @@ class PluginTest extends TestCase
         try {
             (new Plugin())($registration);
 
-            self::assertCount(9, array_filter($registration->stubFiles, 'is_file'));
+            self::assertCount(11, array_filter($registration->stubFiles, 'is_file'));
             self::assertArrayHasKey('init', Plugin::$hooks);
         } finally {
             chdir($cwd);
