@@ -1,4 +1,4 @@
-<?php // esc_sql() and the methods that take data make SQL safe, wp_unslash() does not
+<?php // esc_sql() and the methods that take data make SQL safe, wp_unslash() and esc_like() do not
 
 namespace Wpdb\Sanitizers;
 
@@ -18,6 +18,15 @@ function unslashed( \wpdb $wpdb ): void {
     /** @var string $a */
     $a = $_GET["a"];
     $wpdb->query( "SELECT * FROM t WHERE a = '" . wp_unslash( $a ) . "'" ); // error: TaintedSql
+}
+
+// esc_like() keeps the taint, prepare() and esc_sql() make its result safe
+function like( \wpdb $wpdb ): void {
+    /** @var string $a */
+    $a = $_GET['a'];
+    $wpdb->query( "SELECT * FROM t WHERE a LIKE '%" . $wpdb->esc_like( $a ) . "%'" ); // error: TaintedSql
+    $wpdb->query( "SELECT * FROM t WHERE a LIKE '%" . esc_sql( $wpdb->esc_like( $a ) ) . "%'" );
+    $wpdb->query( $wpdb->prepare( 'SELECT * FROM t WHERE a LIKE %s', '%' . $wpdb->esc_like( $a ) . '%' ) );
 }
 
 // insert(), update() and delete()

@@ -6,12 +6,12 @@ namespace PsalmWordPress\Handler;
 
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
-use PhpParser\Node\Expr\ArrowFunction;
-use PhpParser\Node\Expr\Closure;
 use Psalm\CodeLocation;
 use Psalm\Plugin\EventHandler\AfterEveryFunctionCallAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterEveryFunctionCallAnalysisEvent;
+use Psalm\Plugin\EventHandler\Event\FunctionParamsProviderEvent;
 use Psalm\Plugin\EventHandler\Event\FunctionReturnTypeProviderEvent;
+use Psalm\Plugin\EventHandler\FunctionParamsProviderInterface;
 use Psalm\Plugin\EventHandler\FunctionReturnTypeProviderInterface;
 use Psalm\Type;
 use Psalm\Type\Atomic\TCallable;
@@ -25,26 +25,46 @@ use Psalm\Type\Union;
 /**
  * WordPress calls the callback of add_shortcode() with what an author wrote in the shortcode, and prints what it returns.
  */
-final class ShortcodeTaint implements AfterEveryFunctionCallAnalysisInterface, FunctionReturnTypeProviderInterface
+final class ShortcodeTaint implements AfterEveryFunctionCallAnalysisInterface, FunctionParamsProviderInterface, FunctionReturnTypeProviderInterface
 {
+    private const EXTRACTED = 'psalm-wordpress-extracted';
     private const PRINTED = TaintKind::INPUT_HTML | TaintKind::INPUT_HAS_QUOTES;
 
     #[\Override]
     public static function getFunctionIds(): array
     {
-        return ['shortcode_atts'];
+        return ['shortcode_atts', 'extract'];
     }
 
     /**
-     * extract() only sets the variables of known keys, so give the result those of $pairs. A filter may add others.
+     * Psalm asks for the params of a function before it analyses the arguments.
+     */
+    #[\Override]
+    public static function getFunctionParams(FunctionParamsProviderEvent $event): ?array
+    {
+        if ($event->getFunctionId() === 'extract') {
+            ($event->getCallArgs()[0] ?? null)?->value->setAttribute(self::EXTRACTED, true);
+        }
+
+        return null;
+    }
+
+    /**
+     * The result has the keys of $pairs, unless the filter of a named shortcode changes them. extract() needs them
+     * anyway, because it only sets the variables of known keys.
      */
     #[\Override]
     public static function getFunctionReturnType(FunctionReturnTypeProviderEvent $event): ?Union
     {
-        $pairs = self::getArg($event->getCallArgs(), 0, 'pairs');
-        $type = $pairs === null ? null : $event->getStatementsSource()->getNodeTypeProvider()->getType($pairs);
+        $args = $event->getFunctionId() === 'shortcode_atts' ? self::getValues($event->getCallArgs()) : [];
+        $isFiltered = count($args) > 2;
+        if ($args === [] || $isFiltered && !$event->getStmt()->getAttribute(self::EXTRACTED)) {
+            return null;
+        }
+
+        $type = $event->getStatementsSource()->getNodeTypeProvider()->getType($args[0]);
         $array = $type?->isSingleAtomic() ? $type->getSingleAtomic() : null;
-        if (!$array instanceof TKeyedArray) {
+        if (!$array instanceof TKeyedArray || $array->fallback_params !== null) {
             return null;
         }
 
@@ -55,7 +75,7 @@ final class ShortcodeTaint implements AfterEveryFunctionCallAnalysisInterface, F
                     $array->properties,
                 ),
                 null,
-                [Type::getArrayKey(), Type::getMixed()],
+                $isFiltered ? [Type::getArrayKey(), Type::getMixed()] : null,
             ),
         ]);
     }
@@ -69,15 +89,13 @@ final class ShortcodeTaint implements AfterEveryFunctionCallAnalysisInterface, F
 
         $source = $event->getStatementsSource();
         $codebase = $event->getCodebase();
-        $callback = self::getArg($event->getExpr()->getArgs(), 1, 'callback');
+        $callback = self::getValues($event->getExpr()->getArgs())[1] ?? null;
         if ($callback === null || !$codebase->tracksTaintFlow($source)) {
             return;
         }
 
         $location = new CodeLocation($source, $callback);
-        $functions = $callback instanceof Closure || $callback instanceof ArrowFunction
-            ? [$callback]
-            : self::getCallbackIds($source->getNodeTypeProvider()->getType($callback));
+        $functions = self::getCallbackIds($source->getNodeTypeProvider()->getType($callback));
 
         $input = $codebase->getInputTaints();
         $params = [
@@ -109,23 +127,16 @@ final class ShortcodeTaint implements AfterEveryFunctionCallAnalysisInterface, F
     }
 
     /**
-     * The argument passed to a parameter, null if it isn't there or an unpacked argument hides it.
+     * The arguments by position, none if a named or an unpacked one hides the positions.
      *
      * @param array<Arg> $args
+     * @return array<Expr>
      */
-    private static function getArg(array $args, int $position, string $name): ?Expr
+    private static function getValues(array $args): array
     {
-        foreach ($args as $i => $arg) {
-            if ($arg->unpack) {
-                return null;
-            }
+        $isPositional = static fn(Arg $arg): bool => !$arg->unpack && $arg->name === null;
 
-            if ($arg->name === null ? $i === $position : $arg->name->name === $name) {
-                return $arg->value;
-            }
-        }
-
-        return null;
+        return count(array_filter($args, $isPositional)) === count($args) ? array_column($args, 'value') : [];
     }
 
     /**

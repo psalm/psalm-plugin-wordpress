@@ -42,6 +42,28 @@ final class PluginTest extends TestCase
     }
 
     #[Test]
+    public function second_initialization_keeps_nothing_of_the_first(): void
+    {
+        $this->loadConfig();
+        $registration = $this->createStub(RegistrationInterface::class);
+        $directory = dirname(__DIR__);
+
+        (new Plugin())($registration, new \SimpleXMLElement(
+            "<pluginClass><requireAllParams value=\"true\" /><hooks><file name=\"$directory/composer.json\" /></hooks></pluginClass>",
+        ));
+        self::assertTrue(Plugin::$requireAllParams);
+        self::assertArrayHasKey('init', Plugin::$hooks);
+        self::assertCount(1, Plugin::$parseErrors);
+
+        (new Plugin())($registration, new \SimpleXMLElement(
+            '<pluginClass><useDefaultStubs value="false" /><useDefaultHooks value="false" /></pluginClass>',
+        ));
+        self::assertFalse(Plugin::$requireAllParams);
+        self::assertSame([], Plugin::$hooks);
+        self::assertSame([], Plugin::$parseErrors);
+    }
+
+    #[Test]
     public function finds_stub_files_from_any_working_directory(): void
     {
         $this->loadConfig();
@@ -58,8 +80,6 @@ final class PluginTest extends TestCase
         };
 
         $cwd = (string) getcwd();
-        $hooks = Plugin::$hooks;
-        Plugin::$hooks = [];
         chdir(sys_get_temp_dir());
 
         try {
@@ -70,7 +90,6 @@ final class PluginTest extends TestCase
             self::assertArrayHasKey('init', Plugin::$hooks);
         } finally {
             chdir($cwd);
-            Plugin::$hooks = $hooks;
         }
     }
 

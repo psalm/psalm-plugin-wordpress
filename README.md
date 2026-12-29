@@ -181,14 +181,14 @@ For `add_shortcode( $tag, $callback )`:
 * The `$atts` parameter of the callback is user input.
 * The `$content` parameter is user input too, but printing it as HTML is accepted.
 * WordPress prints what the callback returns, so HTML and quotes must not reach it.
-* `shortcode_atts()` keeps the taint of its arguments, also through `extract()`.
+* `shortcode_atts()` keeps the taint of its arguments, also in `extract( shortcode_atts( ... ) )`.
 
 For REST requests and `$wpdb`:
 
 * These `WP_REST_Request` methods return user input: `get_param()`, `get_params()`, `get_query_params()`, `get_body_params()`, `get_json_params()`, `get_url_params()` and `get_header()`.
 * The query string of `$wpdb->query()`, `get_results()`, `get_row()`, `get_var()` and `get_col()` must not contain user input.
 * `$wpdb->prepare()` protects the values you pass for the placeholders. It doesn't protect the query string.
-* `wp_unslash()` keeps the taint of its argument.
+* `wp_unslash()` and `$wpdb->esc_like()` keep the taint of their argument.
 
 The escaping functions remove these kinds of taint. The rest stays: `esc_url()` doesn't protect against SSRF, and `sanitize_text_field()` keeps quotes.
 
@@ -236,6 +236,8 @@ Passing `$wpdb->prepare( "SELECT * FROM $wpdb->posts WHERE post_author = %d", $a
 * `wp_kses()` and `wp_kses_post()` in an HTML attribute aren't reported, although the markup they allow can break out of it.
 * Printing `$content` isn't reported, because WordPress filters the content of authors who may not write any HTML. This includes printing it in an HTML attribute, which isn't safe.
 * Callbacks Psalm can't resolve aren't analysed, including `array( static::class, 'method' )` and `'self::method'`.
+* The variables of `extract( $atts )` aren't tainted if `$atts` holds the result of `shortcode_atts()` with a shortcode name, because a filter can change its keys. `EXTR_PREFIX_ALL` and similar flags aren't supported either.
+* A query unpacked together with its values, as in `$wpdb->prepare( ...$args )`, isn't checked.
 * `esc_sql()` without quotes around the value isn't reported, although it doesn't protect there.
 * `$wpdb->prepare()` adds no quotes around numbered or formatted string placeholders such as `%1$s` and `%5s`, so put quotes around them in the query. Psalm doesn't report it if you don't.
 * `$request['id']`, `get_body()`, `get_file_params()` and `get_headers()` aren't treated as user input.

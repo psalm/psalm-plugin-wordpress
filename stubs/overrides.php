@@ -51,6 +51,44 @@ class wpdb
      * @psalm-flow ($query) -> return
      */
     public function prepare($query, ...$args) {}
+
+    /**
+     * Null only when the query is empty, the output mode is unknown, or the database is not connected.
+     *
+     * @param string|null $query
+     * @param 'OBJECT'|'OBJECT_K'|'ARRAY_A'|'ARRAY_N' $output
+     * @return (
+     *     $query is non-falsy-string
+     *         ? (
+     *             $output is 'OBJECT'
+     *                 ? list<stdClass>|null
+     *                 : (
+     *                     $output is 'OBJECT_K'
+     *                         ? array<array-key, stdClass>
+     *                         : (
+     *                             $output is 'ARRAY_A'
+     *                                 ? list<array<array-key, mixed>>
+     *                                 : (
+     *                                     $output is 'ARRAY_N'
+     *                                         ? list<list<mixed>>
+     *                                         : null
+     *                                 )
+     *                         )
+     *                 )
+     *         )
+     *         : null
+     * )
+     * @psalm-ignore-nullable-return
+     */
+    public function get_results($query = null, $output = OBJECT) {}
+
+    /**
+     * @param string $text
+     * @return string
+     * @psalm-taint-specialize
+     * @psalm-flow ($text) -> return
+     */
+    public function esc_like($text) {}
 }
 
 // The `@property` tags of the WordPress 7 stubs would seal these classes, but their __get() serves
@@ -73,6 +111,19 @@ class WP_Object_Cache {}
  * }
  */
 function wp_get_upload_dir() {}
+
+/**
+ * WordPress passes three arguments, but a callback may take fewer. Psalm accepts that only for closures, so each number
+ * of parameters is a type of its own.
+ *
+ * @param non-empty-string $tag
+ * @param (callable(array<string>, string|null, string): string)
+ *     |(callable(array<string>, string|null): string)
+ *     |(callable(array<string>): string)
+ *     |(callable(): string) $callback
+ * @return void
+ */
+function add_shortcode($tag, $callback) {}
 
 /**
  * @template TFilterValue
