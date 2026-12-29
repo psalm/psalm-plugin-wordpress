@@ -30,3 +30,11 @@ function print_title( array $args, bool $has_title ): void {
 function options( array $args, array $defaults ): array {
 	return wp_parse_args( $args, $defaults );
 }
+
+// clauses under int keys do not change a named default
+/** @param array<int, array> $clauses */
+function relation( array $clauses, bool $any ): string {
+	$query = wp_parse_args( $clauses, $any ? [ 'relation' => 'OR' ] : [] );
+
+	return (string) ( $query['relation'] ?? null );
+}

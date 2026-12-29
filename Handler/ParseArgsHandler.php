@@ -9,7 +9,6 @@ use Psalm\Internal\Provider\ReturnTypeProvider\ArrayMergeReturnTypeProvider;
 use Psalm\Plugin\EventHandler\Event\FunctionReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\FunctionReturnTypeProviderInterface;
 use Psalm\Type;
-use Psalm\Type\Atomic\TArray;
 use Psalm\Type\Atomic\TKeyedArray;
 use Psalm\Type\Union;
 
@@ -56,17 +55,21 @@ final class ParseArgsHandler implements FunctionReturnTypeProviderInterface
             $event->getCodeLocation(),
         ));
 
+        if (
+            $merged_type === null
+            || $defaults_type?->isAlwaysTruthy()
+            || $source->getCodebase()->isTypeContainedByType($args_type, $merged_type)
+        ) {
+            return $merged_type;
+        }
+
         // empty defaults are not merged, so the int keys of the args may stay
-        if (!$defaults_type?->isAlwaysTruthy()) {
-            foreach ($args_type->getAtomicTypes() as $array) {
-                if ($array instanceof TArray && !$array->type_params[0]->isString()) {
-                    $merged_type = Type::combineUnionTypes($merged_type, new Union([$array]));
-                } elseif ($array instanceof TKeyedArray && !$array->is_list && !$array->getGenericKeyType()->isString()) {
-                    return null;
-                }
+        foreach ($args_type->getAtomicTypes() as $array) {
+            if ($array instanceof TKeyedArray) {
+                return null;
             }
         }
 
-        return $merged_type;
+        return Type::combineUnionTypes($merged_type, $args_type);
     }
 }
