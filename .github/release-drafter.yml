@@ -1,0 +1,59 @@
+# Config of .github/workflows/release-drafter.yml
+# @see https://github.com/release-drafter/release-drafter
+#
+# The type of the Conventional Commits PR title picks the section and the next version, labels are not used.
+# Each PR lands in its first matching section. Keep the types in sync with .github/workflows/pr-title.yml.
+
+name-template: '$RESOLVED_VERSION'
+tag-template: '$RESOLVED_VERSION'
+
+categories:
+  # `!` in the title. Entries lose their type, so without this section nothing would tell a breaking change apart.
+  - title: 'Breaking changes'
+    exclusive: true
+    semver-increment: 'major'
+    when:
+      conventional:
+        breaking: true
+
+  - title: 'Features'
+    exclusive: true
+    semver-increment: 'minor'
+    when:
+      conventional:
+        type: 'feat'
+
+  - title: 'Fixes'
+    exclusive: true
+    when:
+      conventional:
+        types: ['fix', 'perf']
+
+  - title: 'Docs'
+    exclusive: true
+    when:
+      conventional:
+        type: 'docs'
+
+  - title: 'Internal changes'
+    exclusive: true
+    when:
+      conventional:
+        types: ['refactor', 'test', 'build', 'ci', 'chore', 'revert']
+
+  - title: 'Other changes'
+
+replacers:
+  # The section already says the type, so the entry keeps only the description.
+  - target: change-title
+    search: '/^(?:feat|fix|perf|refactor|test|docs|build|ci|chore|revert)(?:\([^)]*\)+)?!?: (.*)$/'
+    replace: '\u$1'
+
+category-template: '### $TITLE'
+change-template: '* $CHANGE_TITLE by @$CHANGE_AUTHOR in $CHANGE_REFERENCE'
+template: |
+  ## What's Changed
+
+  $CHANGES
+
+  **Full Changelog**: https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...$RESOLVED_TAG
