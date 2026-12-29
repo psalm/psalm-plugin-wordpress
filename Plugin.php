@@ -25,7 +25,6 @@ use PhpParser\Node\Stmt\GroupUse;
 use PhpParser\Node\Stmt\Namespace_;
 use PhpParser\Node\Stmt\Return_;
 use PhpParser\Node\UseItem;
-use PhpParser\NodeFinder;
 use Psalm;
 use Psalm\Codebase;
 use Psalm\CodeLocation;
@@ -63,9 +62,9 @@ use PsalmWordPress\Handler\WpdbStateHandler;
 use SimpleXMLElement;
 
 /**
- * types: null if the hook exists, but its signature is unknown
+ * minimum_invoke_args: null if some invocation may pass anything, types are the known ones then
  *
- * @psalm-type Hook = array{hook_type: string, types: ?list<Union>, deprecated: bool, minimum_invoke_args: int<0, max>}
+ * @psalm-type Hook = array{hook_type: string, types: list<Union>, deprecated: bool, minimum_invoke_args: ?int<0, max>}
  */
 final class Plugin implements
     AfterEveryFunctionCallAnalysisInterface,
@@ -83,6 +82,9 @@ final class Plugin implements
      */
     public static $hooks = [];
 
+    /** @var array<string, true> names of hooks a variable probably holds, without a kind */
+    public static array $guesses = [];
+
     /**
      * @var string[]
      */
@@ -92,6 +94,7 @@ final class Plugin implements
     public function __invoke(RegistrationInterface $registration, ?\SimpleXMLElement $config = null): void
     {
         static::$hooks = [];
+        static::$guesses = [];
         static::$parseErrors = [];
 
         $registration->registerHooksFromClass(static::class);
@@ -473,8 +476,12 @@ final class Plugin implements
 
         // isn't actually supported by the wp-hooks-generator yet and will be handled as regular string there
         // just handle it generically here for the time being.
-        if ($arg instanceof PhpParser\Node\Expr\ConstFetch || $arg instanceof PhpParser\Node\Expr\ClassConstFetch || $arg instanceof MagicConst) {
+        if ($arg instanceof PhpParser\Node\Expr\ConstFetch || $arg instanceof PhpParser\Node\Expr\ClassConstFetch) {
             return '{$variable}';
+        }
+
+        if ($arg instanceof MagicConst) {
+            return '{$' . $arg->getName() . '}';
         }
 
         // null: the name is unknown, the call is not checked.
@@ -566,8 +573,10 @@ final class Plugin implements
             return $type->getSingleStringLiteral()->value;
         }
 
-        // a declaration with __CLASS__ matches many names, but a subscription is to a single one, which is unknown here.
-        return (new NodeFinder())->findFirstInstanceOf($name, MagicConst::class) === null ? static::getDynamicHookName($name) : null;
+        $pattern = static::getDynamicHookName($name);
+
+        // a name with __CLASS__ is a single one, which is unknown here.
+        return $pattern === null || str_contains($pattern, '{$__') ? null : $pattern;
     }
 
     #[\Override]
@@ -698,6 +707,14 @@ final class Plugin implements
         }
 
         $hook = static::$hooks[ $hook_name ] ?? static::getDynamicHookData($hook_name, $is_action_not_filter);
+        if ($hook === null && isset(static::$guesses[ $hook_name ])) {
+            $hook = [
+                'hook_type' => $is_action_not_filter ? 'action' : 'filter',
+                'types' => [],
+                'deprecated' => false,
+                'minimum_invoke_args' => null,
+            ];
+        }
 
         // if we declare/invoke the hook, the hook obviously exists.
         if (! $is_invoke && ! $hook) {
@@ -773,8 +790,9 @@ final class Plugin implements
         }
 
         $hook_types = $hook['types'];
+        $minimum_invoke_args = $hook['minimum_invoke_args'];
         // don't modify the param types for utility types, since the stubbed ones are fine.
-        if ($hook_types === null || ! ($is_invoke || in_array($function_id, [ 'add_action', 'add_filter' ], true))) {
+        if ($is_invoke ? $minimum_invoke_args === null : ! in_array($function_id, [ 'add_action', 'add_filter' ], true)) {
             return null;
         }
 
@@ -801,6 +819,7 @@ final class Plugin implements
         } else {
             // null: unknown, all params are optional then.
             $num_args = match (true) {
+                $minimum_invoke_args === null => null,
                 $accepted_args === null => 1,
                 $accepted_args instanceof PhpParser\Node\Scalar\Int_ => $accepted_args->value,
                 default => null,
@@ -809,7 +828,7 @@ final class Plugin implements
             // we must slice, to get the number of params matching the number of args, so it will report an error if the number is wrong.
             $hook_types = array_slice($hook_types, 0, $num_args);
             // all args that go above the minimum invoke args must be optional.
-            $required_params_count = min($num_args ?? 0, $hook['minimum_invoke_args']);
+            $required_params_count = min($num_args ?? 0, $minimum_invoke_args ?? 0);
         }
 
         $get_type = static fn(Expr $expr): ?Union => static::getTypeFromArg($expr, $context, $statements_source);
@@ -817,7 +836,7 @@ final class Plugin implements
         // the default is 1 accepted arg, but this hook does not have any: WordPress passes an empty string to the callback,
         // which user functions ignore, but built-in ones don't.
         // if accepted args are provided psalm will report an InvalidArgument error by default already.
-        if ($is_action && $max_params === 0 && $accepted_args === null && $callback !== null && $code_location) {
+        if ($is_action && $max_params === 0 && $num_args !== null && $accepted_args === null && $callback !== null && $code_location) {
             $built_in = HookCallback::getBuiltInWithoutParams($callback, $get_type);
             if ($built_in !== null) {
                 IssueBuffer::accepts(
@@ -874,14 +893,14 @@ final class Plugin implements
             $callable_types = [ new TCallable(null, $is_action ? null : $return_type) ];
             // the params of a closure take their types from the hook. Psalm does not check the return type of a string against a union.
             if ($callback instanceof Expr\Closure || $callback instanceof Expr\ArrowFunction) {
-                $callable_types[] = new TCallable($hook_params, $return_type);
+                $callable_types[] = new TCallable([ ...$hook_params, new FunctionLikeParameter('params', false, Type::getMixed(), is_variadic: true) ], $return_type);
             }
         } else {
             $args_type = $max_params === 0 || $min_args >= $max_params ? Type::getInt(false, $max_params) : new Union([ new TIntRange($min_args, $max_params) ]);
             $callable_types = [ new TCallable($hook_params, $return_type) ];
         }
 
-        if ($accepted_args === null) {
+        if ($num_args !== null && $accepted_args === null) {
             // WordPress passes 1 arg by default, which a callback without params ignores.
             $takes_no_params = match (true) {
                 $hook_params === [] => true,
@@ -991,17 +1010,17 @@ final class Plugin implements
 
     /**
      * @param string $hook_name
-     * @param ?array<int<0, max>, Union> $types null if the signature is unknown
+     * @param ?array<int<0, max>, Union> $types null if the arguments are unknown
      * @return void
      */
     public static function registerHook(string $hook_name, ?array $types, string $hook_type, bool $is_deprecated)
     {
-        // a filter needs a value, and a pattern like "{$group}/{$event}" matches unrelated hooks.
-        if (($types === [] && $hook_type === 'filter') || preg_match('/\w/', (string) preg_replace('/{(?:[^{}]+|(?R))*+}/', '', $hook_name)) !== 1) {
+        // a filter needs a value, and patterns like "{$group}/{$event}" or "{$__CLASS__}_init" match unrelated hooks.
+        if (($types === [] && $hook_type === 'filter') || str_contains($hook_name, '{$__') || preg_match('/\w/', (string) preg_replace('/{(?:[^{}]+|(?R))*+}/', '', $hook_name)) !== 1) {
             $types = null;
         }
 
-        $minimum_invoke_args = count($types ?? []);
+        $minimum_invoke_args = $types === null ? null : count($types);
 
         // do not assign empty types if we already have this hook registered.
         if (isset(static::$hooks[ $hook_name ]) && $types === []) {
@@ -1010,20 +1029,27 @@ final class Plugin implements
                 static::$hooks[ $hook_name ]['deprecated'] = $is_deprecated;
             }
 
-            if ($hook_type !== '') {
+            if ($hook_type !== '' && static::$hooks[ $hook_name ]['minimum_invoke_args'] !== null) {
                 static::$hooks[ $hook_name ]['minimum_invoke_args'] = 0;
             }
 
             return;
         }
 
+        $types ??= [];
+
         // if this hook is registered already.
         if (isset(static::$hooks[ $hook_name ])) {
-            $minimum_invoke_args = static::$hooks[ $hook_name ]['hook_type'] === '' ? $minimum_invoke_args : min(static::$hooks[ $hook_name ]['minimum_invoke_args'], $minimum_invoke_args);
+            $known_invoke_args = static::$hooks[ $hook_name ]['minimum_invoke_args'];
+            if ($known_invoke_args === null || $minimum_invoke_args === null) {
+                $minimum_invoke_args = null;
+            } elseif (static::$hooks[ $hook_name ]['hook_type'] !== '') {
+                $minimum_invoke_args = min($known_invoke_args, $minimum_invoke_args);
+            }
             // if we have more types than already registered, we overwrite existing ones, but keep additional ones (array_merge would combine them which is wrong)
             // except where type is "mixed" and we have a more specific type, we keep the more specific type
             // we do not merge types together, as this would lead to a complete chaos and no PHPDocs matching up whatsoever.
-            foreach ($types ?? [] as $key => $param_type) {
+            foreach ($types as $key => $param_type) {
                 if (! isset(static::$hooks[ $hook_name ]['types'][ $key ])) {
                     // new type has more types than existing.
                     break;
@@ -1033,22 +1059,21 @@ final class Plugin implements
                     $types[ $key ] = static::$hooks[ $hook_name ]['types'][ $key ];
                 }
             }
-            // an invocation with unknown arguments may pass anything.
-            $types = $types === null || static::$hooks[ $hook_name ]['types'] === null ? null : $types + static::$hooks[ $hook_name ]['types'];
+            $types += static::$hooks[ $hook_name ]['types'];
 
             // if it's deprecated anywhere, keep it deprecated.
             $is_deprecated = static::$hooks[ $hook_name ]['deprecated'] === true ? true : $is_deprecated;
         }
 
         // if there are keys missing, e.g. due to an invalid docblock, we need to set them to mixed.
-        if ($types !== null && $types !== []) {
+        if ($types !== []) {
             $types += array_fill(0, max(array_keys($types)) + 1, Type::getMixed());
             ksort($types);
         }
 
         static::$hooks[ $hook_name ] = [
             'hook_type' => $hook_type,
-            'types' => $types === null ? null : array_values($types),
+            'types' => array_values($types),
             'deprecated' => $is_deprecated,
             'minimum_invoke_args' => $minimum_invoke_args,
         ];
@@ -1083,7 +1108,7 @@ final class HookNodeVisitor extends PhpParser\NodeVisitorAbstract
     /** @var list<array{name: string, hook_type: string, types: ?list<Union>, deprecated: bool}> */
     public $hooks = [];
 
-    /** @var array<string, array{string, bool}> hook type and deprecation of the names a variable probably holds */
+    /** @var array<string, true> */
     public array $guesses = [];
 
     /** @var array<string, string> the last literal assigned to a variable, in any scope */
@@ -1256,15 +1281,15 @@ final class HookNodeVisitor extends PhpParser\NodeVisitorAbstract
         // the call may lack the hook name, or be a first-class callable.
         $name = CallArgument::find($node->args, $name_position, $name_param);
         $hook_name = $name === null ? null : $this->getHookName($name);
-        $is_deprecated = str_contains($function, '_deprecated');
         if (! $hook_name) {
             if ($hook_type !== '' && $name instanceof Variable && is_string($name->name) && isset($this->literals[ $name->name ])) {
-                $this->guesses[ $this->literals[ $name->name ] ] = [ $hook_type, $is_deprecated ];
+                $this->guesses[ $this->literals[ $name->name ] ] = true;
             }
 
             return null;
         }
 
+        $is_deprecated = str_contains($function, '_deprecated');
         $types = $hook_type === '' ? [] : $this->getArgumentTypes($node, $args_position, $name_param === 'hook');
         if ($hook_type !== '' && $doc !== null) {
             // quick and dirty.

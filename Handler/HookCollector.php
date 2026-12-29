@@ -28,7 +28,6 @@ final class HookCollector implements AfterCodebasePopulatedInterface
     public static function afterCodebasePopulated(AfterCodebasePopulatedEvent $event): void
     {
         $codebase = $event->getCodebase();
-        $guesses = [];
         foreach (self::getFiles($codebase) as $file_path) {
             $visitor = new HookNodeVisitor($codebase);
             try {
@@ -47,14 +46,7 @@ final class HookCollector implements AfterCodebasePopulatedInterface
                 Plugin::registerHook($hook['name'], $hook['types'], $hook['hook_type'], $hook['deprecated']);
             }
 
-            $guesses += $visitor->guesses;
-        }
-
-        foreach ($guesses as $name => [ $hook_type, $is_deprecated ]) {
-            // a guess can be wrong: it must not change what is known.
-            if (! isset(Plugin::$hooks[ $name ]) && ! Plugin::getDynamicHookData((string) $name, true) && ! Plugin::getDynamicHookData((string) $name)) {
-                Plugin::registerHook((string) $name, null, $hook_type, $is_deprecated);
-            }
+            Plugin::$guesses += $visitor->guesses;
         }
     }
 
