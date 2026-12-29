@@ -91,7 +91,7 @@ jobs:
         run: vendor/bin/php-cs-fixer check --format=checkstyle | cs2pr
 
   tests:
-    name: Tests on PHP ${{ matrix.php-version }}
+    name: Tests on PHP ${{ matrix.php-version }}${{ matrix.dependencies == 'lowest' && ', lowest dependencies' || '' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -101,6 +101,12 @@ jobs:
           - '8.3'
           - '8.4'
           - '8.5'
+        dependencies:
+          - highest
+        include:
+          # The lowest versions that composer.json allows.
+          - php-version: '8.2'
+            dependencies: lowest
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -124,12 +130,12 @@ jobs:
           path: |
             ${{ steps.composer-cache.outputs.files_cache }}
             ${{ steps.composer-cache.outputs.vcs_cache }}
-          key: ${{ runner.os }}-composer-${{ hashFiles('composer.json') }}
+          key: ${{ runner.os }}-composer-${{ hashFiles('composer.json') }}${{ matrix.dependencies == 'lowest' && '-lowest' || '' }}
           restore-keys: |
             ${{ runner.os }}-composer-
 
       - name: Install dependencies
-        run: composer install --ansi --no-interaction --no-progress
+        run: composer update --ansi --no-interaction --no-progress ${{ matrix.dependencies == 'lowest' && '--prefer-lowest --prefer-stable' || '' }}
 
       - name: Show Psalm version
         run: vendor/bin/psalm --version
