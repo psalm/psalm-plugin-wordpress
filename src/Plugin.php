@@ -32,6 +32,8 @@ final class Plugin implements PluginEntryPointInterface
     #[\Override]
     public function __invoke(RegistrationInterface $registration, ?\SimpleXMLElement $config = null): void
     {
+        spl_autoload_register([ self::class, 'loadClass' ], prepend: true);
+
         // e.g. psalm-plugin added the new class name next to the old one with options
         if ($config === null && self::hasEntryWithOptions()) {
             return;
@@ -156,6 +158,20 @@ final class Plugin implements PluginEntryPointInterface
 
             foreach ($hooks as $file) {
                 HookFile::load($file);
+            }
+        }
+    }
+
+    /**
+     * Loads a class of this installation of the plugin. Psalm installed outside of the project takes this file from the
+     * project, but its own autoloader would find the other classes in its own copy of the plugin, maybe another version.
+     */
+    private static function loadClass(string $class): void
+    {
+        if (str_starts_with($class, __NAMESPACE__ . '\\')) {
+            $file = __DIR__ . '/' . strtr(substr($class, strlen(__NAMESPACE__) + 1), '\\', '/') . '.php';
+            if (is_file($file)) {
+                require_once $file;
             }
         }
     }

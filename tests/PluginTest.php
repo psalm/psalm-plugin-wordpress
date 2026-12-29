@@ -119,6 +119,33 @@ final class PluginTest extends TestCase
         self::assertSame(['mixed', 'mixed', 'int'], array_map(strval(...), HookRegistry::$hooks['acme_paid']['types']));
     }
 
+    /**
+     * Psalm installed outside of the project loads the Plugin of the project, but its autoloader comes first.
+     */
+    #[Test]
+    public function uses_no_class_of_another_installation(): void
+    {
+        $code = <<<'PHP'
+            [, $root] = $argv;
+            require $root . '/vendor/autoload.php';
+            spl_autoload_register(static function (string $class): void {
+                if (str_starts_with($class, 'Psalm\WordPressPlugin\\') && $class !== 'Psalm\WordPressPlugin\Plugin') {
+                    exit("$class of another installation");
+                }
+            }, prepend: true);
+            Psalm\Config::loadFromXML($root, '<psalm xmlns="https://getpsalm.org/schema/config" />');
+            require_once $root . '/src/Plugin.php';
+            $registration = new class implements Psalm\Plugin\RegistrationInterface {
+                public function addStubFile(string $file_name): void {}
+                public function registerHooksFromClass(string $handler): void {}
+            };
+            (new Psalm\WordPressPlugin\Plugin())($registration, new SimpleXMLElement('<pluginClass><useDefaultHooks value="false" /></pluginClass>'));
+            echo 'own classes';
+            PHP;
+
+        self::assertSame('own classes', shell_exec(implode(' ', array_map(escapeshellarg(...), [PHP_BINARY, '-r', $code, dirname(__DIR__)]))));
+    }
+
     #[Test]
     public function finds_stub_files_from_any_working_directory(): void
     {
