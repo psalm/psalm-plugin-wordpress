@@ -94,11 +94,14 @@ final class PsalmProcessTest extends TestCase
             function wp_parse_args($args, $defaults = []) {}
             /** @return list<string> */
             function wp_list_pluck($input_list, $field, $index_key = null) {}
+            /** @return int */
+            function add_action($hook_name, $callback, $priority = 10, $accepted_args = 1) {}
             EOD);
         $this->write('src/custom_stubs.php', <<<'EOD'
             <?php
             echo strlen( wp_parse_args( [ 'title' => 1 ] )['title'] );
             echo implode( ',', wp_list_pluck( [ [ 'id' => [] ] ], 'id' ) );
+            echo dechex( add_action( 'init', static fn() => 1 ) );
             EOD);
 
         self::assertSame([], $this->runPsalm(
