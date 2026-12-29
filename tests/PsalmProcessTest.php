@@ -154,7 +154,8 @@ final class PsalmProcessTest extends TestCase
             ['autoload' => ['psr-4' => ['PsalmWordPress\\' => dirname(__DIR__) . '/compat/']]],
             JSON_THROW_ON_ERROR,
         ));
-        exec('composer dump-autoload -a --no-interaction --working-dir=' . escapeshellarg($this->dir) . ' 2>&1', $output, $exitCode);
+        // the caller's variables could point Composer at another project
+        exec('env -u COMPOSER -u COMPOSER_VENDOR_DIR composer dump-autoload -a --no-interaction --working-dir=' . escapeshellarg($this->dir) . ' 2>&1', $output, $exitCode);
 
         self::assertSame(0, $exitCode, implode("\n", $output));
         self::assertArrayHasKey('PsalmWordPress\Plugin', require $this->dir . '/vendor/composer/autoload_classmap.php');
