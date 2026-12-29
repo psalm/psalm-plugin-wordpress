@@ -11,7 +11,23 @@ use Psalm\Type\TaintKind;
 final class WpdbHandler implements AfterClassLikeVisitInterface, AfterMethodCallAnalysisInterface
 {
     private const SQL_METHODS = [ 'query', 'get_results', 'get_row', 'get_var', 'get_col' ];
-    private const QUERY_METHODS = [ 'flush', 'query', 'get_results', 'get_row', 'get_var', 'get_col', 'insert', 'replace', 'update', 'delete' ];
+
+    private const QUERY_METHODS = [
+        'flush', 'query', 'get_results', 'get_row', 'get_var', 'get_col', 'insert', 'replace', 'update', 'delete',
+        'get_col_charset', 'get_col_length', 'strip_invalid_text_for_column', '_insert_replace_helper',
+    ];
+
+    // false: the property holds new items, but is not null again
+    private const STATE = [
+        'last_error' => true,
+        'last_query' => true,
+        'last_result' => false,
+        'num_rows' => true,
+        'rows_affected' => true,
+        'insert_id' => true,
+        'num_queries' => true,
+        'queries' => true,
+    ];
 
     #[\Override]
     public static function afterClassLikeVisit(AfterClassLikeVisitEvent $event): void
@@ -21,21 +37,10 @@ final class WpdbHandler implements AfterClassLikeVisitInterface, AfterMethodCall
             return;
         }
 
-        foreach (self::QUERY_METHODS as $name) {
-            // Psalm infers the written properties from method bodies, which stubs do not have, so it would keep
-            // e.g. a narrowed `last_error` across the next query.
-            if (isset($storage->methods[$name])) {
-                $storage->methods[$name]->this_property_mutations ??= [
-                    'last_error' => true,
-                    'last_query' => true,
-                    'last_result' => true,
-                    'num_rows' => true,
-                    'rows_affected' => true,
-                    'insert_id' => true,
-                    'num_queries' => true,
-                    'queries' => true,
-                ];
-            }
+        // Psalm infers the written properties from method bodies, which stubs do not have, so it would keep e.g. a narrowed
+        // `last_error` across the next query.
+        foreach (array_intersect_key($storage->methods, array_flip(self::QUERY_METHODS)) as $method) {
+            $method->this_property_mutations = self::STATE;
         }
 
         foreach (self::SQL_METHODS as $name) {
