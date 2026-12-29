@@ -65,8 +65,5 @@ class TestConfig extends Config
         $this->setIncludeCollector(new IncludeCollector());
         $this->collectPredefinedConstants();
         $this->collectPredefinedFunctions();
-
-        // Psalm 7 reports the docblock issues of the stubs plugins add, and the third-party WordPress stubs have some
-        $this->setAdvancedErrorLevel('InvalidDocblock', [ [ 'type' => 'suppress', 'directory' => [ [ 'name' => 'vendor' ] ] ] ], 'error');
     }
 }
