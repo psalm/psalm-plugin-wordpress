@@ -49,7 +49,7 @@ PHP code that uses another class of the old namespace has to change.
 Two mistakes that had no clear message before now stop the run:
 
 * `useDefaultStubs`, `useDefaultHooks`, `requireAllParams` and `recursive` take only `true` or `false`, in lower case and as an attribute. Write `<requireAllParams value="true" />`, not `<requireAllParams>true</requireAllParams>`.
-* A file in `<hooks>` must be a valid hook file. Generate a broken one again with [wp-hooks/generator](https://github.com/wp-hooks/generator) or remove it.
+* A file in `<hooks>` must be a valid hook file. Generate a broken one again with [wp-hooks/generator](https://github.com/wp-hooks/generator) or remove it. This includes every `actions.json`, `filters.json` and `hooks.json` in a directory with `recursive="true"`, which is now searched at any depth.
 
 The plugin now loads `php-stubs/woocommerce-stubs`, `php-stubs/acf-pro-stubs` and `php-stubs/wordpress-tests-stubs` when they are installed. You can remove their files from `<stubs>`, unless `useDefaultStubs` is `false`.
 
