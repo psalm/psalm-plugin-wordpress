@@ -102,8 +102,6 @@ final class Plugin implements
             );
 
             StubDocblockHandler::$stubFiles = array_fill_keys($vendor_stubs, true);
-            // Psalm registers only classes that are loaded already
-            class_exists(StubDocblockHandler::class);
             $registration->registerHooksFromClass(StubDocblockHandler::class);
         }
 
