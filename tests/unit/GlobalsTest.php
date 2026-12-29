@@ -61,6 +61,35 @@ class GlobalsTest extends BaseTestCase
 				}
 				EOD,
             ],
+            'wpdb->last_error is forgotten after the next query' => [
+                <<<'EOD'
+				<?php
+				function run_queries(): void {
+					global $wpdb;
+					$wpdb->query( 'A' );
+					if ( $wpdb->last_error ) {
+						return;
+					}
+					$wpdb->query( 'B' );
+					if ( $wpdb->last_error ) {
+						return;
+					}
+				}
+				EOD,
+            ],
+            'an assigned wpdb->last_error is forgotten after a query' => [
+                <<<'EOD'
+				<?php
+				function read_rows(): void {
+					global $wpdb;
+					$wpdb->last_error = '';
+					$wpdb->get_results( 'B' );
+					if ( $wpdb->last_error ) {
+						return;
+					}
+				}
+				EOD,
+            ],
         ];
     }
 

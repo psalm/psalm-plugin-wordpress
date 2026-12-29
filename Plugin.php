@@ -46,6 +46,7 @@ use Psalm\Type\Atomic;
 use Psalm\Type\Atomic\TCallable;
 use Psalm\Type\Atomic\TIntRange;
 use Psalm\Type\Union;
+use PsalmWordPress\Handler\WpdbStateHandler;
 use SimpleXMLElement;
 
 /**
@@ -95,6 +96,8 @@ final class Plugin implements
         if (! isset($config->useDefaultStubs['value']) || (string) $config->useDefaultStubs['value'] !== 'false') {
             array_map([ $registration, 'addStubFile' ], $this->getStubFiles());
             Config::getInstance()->globals += Globals::TYPES;
+            class_exists(WpdbStateHandler::class); // registration does not autoload
+            $registration->registerHooksFromClass(WpdbStateHandler::class);
         }
 
         // if useDefaultHooks is not set or set to anything except false, we want to load the hooks included in this plugin.

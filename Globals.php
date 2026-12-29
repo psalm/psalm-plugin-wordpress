@@ -4,9 +4,8 @@ namespace PsalmWordPress;
 
 final class Globals
 {
-    // What WordPress has set by `init` is not nullable. Left out are globals whose type depends on the setup, such as
-    // `$blog_id` or `$wp_object_cache`, or that are lazily created, and those whose usual use includes both a null
-    // guard and a direct read (`$post`, `$wp_filesystem`), because either type reports correct code.
+    // What WordPress has set by `init` is not nullable. `$post`, `$wp_filesystem` and `$wp_roles` are left out: their
+    // usual use includes both a null guard and a direct read.
     /**
      * @var array<string, string>
      */
@@ -22,7 +21,6 @@ final class Globals
         '$wp_locale_switcher' => 'WP_Locale_Switcher',
         '$wp_query' => 'WP_Query',
         '$wp_rewrite' => 'WP_Rewrite',
-        '$wp_roles' => 'WP_Roles',
         '$wp_textdomain_registry' => 'WP_Textdomain_Registry',
         '$wp_the_query' => 'WP_Query',
         '$wp_version' => 'string',
