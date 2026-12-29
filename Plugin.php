@@ -46,6 +46,7 @@ use Psalm\Type\Atomic;
 use Psalm\Type\Atomic\TCallable;
 use Psalm\Type\Atomic\TIntRange;
 use Psalm\Type\Union;
+use PsalmWordPress\Handler\HookCallback;
 use PsalmWordPress\Handler\StubDocblockHandler;
 use SimpleXMLElement;
 
@@ -929,25 +930,44 @@ final class Plugin implements
             return null;
         }
 
+        // the arguments of add_action/add_filter, by position or by name.
+        $callback = null;
+        $accepted_args = null;
+        foreach ($call_args as $position => $call_arg) {
+            $name = $call_arg->name === null ? $position : $call_arg->name->name;
+            if ($name === 1 || $name === 'callback') {
+                $callback = $call_arg->value;
+            } elseif ($name === 3 || $name === 'accepted_args') {
+                $accepted_args = $call_arg->value;
+            }
+        }
+
+        $context = $event->getContext();
+        $get_type = static fn(PhpParser\Node\Expr $expr): ?Union => $context === null ? null : static::getTypeFromArg($expr, $context, $statements_source);
+
         // Check how many args the filter is registered with.
         $accepted_args_provided = false;
+        $accepted_args_unknown = false;
         if ($is_invoke) {
             // need to deduct 1, since the first argument (string) is the hardcoded hook name, which is added manually later on, since it's not in the PHPDoc.
             $num_args = count($call_args) - 1;
         } else {
             $num_args = 1;
-            if (isset($call_args[3]->value->value) && ! isset($call_args[3]->name)) {
-                $num_args = max(0, (int) $call_args[3]->value->value);
+            if ($accepted_args !== null) {
                 $accepted_args_provided = true;
-            }
-
-            // named arguments.
-            foreach ($call_args as $call_arg) {
-                if (isset($call_arg->name) && $call_arg->name instanceof PhpParser\Node\Identifier && $call_arg->name->name === 'accepted_args') {
-                    $num_args = max(0, (int) $call_arg->value->value);
-                    $accepted_args_provided = true;
-                    break;
+                $count = null;
+                if ($accepted_args instanceof PhpParser\Node\Scalar\Int_ || $accepted_args instanceof String_ || $accepted_args instanceof PhpParser\Node\Scalar\Float_) {
+                    $count = (int) $accepted_args->value;
+                } else {
+                    $type = $get_type($accepted_args);
+                    if ($type && $type->isSingleIntLiteral()) {
+                        $count = $type->getSingleIntLiteral()->value;
+                    }
                 }
+
+                $accepted_args_unknown = $count === null;
+                // the params are not checked for an unknown count, so none is needed.
+                $num_args = max(0, $count ?? 0);
             }
         }
 
@@ -963,16 +983,20 @@ final class Plugin implements
             } else {
                 // add_action default has 1 arg, but this hook does not accept any args.
                 if ($is_action) {
-                    // if accepted args are not provided, it will use the default value, so we need to give an error
-                    // if it's provided psalm will report an InvalidArgument error by default already.
-                    if ($code_location && $accepted_args_provided === false) {
-                        IssueBuffer::accepts(
-                            new HookInvalidArgs(
-                                'Hook "' . $hook_name . '" does not accept any args, but the default number of args of add_action is 1. Please pass 0 as 4th argument',
-                                $code_location,
-                            ),
-                            $statements_source->getSuppressedIssues(),
-                        );
+                    // with the default of 1 accepted arg WordPress passes an empty string to the callback,
+                    // which user functions ignore, but built-in ones don't.
+                    // if accepted args are provided psalm will report an InvalidArgument error by default already.
+                    if ($code_location && $accepted_args_provided === false && $callback !== null) {
+                        $built_in = HookCallback::getBuiltInWithoutParams($callback, $get_type);
+                        if ($built_in !== null) {
+                            IssueBuffer::accepts(
+                                new HookInvalidArgs(
+                                    'Hook "' . $hook_name . '" does not accept any args, but WordPress passes an empty string to the callback and the built-in function "' . $built_in . '" throws on it. Please pass 0 as 4th argument',
+                                    $code_location,
+                                ),
+                                $statements_source->getSuppressedIssues(),
+                            );
+                        }
                     }
                     $hook_types = [];
                 } else {
@@ -1042,17 +1066,35 @@ final class Plugin implements
             }
         }
 
-        $args_type = $max_params === 0 || $min_args >= $max_params ? Type::getInt(false, $max_params) : new Union([ new TIntRange($min_args, $max_params) ]);
+        if ($accepted_args_unknown) {
+            $args_type = Type::getInt();
+            // null params: the number of params can't be checked, the return type of a filter still can.
+            $callable_types = [ new TCallable(null, $is_action ? null : $return_type) ];
+        } else {
+            $args_type = $max_params === 0 || $min_args >= $max_params ? Type::getInt(false, $max_params) : new Union([ new TIntRange($min_args, $max_params) ]);
+            $callable_types = [ new TCallable($hook_params, $return_type) ];
+        }
+
+        if (! $accepted_args_provided) {
+            // WordPress passes 1 arg by default, which a callback without params ignores.
+            $takes_no_params = match (true) {
+                $hook_params === [] => true,
+                $callback === null => null,
+                default => HookCallback::takesNoParams($callback, $get_type, $statements_source),
+            };
+
+            if ($takes_no_params !== false) {
+                // a null return type also accepts action callbacks which don't declare one.
+                $no_params_type = new TCallable([], $is_action ? null : $return_type);
+                // a union loses the signature in the messages, so only use it if the callback is unknown.
+                $callable_types = $takes_no_params ? [ $no_params_type ] : [ $no_params_type, ...$callable_types ];
+            }
+        }
 
         $return = [
             // the first argument of each FunctionLikeParameter must match the param name of the function to allow the use of named arguments.
             new FunctionLikeParameter('hook_name', false, Type::getNonEmptyString(), null, null, null, false),
-            new FunctionLikeParameter('callback', false, new Union([
-                new TCallable(
-                    $hook_params,
-                    $return_type,
-                ),
-            ]), null, null, null, false),
+            new FunctionLikeParameter('callback', false, new Union($callable_types), null, null, null, false),
             // $is_optional arg in FunctionLikeParameter is true by default, so we can just set type of int directly without null (since it's not nullable anyway)
             new FunctionLikeParameter('priority', false, Type::getInt()),
             new FunctionLikeParameter('accepted_args', false, $args_type),

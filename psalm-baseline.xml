@@ -71,9 +71,6 @@
     <PossiblyUndefinedVariable>
       <code><![CDATA[$doc_block]]></code>
     </PossiblyUndefinedVariable>
-    <RedundantCondition>
-      <code><![CDATA[isset($call_arg->name) && $call_arg->name instanceof PhpParser\Node\Identifier]]></code>
-    </RedundantCondition>
     <RiskyTruthyFalsyComparison>
       <code><![CDATA[! $extended_var_id]]></code>
       <code><![CDATA[! $found]]></code>
@@ -95,9 +92,6 @@
       <code><![CDATA[empty($this->useStatements[ $node->alias->name ])]]></code>
       <code><![CDATA[empty($use_object->alias->name)]]></code>
     </RiskyTruthyFalsyComparison>
-    <UndefinedPropertyFetch>
-      <code><![CDATA[$call_arg->value->value]]></code>
-    </UndefinedPropertyFetch>
   </file>
   <file src="test.php">
     <HookNotFound>
