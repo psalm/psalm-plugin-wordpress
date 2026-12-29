@@ -1,0 +1,45 @@
+name: PR title
+
+# Release notes and the next version are built from PR titles, so a title must be a Conventional Commits header.
+
+on:
+  pull_request:
+    # `synchronize` reports the check on every new head commit, so it can be a required status check.
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-title:
+    name: Check PR title
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      pull-requests: read # read the current title
+    steps:
+      - uses: amannn/action-semantic-pull-request@v6
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          # Keep in sync with .github/release-drafter.yml.
+          types: |
+            feat
+            fix
+            perf
+            refactor
+            test
+            docs
+            build
+            ci
+            chore
+            revert
+          # No uppercase first letter, no issue number, no final period.
+          subjectPattern: ^(?![A-Z])(?!.*#\d).*[^.]$
+          subjectPatternError: |
+            The subject "{subject}" of the title "{title}" must not start with an uppercase letter,
+            end with a period or contain an issue number.
+            Example: fix(hooks): accept callbacks without parameters

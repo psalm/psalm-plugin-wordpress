@@ -1,0 +1,89 @@
+# Config of .github/workflows/release-drafter.yml and .github/workflows/pr-labels.yml
+# @see https://github.com/release-drafter/release-drafter
+#
+# The Conventional Commits title of a PR sets its release:* label and the next version, the label picks the section.
+# Each PR lands in its first matching section.
+
+name-template: '$RESOLVED_VERSION'
+tag-template: '$RESOLVED_VERSION'
+
+categories:
+  # `!` in the title. Entries lose their type, so without this section nothing would tell a breaking change apart.
+  - title: 'Breaking changes'
+    exclusive: true
+    semver-increment: 'major'
+    when:
+      conventional:
+        breaking: true
+
+  # No Conventional Commits type says "removed" or "deprecated", so these two labels are set by hand.
+  - title: 'Removed'
+    exclusive: true
+    when:
+      label: 'release:removed'
+
+  - title: 'Deprecations'
+    exclusive: true
+    when:
+      label: 'release:deprecation'
+
+  - title: 'Features'
+    exclusive: true
+    when:
+      label: 'release:feature'
+
+  - title: 'Fixes'
+    exclusive: true
+    when:
+      label: 'release:fix'
+
+  - title: 'Docs'
+    exclusive: true
+    when:
+      label: 'release:docs'
+
+  - title: 'Internal changes'
+    exclusive: true
+    when:
+      label: 'release:internal'
+
+  - title: 'Other changes'
+
+  # Separate from the Features section, so a `feat` listed under Removed or Deprecations still raises the minor version.
+  - type: 'version-resolver'
+    semver-increment: 'minor'
+    when:
+      conventional:
+        type: 'feat'
+
+# A changed title replaces the label. Labels without a rule here are left alone.
+sync-labels: true
+# Keep the types in sync with .github/workflows/pr-title.yml.
+autolabeler:
+  - labels: ['release:feature']
+    title:
+      - '/^feat(\([^)]*\))?!?: /'
+  - labels: ['release:fix']
+    title:
+      - '/^(fix|perf)(\([^)]*\))?!?: /'
+  - labels: ['release:docs']
+    title:
+      - '/^docs(\([^)]*\))?!?: /'
+  - labels: ['release:internal']
+    title:
+      - '/^(refactor|test|build|ci|chore|revert)(\([^)]*\))?!?: /'
+
+replacers:
+  # The section already says the type, so the entry keeps only the description.
+  - target: change-title
+    search: '/^(?:feat|fix|perf|refactor|test|docs|build|ci|chore|revert)(?:\([^)]*\))?!?: (.*)$/'
+    replace: '\u$1'
+
+category-template: '### $TITLE'
+change-template: '* $CHANGE_TITLE by @$CHANGE_AUTHOR in $CHANGE_REFERENCE'
+template: |
+  ## What's Changed
+
+  $CHANGES
+
+  **Full Changelog**: https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...$RESOLVED_TAG
