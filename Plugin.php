@@ -79,14 +79,6 @@ final class Plugin implements
     public static $requireAllParams = false;
 
     /**
-     * @var array{useDefaultHooks: bool, hooks: list<string>}
-     */
-    public static $configHooks = [
-        'useDefaultHooks' => false,
-        'hooks' => [],
-    ];
-
-    /**
      * @var array<string, Hook>
      */
     public static $hooks = [];
@@ -99,6 +91,9 @@ final class Plugin implements
     #[\Override]
     public function __invoke(RegistrationInterface $registration, ?\SimpleXMLElement $config = null): void
     {
+        static::$hooks = [];
+        static::$parseErrors = [];
+
         $registration->registerHooksFromClass(static::class);
         // Psalm takes only loaded classes
         class_exists(Handler\HookCollector::class);
@@ -112,9 +107,7 @@ final class Plugin implements
         $registration->registerHooksFromClass(ListPluckHandler::class);
 
         // if all possible params of an apply_filters should be required.
-        if (isset($config->requireAllParams['value']) && (string) $config->requireAllParams['value'] === 'true') {
-            static::$requireAllParams = true;
-        }
+        static::$requireAllParams = isset($config->requireAllParams['value']) && (string) $config->requireAllParams['value'] === 'true';
 
         // if useDefaultStubs is not set or set to anything except false, we want to load the stubs included in this plugin.
         if (! isset($config->useDefaultStubs['value']) || (string) $config->useDefaultStubs['value'] !== 'false') {
@@ -143,7 +136,10 @@ final class Plugin implements
 
         // if useDefaultHooks is not set or set to anything except false, we want to load the hooks included in this plugin.
         if (! isset($config->useDefaultHooks['value']) || (string) $config->useDefaultHooks['value'] !== 'false') {
-            static::$configHooks['useDefaultHooks'] = true;
+            $wp_hooks_data_dir = self::getPackageDir('wp-hooks/wordpress-core') . '/hooks';
+
+            static::loadHooksFromFile($wp_hooks_data_dir . '/actions.json');
+            static::loadHooksFromFile($wp_hooks_data_dir . '/filters.json');
         }
 
         if (! empty($config->hooks)) {
@@ -205,11 +201,10 @@ final class Plugin implements
                 }
             }
 
-            // Don't need the keys anymore and ensures array_merge runs smoothly later on.
-            static::$configHooks['hooks'] = array_values($hooks);
+            foreach ($hooks as $file) {
+                static::loadHooksFromFile($file);
+            }
         }
-
-        static::loadStubbedHooks();
     }
 
     /**
@@ -243,24 +238,6 @@ final class Plugin implements
             // optional
             ...(InstalledVersions::isInstalled($tests_stubs) ? [ self::getPackageDir($tests_stubs) . DIRECTORY_SEPARATOR . 'wordpress-tests-stubs.php' ] : []),
         ];
-    }
-
-    protected static function loadStubbedHooks(): void
-    {
-        if (static::$hooks) {
-            return;
-        }
-
-        if (static::$configHooks['useDefaultHooks'] !== false) {
-            $wp_hooks_data_dir = self::getPackageDir('wp-hooks/wordpress-core') . '/hooks';
-
-            static::loadHooksFromFile($wp_hooks_data_dir . '/actions.json');
-            static::loadHooksFromFile($wp_hooks_data_dir . '/filters.json');
-        }
-
-        foreach (static::$configHooks['hooks'] as $file) {
-            static::loadHooksFromFile($file);
-        }
     }
 
     protected static function loadHooksFromFile(string $filepath): void
@@ -693,8 +670,6 @@ final class Plugin implements
             return null;
         }
 
-        static::loadStubbedHooks();
-
         $statements_source = $event->getStatementsSource();
         $code_location = $event->getCodeLocation();
 
@@ -953,8 +928,6 @@ final class Plugin implements
         if ($event->getFunctionId() !== 'apply_filters') {
             return null;
         }
-
-        static::loadStubbedHooks();
 
         $name = CallArgument::find($event->getCallArgs(), 0, 'hook_name');
         $hook_name = $name === null ? null : self::getHookName($name, $event->getContext(), $event->getStatementsSource());
