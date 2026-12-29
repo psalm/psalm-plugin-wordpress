@@ -18,11 +18,13 @@ This [Psalm](https://psalm.dev/) plugin provides all WordPress and WP CLI stubs,
 
 Please refer to the [full Psalm documentation](https://psalm.dev/quickstart) for a more detailed guide on introducing Psalm into your project.
 
-After Psalm is installed, install this package and enable the plugin:
+Install the package (it installs Psalm too), enable the plugin and run Psalm:
 
 ```shell
 composer require --dev humanmade/psalm-plugin-wordpress
+./vendor/bin/psalm --init # only if you have no psalm.xml yet
 ./vendor/bin/psalm-plugin enable humanmade/psalm-plugin-wordpress
+./vendor/bin/psalm
 ```
 
 ## Configuration
@@ -118,6 +120,16 @@ define( 'WP_PLUGIN_DIR', WP_CONTENT_DIR . '/plugins' );
 ```
 
 You could require WordPress' default constants functions but that requires a lot more boilerplating to allow those functions to effectively define constants.
+
+### Legacy plugins
+
+Some plugins load their files with `require` or `include` and not with Composer. Psalm then reports `UndefinedFunction` or `UndefinedConstant`. These options make functions and constants declared in any scanned file known everywhere:
+
+```xml
+<psalm allFunctionsGlobal="true" allConstantsGlobal="true" xmlns="https://getpsalm.org/schema/config">
+	<!-- project configuration -->
+</psalm>
+```
 
 ## Interested in contributing?
 
