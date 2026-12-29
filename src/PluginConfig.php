@@ -1,0 +1,111 @@
+<?php
+
+namespace PsalmWordPress;
+
+use Psalm\Config;
+
+/**
+ * The options of the plugin's <pluginClass> element.
+ *
+ * @internal
+ */
+final readonly class PluginConfig
+{
+    /**
+     * @param list<string> $hookFiles absolute paths
+     */
+    private function __construct(
+        public bool $useDefaultStubs,
+        public bool $useDefaultHooks,
+        public bool $requireAllParams,
+        public array $hookFiles,
+    ) {}
+
+    public static function fromXml(?\SimpleXMLElement $config): self
+    {
+        return new self(
+            useDefaultStubs: self::getOption($config, 'useDefaultStubs', true),
+            useDefaultHooks: self::getOption($config, 'useDefaultHooks', true),
+            requireAllParams: self::getOption($config, 'requireAllParams', false),
+            hookFiles: self::getHookFiles($config),
+        );
+    }
+
+    private static function getOption(?\SimpleXMLElement $config, string $name, bool $default): bool
+    {
+        return isset($config->{$name}) ? self::getBool($name, $config->{$name}['value']) : $default;
+    }
+
+    /**
+     * @param ?\SimpleXMLElement $value the attribute with the value, null if it is missing
+     */
+    private static function getBool(string $option, ?\SimpleXMLElement $value): bool
+    {
+        return match ((string) $value) {
+            'true' => true,
+            'false' => false,
+            default => throw new \RuntimeException(sprintf(
+                'The value of "%s" in the config of the WordPress plugin must be "true" or "false", %s given',
+                $option,
+                $value === null ? 'no "value" attribute' : '"' . (string) $value . '"',
+            )),
+        };
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function getHookFiles(?\SimpleXMLElement $config): array
+    {
+        $files = [];
+        foreach ($config->hooks ?? [] as $hooks) {
+            foreach ($hooks as $type => $element) {
+                $path = self::getAbsolutePath((string) $element['name']);
+                if ($type === 'file') {
+                    if (! is_file($path)) {
+                        throw new \BadMethodCallException(sprintf('Hook file "%s" does not exist', $path));
+                    }
+
+                    $files[] = $path;
+                } elseif ($type === 'directory') {
+                    $is_recursive = isset($element['recursive']) && self::getBool('recursive', $element['recursive']);
+                    array_push($files, ...self::findHookFiles($path, $is_recursive));
+                }
+            }
+        }
+
+        return array_values(array_unique($files));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function findHookFiles(string $directory, bool $is_recursive): array
+    {
+        $directory = rtrim($directory, '/');
+        if (! is_dir($directory)) {
+            throw new \BadMethodCallException(sprintf('Hook directory "%s" does not exist', $directory));
+        }
+
+        $sub_directories = $is_recursive ? glob($directory . '/*', GLOB_ONLYDIR) : [];
+        $files = [];
+        foreach ([ ...($sub_directories === false ? [] : $sub_directories), $directory ] as $searched) {
+            foreach ([ 'actions', 'filters', 'hooks' ] as $name) {
+                $files[] = "$searched/$name.json";
+            }
+        }
+
+        return array_values(array_filter($files, is_file(...)));
+    }
+
+    private static function getAbsolutePath(string $path): string
+    {
+        if (str_starts_with($path, '/')) {
+            return $path;
+        }
+
+        $config = Config::getInstance();
+
+        return ($config->resolve_from_config_file ? $config->base_dir : (string) getcwd()) . '/' . $path;
+    }
+}

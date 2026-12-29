@@ -1,0 +1,111 @@
+<?php
+
+namespace PsalmWordPress\Tests;
+
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+use Psalm\Config;
+use PsalmWordPress\PluginConfig;
+
+#[CoversClass(PluginConfig::class)]
+final class PluginConfigTest extends TestCase
+{
+    /** The directory of psalm.xml. */
+    private string $dir;
+
+    protected function setUp(): void
+    {
+        $this->dir = sys_get_temp_dir() . '/' . uniqid('psalm-wordpress-', true);
+        mkdir($this->dir . '/hooks/shop', 0777, true);
+        foreach (['hooks/actions.json', 'hooks/hooks.json', 'hooks/other.json', 'hooks/shop/filters.json'] as $file) {
+            touch("$this->dir/$file");
+        }
+
+        Config::loadFromXML($this->dir, '<?xml version="1.0"?><psalm xmlns="https://getpsalm.org/schema/config" />');
+    }
+
+    protected function tearDown(): void
+    {
+        array_map(unlink(...), glob($this->dir . '/hooks/{,shop/}*.json', GLOB_BRACE));
+        rmdir($this->dir . '/hooks/shop');
+        rmdir($this->dir . '/hooks');
+        rmdir($this->dir);
+    }
+
+    #[Test]
+    public function no_options(): void
+    {
+        foreach ([null, new \SimpleXMLElement('<pluginClass />')] as $xml) {
+            $config = PluginConfig::fromXml($xml);
+
+            self::assertTrue($config->useDefaultStubs);
+            self::assertTrue($config->useDefaultHooks);
+            self::assertFalse($config->requireAllParams);
+            self::assertSame([], $config->hookFiles);
+        }
+    }
+
+    #[Test]
+    #[DataProvider('provideInvalidOptions')]
+    public function wrong_option_value_stops_the_run(string $xml, string $message): void
+    {
+        $this->expectExceptionMessage("The value of $message");
+        self::load($xml);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function provideInvalidOptions(): iterable
+    {
+        yield 'upper case' => ['<useDefaultStubs value="False" />', '"useDefaultStubs" in the config of the WordPress plugin must be "true" or "false", "False" given'];
+        yield 'number' => ['<useDefaultHooks value="0" />', '"useDefaultHooks" in the config of the WordPress plugin must be "true" or "false", "0" given'];
+        yield 'no value attribute' => ['<requireAllParams>true</requireAllParams>', '"requireAllParams" in the config of the WordPress plugin must be "true" or "false", no "value" attribute given'];
+        yield 'attribute of a directory' => ['<hooks><directory name="hooks" recursive="yes" /></hooks>', '"recursive" in the config of the WordPress plugin must be "true" or "false", "yes" given'];
+    }
+
+    /**
+     * @param list<string> $expected
+     */
+    #[Test]
+    #[DataProvider('provideHooks')]
+    public function finds_hook_files_beside_the_config(string $hooks, array $expected): void
+    {
+        $hooks = str_replace('{dir}', $this->dir, $hooks);
+
+        self::assertSame(
+            array_map(fn(string $file): string => "$this->dir/hooks/$file", $expected),
+            self::load("<hooks>$hooks</hooks>")->hookFiles,
+        );
+    }
+
+    /** @return iterable<string, array{string, list<string>}> */
+    public static function provideHooks(): iterable
+    {
+        yield 'file' => ['<file name="hooks/other.json" />', ['other.json']];
+        yield 'absolute path' => ['<file name="{dir}/hooks/other.json" />', ['other.json']];
+        yield 'directory' => ['<directory name="hooks/" />', ['actions.json', 'hooks.json']];
+        yield 'recursive directory' => ['<directory name="hooks" recursive="true" />', ['shop/filters.json', 'actions.json', 'hooks.json']];
+        yield 'the same file twice' => ['<file name="hooks/hooks.json" /><directory name="hooks" />', ['hooks.json', 'actions.json']];
+    }
+
+    #[Test]
+    #[DataProvider('provideMissingPaths')]
+    public function missing_path_stops_the_run(string $hooks, string $message): void
+    {
+        $this->expectExceptionMessage(sprintf($message, $this->dir));
+        self::load("<hooks>$hooks</hooks>");
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function provideMissingPaths(): iterable
+    {
+        yield 'file' => ['<file name="missing.json" />', 'Hook file "%s/missing.json" does not exist'];
+        yield 'directory' => ['<directory name="missing" />', 'Hook directory "%s/missing" does not exist'];
+    }
+
+    private static function load(string $xml): PluginConfig
+    {
+        return PluginConfig::fromXml(new \SimpleXMLElement("<pluginClass>$xml</pluginClass>"));
+    }
+}

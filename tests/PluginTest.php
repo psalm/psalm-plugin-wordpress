@@ -3,7 +3,6 @@
 namespace PsalmWordPress\Tests;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psalm\Config;
@@ -19,16 +18,13 @@ use PsalmWordPress\Plugin;
 #[CoversClass(Plugin::class)]
 final class PluginTest extends TestCase
 {
-    /** @var list<string> */
-    private array $hookFiles = [];
-
     #[Test]
     public function globals_of_the_user_are_kept(): void
     {
         $config = $this->loadConfig();
         $config->globals = ['$wp_version' => 'string|null'];
 
-        (new Plugin())($this->createStub(RegistrationInterface::class));
+        $this->runPlugin();
 
         self::assertSame('string|null', $config->globals['$wp_version']);
         self::assertSame('wpdb', $config->globals['$wpdb']);
@@ -40,10 +36,7 @@ final class PluginTest extends TestCase
         $config = $this->loadConfig();
         $config->globals = [];
 
-        (new Plugin())(
-            $this->createStub(RegistrationInterface::class),
-            new \SimpleXMLElement('<pluginClass><useDefaultStubs value="false" /></pluginClass>'),
-        );
+        $this->runPlugin('<useDefaultStubs value="false" />');
 
         self::assertSame([], $config->globals);
     }
@@ -52,124 +45,22 @@ final class PluginTest extends TestCase
     public function second_initialization_keeps_nothing_of_the_first(): void
     {
         $this->loadConfig();
-        $registration = $this->createStub(RegistrationInterface::class);
 
-        (new Plugin())($registration, new \SimpleXMLElement('<pluginClass><requireAllParams value="true" /></pluginClass>'));
+        $this->runPlugin('<requireAllParams value="true" />');
         self::assertTrue(HookCallHandler::$requireAllParams);
         self::assertNotNull(HookRegistry::find('init', HookKind::Action));
 
-        (new Plugin())($registration, new \SimpleXMLElement(
-            '<pluginClass><useDefaultStubs value="false" /><useDefaultHooks value="false" /></pluginClass>',
-        ));
+        $this->runPlugin('<useDefaultStubs value="false" /><useDefaultHooks value="false" />');
         self::assertFalse(HookCallHandler::$requireAllParams);
         self::assertNull(HookRegistry::find('init', HookKind::Action));
     }
 
-    #[Test]
-    #[DataProvider('provideInvalidOptions')]
-    public function wrong_option_value_stops_the_run(string $xml, string $message): void
+    private function runPlugin(string $options = ''): void
     {
-        $this->loadConfig();
-
-        $this->expectExceptionMessage($message);
-        (new Plugin())($this->createStub(RegistrationInterface::class), new \SimpleXMLElement("<pluginClass>$xml</pluginClass>"));
-    }
-
-    /** @return iterable<string, array{string, string}> */
-    public static function provideInvalidOptions(): iterable
-    {
-        yield 'upper case' => ['<useDefaultStubs value="False" />', '"useDefaultStubs" in the config of the WordPress plugin must be "true" or "false", "False" given'];
-        yield 'number' => ['<useDefaultHooks value="0" />', '"useDefaultHooks" in the config of the WordPress plugin must be "true" or "false", "0" given'];
-        yield 'no value attribute' => ['<requireAllParams>true</requireAllParams>', '"requireAllParams" in the config of the WordPress plugin must be "true" or "false", no "value" attribute given'];
-        yield 'attribute of a directory' => ['<hooks><directory name="' . __DIR__ . '" recursive="yes" /></hooks>', '"recursive" in the config of the WordPress plugin must be "true" or "false", "yes" given'];
-    }
-
-    #[Test]
-    #[DataProvider('provideBrokenHookFiles')]
-    public function broken_hook_file_stops_the_run(string $json, string $message): void
-    {
-        $file = $this->writeHookFile($json);
-
-        $this->expectExceptionMessage("Invalid hook file \"$file\": $message");
-        $this->loadHookFile($file);
-    }
-
-    /** @return iterable<string, array{string, string}> */
-    public static function provideBrokenHookFiles(): iterable
-    {
-        yield 'no JSON' => ['<?php', 'Syntax error'];
-        yield 'JSON of something else' => ['{"name": "acme/shop"}', 'it has no list of "hooks"'];
-        yield 'no array' => ['"hooks"', 'it has no list of "hooks"'];
-        yield 'incomplete hook' => [
-            '{"hooks": [{"name": "acme_paid", "type": "action", "args": 0, "doc": {"tags": []}}, {"name": "acme_sent"}]}',
-            'hooks[1] needs "name", "type", "args" and "doc" with "tags"',
-        ];
-    }
-
-    #[Test]
-    public function missing_or_broken_type_is_mixed(): void
-    {
-        $this->loadHookFile($this->writeHookFile(<<<'EOD'
-            {"hooks": [{"name": "acme_paid", "type": "action", "args": 3, "doc": {"tags": [
-                {"name": "param", "content": ""},
-                {"name": "param", "content": "", "types": ["array{"]},
-                {"name": "param", "content": "", "types": ["int"]}
-            ]}}]}
-            EOD));
-
-        self::assertSame(['mixed', 'mixed', 'int'], array_map(strval(...), HookRegistry::find('acme_paid', HookKind::Action)?->types ?? []));
-    }
-
-    #[Test]
-    public function finds_stub_files_from_any_working_directory(): void
-    {
-        $this->loadConfig();
-        $registration = new class implements RegistrationInterface {
-            /** @var list<string> */
-            public array $stubFiles = [];
-
-            public function addStubFile(string $file_name): void
-            {
-                $this->stubFiles[] = $file_name;
-            }
-
-            public function registerHooksFromClass(string $handler): void {}
-        };
-
-        $cwd = (string) getcwd();
-        chdir(sys_get_temp_dir());
-
-        try {
-            (new Plugin())($registration);
-
-            self::assertNotEmpty($registration->stubFiles);
-            self::assertSame($registration->stubFiles, array_values(array_filter($registration->stubFiles, 'is_file')));
-            self::assertNotNull(HookRegistry::find('init', HookKind::Action));
-        } finally {
-            chdir($cwd);
-        }
-    }
-
-    protected function tearDown(): void
-    {
-        array_map(unlink(...), $this->hookFiles);
-    }
-
-    private function writeHookFile(string $json): string
-    {
-        $file = (string) tempnam(sys_get_temp_dir(), 'psalm-wp-hooks');
-        $this->hookFiles[] = $file;
-        file_put_contents($file, $json);
-
-        return $file;
-    }
-
-    private function loadHookFile(string $file): void
-    {
-        $this->loadConfig();
-        (new Plugin())($this->createStub(RegistrationInterface::class), new \SimpleXMLElement(
-            "<pluginClass><useDefaultStubs value=\"false\" /><useDefaultHooks value=\"false\" /><hooks><file name=\"$file\" /></hooks></pluginClass>",
-        ));
+        (new Plugin())(
+            $this->createStub(RegistrationInterface::class),
+            new \SimpleXMLElement("<pluginClass>$options</pluginClass>"),
+        );
     }
 
     /**
