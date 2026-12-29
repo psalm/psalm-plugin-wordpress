@@ -2,14 +2,14 @@
 # Fields: https://github.com/psalm/ecosystem-diff#appsyml
 #
 # `default` runs on every pull request that changes the plugin. A project belongs there only while the whole check
-# takes at most 5 minutes, and 1.5 times the test job once several threads are safe. This rule chooses the projects,
-# it is no `timeout`: a job may take the 12 minutes that the tool gives it.
+# takes at most 5 minutes, better 1.5 times the test job. This rule chooses the projects, it is no `timeout`: a job may
+# take the 12 minutes that the tool gives it.
 base_branch: master
 php: "8.4"
 # The projects are only downloaded. Psalm and this plugin are installed once, beside them.
 composer: false
-# Several threads report different hooks from run to run until the hook order is fixed (#100, #113).
-psalm_args: --threads=1
+# As many threads as the runners of GitHub have cores. Two runs of one commit must agree: `run --self-check` (#100).
+psalm_args: --threads=4
 
 groups:
   default: Runs on every pull request that changes the plugin

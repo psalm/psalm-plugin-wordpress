@@ -32,6 +32,6 @@ pins. `ECOSYSTEM_DIFF_DIR=<checkout>` uses another version of it.
 
 ## Threads
 
-`apps.yml` sets one thread. With several, two runs of the same commit differ, mostly in `HookNotFound`, because of the
-hook order (#100). So a bug that needs several threads does not show here. `--self-check` must exit with 0 before that
-setting changes, and after a project is added.
+`apps.yml` sets four threads. A handler that depends on the order of the files gives other issues in every run then
+(#100), and the report shows them as a difference of the branch. When a difference makes no sense, run `--self-check`
+on the branch: it must exit with 0. Run it also after a project is added.
