@@ -226,7 +226,6 @@ Passing `$wpdb->prepare( "SELECT * FROM $wpdb->posts WHERE post_author = %d", $a
 * `esc_sql()` without quotes around the value isn't reported, although it doesn't protect there.
 * `$wpdb->prepare()` adds no quotes around numbered or formatted string placeholders such as `%1$s` and `%5s`, so put quotes around them in the query. Psalm doesn't report it if you don't.
 * `$request['id']`, `get_body()`, `get_file_params()` and `get_headers()` aren't treated as user input.
-* `$wpdb` is only checked where Psalm knows it's a `wpdb`. After `global $wpdb;` add `/** @var wpdb $wpdb */`.
 
 ## Interested in contributing?
 
