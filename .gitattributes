@@ -16,6 +16,10 @@
 /README.md export-ignore
 /test.php export-ignore
 /tests export-ignore
+/.agents export-ignore
+/.claude export-ignore
+/AGENTS.md export-ignore
+/CLAUDE.md export-ignore
 
 *.phpstub linguist-language=PHP
 *.json text eol=lf
