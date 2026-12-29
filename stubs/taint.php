@@ -110,6 +110,17 @@ function sanitize_text_field($str) {}
 function shortcode_atts($pairs, $atts, $shortcode = '') {}
 
 /**
+ * @param string|array $value
+ * @return string|array
+ * @phpstan-template T
+ * @phpstan-param T $value
+ * @phpstan-return T
+ * @psalm-taint-specialize
+ * @psalm-flow ($value) -> return
+ */
+function wp_unslash($value) {}
+
+/**
  * @param string|array $data
  * @return string|array
  * @psalm-taint-escape sql

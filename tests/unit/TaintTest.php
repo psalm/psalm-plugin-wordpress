@@ -152,6 +152,10 @@ class TaintTest extends BaseTestCase
                 PHP),
             [],
         ];
+        yield 'wp_unslash() keeps the taint' => [
+            $function('$wpdb->query( "SELECT * FROM t WHERE a = \'" . (string) wp_unslash( $_GET["a"] ) . "\'" );'),
+            $sql,
+        ];
         yield 'esc_sql() keeps the other taints' => [
             'echo (string) esc_sql( (string) $_GET["a"] );',
             ['TaintedHtml', 'TaintedTextWithQuotes'],
