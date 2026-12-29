@@ -548,7 +548,7 @@ final class Plugin implements
             // filter used as action.
             return null;
         } elseif ($dynamic_hook_name_key !== false) {
-            return static::$hooks[ $hook_name ] = static::$hooks[ $dynamic_hook_name_key ];
+            return static::$hooks[ $dynamic_hook_name_key ];
         }
 
         $unsure_match = null;
@@ -574,7 +574,7 @@ final class Plugin implements
             // dot for dynamic hook names, e.g. load-edit.php
             // may contain a variable if the hook name is dynamic too.
             if (preg_match('/^' . str_replace('\{\$abc\}', '({\$)?[\w:>.[\]\'$\/@-]+}?', $preg_hook_name) . '$/', $hook_name) === 1) {
-                return static::$hooks[ $hook_name ] = static::$hooks[ $dynamic_hook_name ];
+                return static::$hooks[ $dynamic_hook_name ];
             }
 
             // e.g. a class name or an empty string: it can be this hook, or an unrelated one.
@@ -586,10 +586,6 @@ final class Plugin implements
                     'minimum_invoke_args' => null,
                 ];
             }
-        }
-
-        if ($unsure_match !== null) {
-            static::$hooks[ $hook_name ] = $unsure_match;
         }
 
         return $unsure_match;
