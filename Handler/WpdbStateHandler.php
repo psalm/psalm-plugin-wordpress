@@ -7,7 +7,7 @@ use Psalm\Plugin\EventHandler\Event\AfterClassLikeVisitEvent;
 
 final class WpdbStateHandler implements AfterClassLikeVisitInterface
 {
-    private const QUERY_METHODS = [ 'query', 'get_results', 'get_row', 'get_var', 'get_col', 'insert', 'replace', 'update', 'delete' ];
+    private const QUERY_METHODS = [ 'flush', 'query', 'get_results', 'get_row', 'get_var', 'get_col', 'insert', 'replace', 'update', 'delete' ];
 
     #[\Override]
     public static function afterClassLikeVisit(AfterClassLikeVisitEvent $event): void
@@ -28,6 +28,8 @@ final class WpdbStateHandler implements AfterClassLikeVisitInterface
                     'num_rows' => true,
                     'rows_affected' => true,
                     'insert_id' => true,
+                    'num_queries' => true,
+                    'queries' => true,
                 ];
             }
         }

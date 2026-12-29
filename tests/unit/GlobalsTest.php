@@ -83,8 +83,12 @@ class GlobalsTest extends BaseTestCase
 				function read_rows(): void {
 					global $wpdb;
 					$wpdb->last_error = '';
+					$wpdb->num_queries = 0;
 					$wpdb->get_results( 'B' );
 					if ( $wpdb->last_error ) {
+						return;
+					}
+					if ( $wpdb->num_queries === 0 ) {
 						return;
 					}
 				}

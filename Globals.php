@@ -10,7 +10,6 @@ final class Globals
      * @var array<string, string>
      */
     public const TYPES = [
-        '$current_user' => 'WP_User',
         '$pagenow' => 'string',
         '$table_prefix' => 'string',
         '$wp' => 'WP',
@@ -21,7 +20,6 @@ final class Globals
         '$wp_locale_switcher' => 'WP_Locale_Switcher',
         '$wp_query' => 'WP_Query',
         '$wp_rewrite' => 'WP_Rewrite',
-        '$wp_textdomain_registry' => 'WP_Textdomain_Registry',
         '$wp_the_query' => 'WP_Query',
         '$wp_version' => 'string',
         '$wp_widget_factory' => 'WP_Widget_Factory',
