@@ -135,6 +135,8 @@ Some plugins load their files with `require` or `include` and not with Composer,
 
 Feel free to open a PR to fix bugs or add features!
 
+Title it as a [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) header, for example `fix(hooks): accept callbacks without parameters`, because the release notes are built from PR titles. `feat` raises the minor version, `!` after the type marks a breaking change and raises the major version, and every other type raises the patch version.
+
 In addition, have a look at Psalm's [contribution guidelines](https://github.com/vimeo/psalm/blob/master/CONTRIBUTING.md).
 
 ## Who made this
