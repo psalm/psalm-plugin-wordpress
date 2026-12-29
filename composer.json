@@ -28,7 +28,7 @@
 		"vimeo/psalm": "^7.48|dev-master"
 	},
 	"require-dev": {
-		"dg/bypass-finals": "^1.5",
+		"dg/bypass-finals": "^1.6",
 		"friendsofphp/php-cs-fixer": "^3.88",
 		"php-stubs/wordpress-tests-stubs": "^7.2",
 		"phpunit/phpunit": "^10.5 || ^11.5",
