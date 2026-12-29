@@ -19,15 +19,6 @@ final class PackageDirectory
     }
 
     /**
-     * The directory of this plugin. Psalm loads the file of Plugin from the project, but this class can come from another
-     * installation, if Psalm is installed outside of the project.
-     */
-    public static function ofPlugin(): string
-    {
-        return dirname((string) (new \ReflectionClass(Plugin::class))->getFileName(), 2);
-    }
-
-    /**
      * Like get(), but null when the package is not installed.
      */
     public static function find(string $package): ?string
@@ -47,7 +38,7 @@ final class PackageDirectory
         foreach (InstalledVersions::getAllRawData() as ['versions' => $packages]) {
             // Packagist has the plugin under its old name too
             $plugin_path = $packages['psalm/plugin-wordpress']['install_path'] ?? $packages['humanmade/psalm-plugin-wordpress']['install_path'] ?? null;
-            if ($plugin_path !== null && realpath($plugin_path) === self::ofPlugin()) {
+            if ($plugin_path !== null && realpath($plugin_path) === dirname(__DIR__)) {
                 $path = $packages[$package]['install_path'] ?? null;
                 break;
             }
