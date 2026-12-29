@@ -46,6 +46,7 @@ use Psalm\Type\Atomic;
 use Psalm\Type\Atomic\TCallable;
 use Psalm\Type\Atomic\TIntRange;
 use Psalm\Type\Union;
+use PsalmWordPress\Handler\CoreIncludeHandler;
 use PsalmWordPress\Handler\HookCallback;
 use PsalmWordPress\Handler\ListPluckHandler;
 use PsalmWordPress\Handler\ParseArgsHandler;
@@ -122,6 +123,8 @@ final class Plugin implements
 
             StubDocblockHandler::$stubFiles = array_fill_keys($vendor_stubs, true);
             $registration->registerHooksFromClass(StubDocblockHandler::class);
+            class_exists(CoreIncludeHandler::class); // registration does not autoload
+            $registration->registerHooksFromClass(CoreIncludeHandler::class);
             // only what WordPress sets before it loads must-use plugins
             Config::getInstance()->globals += [
                 '$table_prefix' => 'string',
