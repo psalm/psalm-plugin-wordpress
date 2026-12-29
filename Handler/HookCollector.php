@@ -6,10 +6,12 @@ use PhpParser\Node\Expr;
 use PhpParser\NodeTraverser;
 use Psalm\Aliases;
 use Psalm\Codebase;
+use Psalm\Internal\Analyzer\Statements\Expression\Fetch\ConstFetchAnalyzer;
 use Psalm\Internal\Analyzer\Statements\Expression\SimpleTypeInferer;
 use Psalm\Internal\Provider\NodeDataProvider;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
+use Psalm\Type\Atomic\TGlobalConstant;
 use PsalmWordPress\HookNodeVisitor;
 use PsalmWordPress\Plugin;
 
@@ -52,7 +54,13 @@ final class HookCollector implements AfterCodebasePopulatedInterface
     public static function getLiteralHookName(Codebase $codebase, Expr $name, ?string $namespace, ?string $self_class): ?string
     {
         // class names are resolved by the parser already, the imports are not needed
-        $type = SimpleTypeInferer::infer($codebase, new NodeDataProvider(), $name, new Aliases($namespace), null, null, $self_class);
+        $aliases = new Aliases($namespace);
+        if ($name instanceof Expr\ConstFetch) {
+            $types = ConstFetchAnalyzer::getTypesOfGlobalConstant($codebase, new TGlobalConstant(...ConstFetchAnalyzer::resolveName($name->name, $aliases)));
+            $type = count($types) === 1 ? reset($types) : null;
+        } else {
+            $type = SimpleTypeInferer::infer($codebase, new NodeDataProvider(), $name, $aliases, null, null, $self_class);
+        }
 
         return $type !== null && $type->isSingleStringLiteral() ? $type->getSingleStringLiteral()->value : null;
     }
