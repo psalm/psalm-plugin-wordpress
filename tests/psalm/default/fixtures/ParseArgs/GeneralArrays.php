@@ -33,7 +33,7 @@ function string_options(): array { return []; }
 function int_defaults(): array { return []; }
 
 $result = wp_parse_args( string_options(), int_defaults() );
-assertType( 'array{foo?: string, ...<array-key, int>}', $result );
+assertType( 'array{foo?: string, ...<int, int>}', $result );
 
 // literal keys of the args cannot overwrite another default
 /** @return array<'bar'|'baz', int> */

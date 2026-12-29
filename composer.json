@@ -36,6 +36,8 @@
 		"yoast/phpunit-polyfills": "^4.0"
 	},
 	"suggest": {
+		"php-stubs/acf-pro-stubs": "Types of the Advanced Custom Fields API, such as get_field()",
+		"php-stubs/woocommerce-stubs": "Types of the WooCommerce API, such as wc_get_order()",
 		"php-stubs/wordpress-tests-stubs": "Types of the WordPress test library, such as WP_UnitTestCase (^7.2)"
 	},
 	"extra": {

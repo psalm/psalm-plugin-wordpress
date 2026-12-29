@@ -78,6 +78,13 @@ final class Plugin implements
      */
     public static $requireAllParams = false;
 
+    /** Stub files of the packages that are loaded only when installed. */
+    private const OPTIONAL_STUBS = [
+        'php-stubs/wordpress-tests-stubs' => [ 'wordpress-tests-stubs.php' ],
+        'php-stubs/woocommerce-stubs' => [ 'woocommerce-stubs.php', 'woocommerce-packages-stubs.php' ],
+        'php-stubs/acf-pro-stubs' => [ 'acf-pro-stubs.php' ],
+    ];
+
     /**
      * @var array<string, Hook>
      */
@@ -102,13 +109,6 @@ final class Plugin implements
         // Psalm takes only loaded classes
         class_exists(Handler\HookCollector::class);
         $registration->registerHooksFromClass(Handler\HookCollector::class);
-        // Psalm calls class_exists() without autoloading
-        require_once __DIR__ . '/Handler/ParseArgsHandler.php';
-        $registration->registerHooksFromClass(ParseArgsHandler::class);
-
-        // Psalm calls class_exists() without autoloading
-        require_once __DIR__ . '/Handler/ListPluckHandler.php';
-        $registration->registerHooksFromClass(ListPluckHandler::class);
 
         // if all possible params of an apply_filters should be required.
         static::$requireAllParams = isset($config->requireAllParams['value']) && (string) $config->requireAllParams['value'] === 'true';
@@ -144,6 +144,11 @@ final class Plugin implements
             // needs the escapes of the stubs; registerHooksFromClass() doesn't autoload
             class_exists(ShortcodeTaint::class);
             $registration->registerHooksFromClass(ShortcodeTaint::class);
+
+            foreach ([ ListPluckHandler::class, ParseArgsHandler::class ] as $handler) {
+                class_exists($handler);
+                $registration->registerHooksFromClass($handler);
+            }
         }
 
         // if useDefaultHooks is not set or set to anything except false, we want to load the hooks included in this plugin.
@@ -224,6 +229,15 @@ final class Plugin implements
      */
     private static function getPackageDir(string $package): string
     {
+        return self::findPackageDir($package)
+            ?? throw new \RuntimeException(sprintf('The directory of the package "%s" was not found', $package));
+    }
+
+    /**
+     * Like getPackageDir(), but null when the package is not installed.
+     */
+    private static function findPackageDir(string $package): ?string
+    {
         // The autoloader of psalm.phar resolves this class to its own prefixed copy, a fatal error: load the real one.
         if (! class_exists(InstalledVersions::class, false)) {
             $class_file = Config::getInstance()->getComposerFilePathForClassLike(InstalledVersions::class);
@@ -233,7 +247,7 @@ final class Plugin implements
             }
         }
 
-        $path = InstalledVersions::getInstallPath($package);
+        $path = InstalledVersions::isInstalled($package) ? InstalledVersions::getInstallPath($package) : null;
 
         // Psalm installed outside of the project has its own packages: use those installed with this plugin.
         foreach (InstalledVersions::getAllRawData() as ['versions' => $packages]) {
@@ -245,11 +259,8 @@ final class Plugin implements
         }
 
         $directory = $path === null ? false : realpath($path);
-        if ($directory === false) {
-            throw new \RuntimeException(sprintf('The directory of the package "%s" was not found', $package));
-        }
 
-        return $directory;
+        return $directory === false ? null : $directory;
     }
 
     /**
@@ -258,7 +269,21 @@ final class Plugin implements
     private static function getVendorStubFiles(): array
     {
         $wp_cli = self::getPackageDir('php-stubs/wp-cli-stubs') . DIRECTORY_SEPARATOR;
-        $tests_stubs = 'php-stubs/wordpress-tests-stubs';
+        $optional = [];
+        foreach (self::OPTIONAL_STUBS as $package => $files) {
+            $directory = self::findPackageDir($package);
+            if ($directory === null) {
+                continue;
+            }
+
+            foreach ($files as $file) {
+                $optional[] = $directory . DIRECTORY_SEPARATOR . $file;
+            }
+
+            if ($package === 'php-stubs/wordpress-tests-stubs') {
+                $optional[] = __DIR__ . '/stubs/test-library.php';
+            }
+        }
 
         return [
             self::getPackageDir('php-stubs/wordpress-stubs') . DIRECTORY_SEPARATOR . 'wordpress-stubs.php',
@@ -267,8 +292,7 @@ final class Plugin implements
             $wp_cli . 'wp-cli-commands-stubs.php',
             $wp_cli . 'wp-cli-i18n-stubs.php',
             $wp_cli . 'wp-cli-tools-stubs.php',
-            // optional
-            ...(InstalledVersions::isInstalled($tests_stubs) ? [ self::getPackageDir($tests_stubs) . DIRECTORY_SEPARATOR . 'wordpress-tests-stubs.php', __DIR__ . '/stubs/test-library.php' ] : []),
+            ...$optional,
         ];
     }
 

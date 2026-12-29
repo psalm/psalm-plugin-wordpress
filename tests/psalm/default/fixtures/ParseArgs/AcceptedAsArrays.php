@@ -12,6 +12,11 @@ function takes_non_empty( array $value ): void {}
 
 takes_non_empty( wp_parse_args( options(), defaults() ) );
 
+/** @param array<array-key, mixed> $defaults */
+function with_any_defaults( bool $by_id, array $defaults ): void {
+	takes_non_empty( wp_parse_args( $by_id ? [ 'id' => 1 ] : [ 'slug' => 'a' ], $defaults ) );
+}
+
 // template args
 /**
  * @template T of array<string, int>

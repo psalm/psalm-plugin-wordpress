@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psalm\Config;
 use Psalm\Plugin\RegistrationInterface;
+use PsalmWordPress\Handler\StubDocblockHandler;
 use PsalmWordPress\Plugin;
 
 #[CoversClass(Plugin::class)]
@@ -20,23 +21,12 @@ final class PackageLookupTest extends TestCase
         Config::loadFromXML(dirname(__DIR__), '<?xml version="1.0"?><psalm xmlns="https://getpsalm.org/schema/config" />');
 
         $this->otherVendor = sys_get_temp_dir() . '/' . uniqid('psalm-wordpress-', true);
-        $package = ['install_path' => $this->otherVendor, 'dev_requirement' => false];
-        $installed = [
-            'root' => ['name' => 'other/project'],
-            'versions' => [
-                'humanmade/psalm-plugin-wordpress' => $package,
-                'php-stubs/wordpress-stubs' => $package,
-                'php-stubs/wordpress-globals' => $package,
-                'php-stubs/wp-cli-stubs' => $package,
-            ],
-        ];
         mkdir($this->otherVendor . '/composer', 0777, true);
-        file_put_contents($this->otherVendor . '/composer/installed.php', '<?php return ' . var_export($installed, true) . ';');
     }
 
     protected function tearDown(): void
     {
-        unlink($this->otherVendor . '/composer/installed.php');
+        array_map(unlink(...), [...glob($this->otherVendor . '/*.php'), $this->otherVendor . '/composer/installed.php']);
         rmdir($this->otherVendor . '/composer');
         rmdir($this->otherVendor);
     }
@@ -44,6 +34,73 @@ final class PackageLookupTest extends TestCase
     #[Test]
     public function uses_the_packages_installed_with_the_plugin(): void
     {
+        $stubFiles = $this->registerStubs(array_fill_keys([
+            'humanmade/psalm-plugin-wordpress',
+            'php-stubs/wordpress-stubs',
+            'php-stubs/wordpress-globals',
+            'php-stubs/wp-cli-stubs',
+            'php-stubs/wordpress-tests-stubs',
+            'php-stubs/woocommerce-stubs',
+            'php-stubs/acf-pro-stubs',
+        ], $this->otherVendor));
+
+        self::assertNotEmpty($stubFiles);
+        self::assertSame([], array_filter(
+            $stubFiles,
+            static fn(string $file): bool => ! str_starts_with($file, dirname(__DIR__)),
+        ));
+    }
+
+    #[Test]
+    public function loads_the_optional_stubs_that_are_installed(): void
+    {
+        $vendor = dirname(__DIR__) . '/vendor/php-stubs/';
+        $names = ['woocommerce-stubs.php', 'woocommerce-packages-stubs.php', 'acf-pro-stubs.php'];
+        foreach ($names as $name) {
+            touch($this->otherVendor . '/' . $name);
+        }
+
+        $previous = StubDocblockHandler::$stubFiles;
+        try {
+            $stubFiles = $this->registerStubs([
+                'humanmade/psalm-plugin-wordpress' => dirname(__DIR__),
+                'php-stubs/wordpress-stubs' => $vendor . 'wordpress-stubs',
+                'php-stubs/wordpress-globals' => $vendor . 'wordpress-globals',
+                'php-stubs/wp-cli-stubs' => $vendor . 'wp-cli-stubs',
+                'php-stubs/woocommerce-stubs' => $this->otherVendor,
+                'php-stubs/acf-pro-stubs' => $this->otherVendor,
+            ]);
+            $silenced = StubDocblockHandler::$stubFiles;
+        } finally {
+            StubDocblockHandler::$stubFiles = $previous;
+        }
+
+        $directory = realpath($this->otherVendor) . DIRECTORY_SEPARATOR;
+        $expected = array_map(static fn(string $name): string => $directory . $name, $names);
+        self::assertEqualsCanonicalizing($expected, array_values(array_filter(
+            $stubFiles,
+            static fn(string $file): bool => str_starts_with($file, $directory),
+        )));
+        self::assertSame([], array_diff($expected, array_keys($silenced)));
+    }
+
+    /**
+     * Runs the plugin with one more Composer installation in the process.
+     *
+     * @param array<string, string> $packages install paths by package name
+     * @return list<string> the registered stub files
+     */
+    private function registerStubs(array $packages): array
+    {
+        $installed = [
+            'root' => ['name' => 'other/project'],
+            'versions' => array_map(
+                static fn(string $path): array => ['install_path' => $path, 'dev_requirement' => false],
+                $packages,
+            ),
+        ];
+        file_put_contents($this->otherVendor . '/composer/installed.php', '<?php return ' . var_export($installed, true) . ';');
+
         $registration = new class implements RegistrationInterface {
             /** @var list<string> */
             public array $stubFiles = [];
@@ -66,10 +123,6 @@ final class PackageLookupTest extends TestCase
             $loader->unregister();
         }
 
-        self::assertNotEmpty($registration->stubFiles);
-        self::assertSame([], array_filter(
-            $registration->stubFiles,
-            static fn(string $file): bool => ! str_starts_with($file, dirname(__DIR__)),
-        ));
+        return $registration->stubFiles;
     }
 }
