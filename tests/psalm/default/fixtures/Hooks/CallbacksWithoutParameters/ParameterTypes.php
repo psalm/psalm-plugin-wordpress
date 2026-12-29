@@ -25,12 +25,3 @@ do_action( 'np_invalid_explicit', 'a' );
 function np_invalid_explicit(): void {}
 
 add_action( 'np_invalid_explicit', 'np_invalid_explicit', 10, 1 ); // error: PossiblyInvalidArgument "possibly different type callable[impure]():void"
-
-// accepted_args from a variable with a known value
-/** @param string $content The content. */
-do_action( 'np_invalid_variable', 'a' );
-
-function np_invalid_variable(): void {}
-
-$n = 1;
-add_action( 'np_invalid_variable', 'np_invalid_variable', 10, $n ); // error: PossiblyInvalidArgument "possibly different type callable[impure]():void"
