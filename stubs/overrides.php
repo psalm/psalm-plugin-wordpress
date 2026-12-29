@@ -40,7 +40,7 @@ class wpdb
     /**
      * @param string $query
      * @param array<scalar|null>|scalar|null ...$args
-     * @return string|void
+     * @return string
      */
     public function prepare($query, ...$args) {}
 }

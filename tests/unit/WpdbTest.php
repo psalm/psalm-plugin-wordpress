@@ -27,6 +27,14 @@ class WpdbTest extends BaseTestCase
 				}
 				EOD,
             ],
+            'query with a prepared statement' => [
+                <<<'EOD'
+				<?php
+				function remove( wpdb $wpdb, int $id ): void {
+					$wpdb->query( $wpdb->prepare( 'DELETE FROM t WHERE a = %d', $id ) );
+				}
+				EOD,
+            ],
             'get_results for each output mode' => [
                 <<<'EOD'
 				<?php
