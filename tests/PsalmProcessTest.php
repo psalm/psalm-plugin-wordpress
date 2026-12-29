@@ -4,8 +4,10 @@ namespace Psalm\WordPressPlugin\Tests;
 
 use Composer\InstalledVersions;
 use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psalm\WordPressPlugin\Plugin;
 
 /**
  * What a fixture cannot test: it needs a config or a command line of its own.
@@ -111,6 +113,54 @@ final class PsalmProcessTest extends TestCase
         ));
     }
 
+    #[Test]
+    public function class_name_before_4_0_still_loads_the_plugin(): void
+    {
+        $this->write('src/hook.php', "<?php\nadd_action( 'no_such_hook', function (): void {} );\n");
+
+        self::assertSame(
+            ['hook.php: HookNotFound: Hook "no_such_hook" not found'],
+            $this->runPsalm(1, plugins: '<pluginClass class="PsalmWordPress\Plugin" />'),
+        );
+    }
+
+    #[Test]
+    #[DataProvider('provideEntriesWithBothNames')]
+    public function entry_without_options_keeps_those_of_the_other_name(string $plugins): void
+    {
+        $this->write('custom_stubs.php', "<?php\nfunction add_action(string \$hook_name, callable \$callback): void {}\n");
+        $this->write('src/init.php', "<?php\nadd_action( 'init', function (): void {} );\nnew WP_Query();\n");
+
+        self::assertSame([
+            'init.php: HookNotFound: Hook "init" not found',
+            'init.php: UndefinedClass: Class, interface or enum named WP_Query does not exist',
+        ], $this->runPsalm(1, stubFile: $this->dir . '/custom_stubs.php', plugins: $plugins));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function provideEntriesWithBothNames(): iterable
+    {
+        $old = '<pluginClass class="PsalmWordPress\Plugin"><useDefaultStubs value="false" /><useDefaultHooks value="false" /></pluginClass>';
+        $new = '<pluginClass class="Psalm\WordPressPlugin\Plugin" />';
+
+        yield 'options first' => [$old . $new];
+        yield 'options last' => [$new . $old];
+    }
+
+    #[Test]
+    public function authoritative_class_map_has_the_class_name_before_4_0(): void
+    {
+        $this->write('composer.json', json_encode(
+            ['autoload' => ['psr-4' => ['PsalmWordPress\\' => dirname(__DIR__) . '/compat/']]],
+            JSON_THROW_ON_ERROR,
+        ));
+        // the caller's variables could point Composer at another project
+        exec('env -u COMPOSER -u COMPOSER_VENDOR_DIR composer dump-autoload -a --no-interaction --working-dir=' . escapeshellarg($this->dir) . ' 2>&1', $output, $exitCode);
+
+        self::assertSame(0, $exitCode, implode("\n", $output));
+        self::assertArrayHasKey('PsalmWordPress\Plugin', require $this->dir . '/vendor/composer/autoload_classmap.php');
+    }
+
     private function write(string $name, string $code): void
     {
         file_put_contents("$this->dir/$name", $code);
@@ -121,9 +171,14 @@ final class PsalmProcessTest extends TestCase
      *
      * @return list<string> the issues as "file: type: message", sorted
      */
-    private function runPsalm(int $threads, ?string $stubFile = null, string $pluginConfig = ''): array
-    {
+    private function runPsalm(
+        int $threads,
+        ?string $stubFile = null,
+        string $pluginConfig = '',
+        ?string $plugins = null,
+    ): array {
         $stubs = $stubFile === null ? '' : "<stubs><file name=\"$stubFile\" /></stubs>";
+        $plugins ??= sprintf('<pluginClass class="%s">%s</pluginClass>', Plugin::class, $pluginConfig);
         if (!is_file("$this->dir/src/empty.php")) {
             $this->write('src/empty.php', "<?php\n");
         }
@@ -136,7 +191,7 @@ final class PsalmProcessTest extends TestCase
                 </projectFiles>
                 $stubs
                 <plugins>
-                    <pluginClass class="Psalm\WordPressPlugin\Plugin">$pluginConfig</pluginClass>
+                    $plugins
                 </plugins>
             </psalm>
             EOD);
