@@ -1164,11 +1164,6 @@ final class HookNodeVisitor extends PhpParser\NodeVisitorAbstract
     private array $literals = [];
 
     /**
-     * @var int
-     */
-    private $maxLine = 0;
-
-    /**
      * @var string
      */
     protected $useNamespace = '';
@@ -1212,13 +1207,6 @@ final class HookNodeVisitor extends PhpParser\NodeVisitorAbstract
         }
 
         // see visitor.php for original code.
-        if ($this->maxLine > $node->getStartLine()) {
-            $this->useNamespace = '';
-            $this->useStatements = [];
-        }
-
-        $this->maxLine = $node->getStartLine();
-
         if ($node instanceof Namespace_) {
             // as soon as there is a new namespace, we need to empty the useStatements, as there will be new ones for the given namespace.
             // "namespace { ... }" has no name: it is the global namespace.
