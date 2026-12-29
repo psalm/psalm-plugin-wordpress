@@ -85,6 +85,18 @@ composer require --dev php-stubs/wordpress-tests-stubs:^7.2 yoast/phpunit-polyfi
 
 The stubs replace the declarations of your own test bootstrap. If the `autoloader` in `psalm.xml` already loads the test library, you don't need them. We also recommend [psalm/plugin-phpunit](https://github.com/psalm/psalm-plugin-phpunit), which teaches Psalm how PHPUnit runs tests.
 
+### WooCommerce and Advanced Custom Fields
+
+The plugin loads the stubs of WooCommerce and Advanced Custom Fields along with the default stubs once they are installed. If you listed these files in `<stubs>`, you can remove them from there.
+
+For WooCommerce, run `composer require --dev php-stubs/woocommerce-stubs` and pick the version of your WooCommerce.
+
+For Advanced Custom Fields, run `composer require --dev php-stubs/acf-pro-stubs` and pick the version of your ACF.
+
+The WooCommerce stubs are 5 MB. They add about 2 seconds and 200 MB of memory to a run without cache.
+
+Don't install the stubs of the plugin you are analyzing, such as WooCommerce or ACF itself. They replace the declarations of its code.
+
 ### Default WordPress hooks
 
 If you do not want to use the default WordPress hooks, which are part of this plugin, `useDefaultHooks` must be set to `false`:
