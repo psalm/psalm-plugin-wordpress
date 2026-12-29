@@ -1,0 +1,141 @@
+<?php
+
+namespace PsalmWordPress\Tests;
+
+use Composer\InstalledVersions;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * What a fixture cannot test: it needs a config or a command line of its own.
+ */
+#[CoversNothing]
+final class PsalmProcessTest extends TestCase
+{
+    private string $dir;
+
+    protected function setUp(): void
+    {
+        $this->dir = sys_get_temp_dir() . '/psalm-wp-' . bin2hex(random_bytes(6));
+        mkdir($this->dir . '/src', 0777, true);
+        mkdir($this->dir . '/vendor');
+    }
+
+    protected function tearDown(): void
+    {
+        $files = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($this->dir, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST,
+        );
+        foreach ($files as $file) {
+            $file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
+        }
+
+        rmdir($this->dir);
+    }
+
+    #[Test]
+    public function same_issues_with_any_number_of_threads(): void
+    {
+        foreach ([1, 2, 3] as $i) {
+            $this->write("src/a_subscriber_$i.php", "<?php\nadd_action( 'order_e2e_$i', function (): void {}, 10, 0 );\n");
+            $this->write("src/b_publisher_$i.php", "<?php\ndo_action( 'order_e2e_$i' );\n");
+        }
+
+        // a required file is read in full like a project file, its hooks still don't count. The file that needs it
+        // comes last: analyzing a do_action() registers the hook too.
+        $this->write('vendor/library.php', "<?php\ndo_action( 'order_e2e_vendor' );\n");
+        $this->write('src/z_require.php', "<?php\nrequire_once __DIR__ . '/../vendor/library.php';\n");
+        $this->write('src/a_undeclared.php', <<<'EOD'
+            <?php
+            add_action( 'order_e2e_vendor', function (): void {}, 10, 0 );
+            add_action( 'order_e2e_typo', function (): void {}, 10, 0 );
+            EOD);
+
+        $expected = [
+            'a_undeclared.php: HookNotFound: Hook "order_e2e_typo" not found',
+            'a_undeclared.php: HookNotFound: Hook "order_e2e_vendor" not found',
+        ];
+        $hook_issues = static fn(array $issues): array => array_values(array_filter($issues, static fn(string $issue): bool => str_contains($issue, ': Hook')));
+
+        self::assertSame($expected, $hook_issues($this->runPsalm(1)));
+        self::assertSame($expected, $hook_issues($this->runPsalm(3)));
+    }
+
+    #[Test]
+    public function broken_docblock_in_another_stub_is_reported(): void
+    {
+        $this->write('custom_stubs.php', "<?php\n/** @return array{ */\nfunction broken_docblock() {\n    return [];\n}\n");
+
+        $issues = $this->runPsalm(1, stubFile: $this->dir . '/custom_stubs.php');
+
+        self::assertNotEmpty(preg_grep('/^custom_stubs\.php: InvalidDocblock: /', $issues), implode("\n", $issues));
+    }
+
+    #[Test]
+    public function vendor_stubs_loaded_by_the_user_report_docblock_issues(): void
+    {
+        $issues = $this->runPsalm(
+            1,
+            stubFile: (string) realpath(InstalledVersions::getInstallPath('php-stubs/wordpress-stubs') . '/wordpress-stubs.php'),
+            pluginConfig: '<useDefaultStubs value="false" />',
+        );
+
+        self::assertNotEmpty(preg_grep('/^wordpress-stubs\.php: InvalidDocblock: /', $issues), implode("\n", $issues));
+    }
+
+    private function write(string $name, string $code): void
+    {
+        file_put_contents("$this->dir/$name", $code);
+    }
+
+    /**
+     * Analyzes the src directory with the plugin.
+     *
+     * @return list<string> the issues as "file: type: message", sorted
+     */
+    private function runPsalm(int $threads, ?string $stubFile = null, string $pluginConfig = ''): array
+    {
+        $stubs = $stubFile === null ? '' : "<stubs><file name=\"$stubFile\" /></stubs>";
+        if (!is_file("$this->dir/src/empty.php")) {
+            $this->write('src/empty.php', "<?php\n");
+        }
+
+        $this->write('psalm.xml', <<<EOD
+            <?xml version="1.0"?>
+            <psalm xmlns="https://getpsalm.org/schema/config" resolveFromConfigFile="false">
+                <projectFiles>
+                    <directory name="$this->dir/src" />
+                </projectFiles>
+                $stubs
+                <plugins>
+                    <pluginClass class="PsalmWordPress\Plugin">$pluginConfig</pluginClass>
+                </plugins>
+            </psalm>
+            EOD);
+
+        $root = dirname(__DIR__);
+        $process = proc_open(
+            [PHP_BINARY, $root . '/vendor/bin/psalm', '-c', $this->dir . '/psalm.xml', '--no-cache', '--no-progress', '--output-format=json', '--threads=' . $threads],
+            [1 => ['pipe', 'w'], 2 => ['file', $this->dir . '/stderr', 'w']],
+            $pipes,
+            $root,
+        );
+        self::assertIsResource($process);
+        $output = (string) stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        proc_close($process);
+
+        $issues = json_decode($output, true);
+        self::assertIsArray($issues, $output . file_get_contents($this->dir . '/stderr'));
+
+        $lines = array_map(
+            static fn(array $issue): string => basename($issue['file_name']) . ': ' . $issue['type'] . ': ' . $issue['message'],
+            $issues,
+        );
+        sort($lines);
+
+        return $lines;
+    }
+}

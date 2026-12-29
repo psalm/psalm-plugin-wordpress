@@ -2,32 +2,86 @@
 
 namespace PsalmWordPress\Tests;
 
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psalm\Config;
+use Psalm\Internal\Analyzer\ProjectAnalyzer;
+use Psalm\Internal\Provider\FileProvider;
+use Psalm\Internal\Provider\Providers;
 use Psalm\Plugin\RegistrationInterface;
 use PsalmWordPress\Plugin;
 
-class PluginTest extends TestCase
+#[CoversClass(Plugin::class)]
+final class PluginTest extends TestCase
 {
-    /**
-     * @var ObjectProphecy
-     */
-    private $registration;
-
-    /**
-     * @return void
-     */
-    public function setUp(): void
+    #[Test]
+    public function globals_of_the_user_are_kept(): void
     {
-        $this->registration = $this->prophesize(RegistrationInterface::class);
+        $config = $this->loadConfig();
+        $config->globals = ['$wp_query' => 'WP_Query|null'];
+
+        (new Plugin())($this->createStub(RegistrationInterface::class));
+
+        self::assertSame('WP_Query|null', $config->globals['$wp_query']);
+        self::assertSame('wpdb', $config->globals['$wpdb']);
+    }
+
+    #[Test]
+    public function no_globals_without_default_stubs(): void
+    {
+        $config = $this->loadConfig();
+        $config->globals = [];
+
+        (new Plugin())(
+            $this->createStub(RegistrationInterface::class),
+            new \SimpleXMLElement('<pluginClass><useDefaultStubs value="false" /></pluginClass>'),
+        );
+
+        self::assertSame([], $config->globals);
+    }
+
+    #[Test]
+    public function finds_stub_files_from_any_working_directory(): void
+    {
+        $this->loadConfig();
+        $registration = new class implements RegistrationInterface {
+            /** @var list<string> */
+            public array $stubFiles = [];
+
+            public function addStubFile(string $file_name): void
+            {
+                $this->stubFiles[] = $file_name;
+            }
+
+            public function registerHooksFromClass(string $handler): void {}
+        };
+
+        $cwd = (string) getcwd();
+        $hooks = Plugin::$hooks;
+        Plugin::$hooks = [];
+        chdir(sys_get_temp_dir());
+
+        try {
+            (new Plugin())($registration);
+
+            self::assertCount(9, array_filter($registration->stubFiles, 'is_file'));
+            self::assertArrayHasKey('init', Plugin::$hooks);
+        } finally {
+            chdir($cwd);
+            Plugin::$hooks = $hooks;
+        }
     }
 
     /**
-     * @test
+     * The plugin reads and writes the Config instance of Psalm, and parses the types of the hooks,
+     * which needs a ProjectAnalyzer instance.
      */
-    public function hasEntryPoint(): void
+    private function loadConfig(): Config
     {
-        $this->expectNotToPerformAssertions();
-        $plugin = new Plugin();
-        $plugin($this->registration->reveal(), null);
+        $config = Config::loadFromXML(dirname(__DIR__), '<?xml version="1.0"?><psalm xmlns="https://getpsalm.org/schema/config" />');
+        new ProjectAnalyzer($config, new Providers(new FileProvider()));
+
+        return $config;
     }
 }

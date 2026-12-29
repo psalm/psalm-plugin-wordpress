@@ -99,6 +99,8 @@ jobs:
         php-version:
           - '8.2'
           - '8.3'
+          - '8.4'
+          - '8.5'
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -126,12 +128,15 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-composer-
 
-      # Psalm's test classes come from its source checkout (see "preferred-install" in composer.json).
       - name: Install dependencies
         run: composer install --ansi --no-interaction --no-progress
 
       - name: Show Psalm version
         run: vendor/bin/psalm --version
 
-      - name: Run tests
+      - name: Run Psalm fixtures
+        run: vendor/bin/psalm-tester run
+
+      - name: Run PHPUnit
+        if: ${{ !cancelled() }}
         run: vendor/bin/phpunit

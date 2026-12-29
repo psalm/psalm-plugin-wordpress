@@ -2,16 +2,18 @@
 <phpunit
 	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
 	xsi:noNamespaceSchemaLocation="./vendor/phpunit/phpunit/phpunit.xsd"
-	bootstrap="tests/bootstrap.php"
+	bootstrap="vendor/autoload.php"
 	backupGlobals="false"
 	beStrictAboutOutputDuringTests="true"
-	beStrictAboutTestsThatDoNotTestAnything="false"
 	colors="true"
 	executionOrder="default"
+	failOnRisky="true"
+	failOnWarning="true"
 >
 	<testsuites>
-		<testsuite name="psalm">
-			<directory>tests/unit</directory>
+		<testsuite name="plugin">
+			<directory>tests</directory>
+			<exclude>tests/psalm</exclude>
 		</testsuite>
 	</testsuites>
 </phpunit>

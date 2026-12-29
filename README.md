@@ -231,7 +231,7 @@ Passing `$wpdb->prepare( "SELECT * FROM $wpdb->posts WHERE post_author = %d", $a
 
 ## Interested in contributing?
 
-Feel free to open a PR to fix bugs or add features!
+Feel free to open a PR to fix bugs or add features! [tests/README.md](tests/README.md) explains how to test them.
 
 Title it as a [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) header, for example `fix(hooks): accept callbacks without parameters`, because the release notes are built from PR titles. `feat` raises the minor version, `!` after the type marks a breaking change and raises the major version, and every other type raises the patch version.
 

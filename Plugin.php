@@ -1123,11 +1123,11 @@ final class Plugin implements
 
         if (! $accepted_args_provided) {
             // WordPress passes 1 arg by default, which a callback without params ignores.
-            if ($hook_params === []) {
-                $takes_no_params = true;
-            } else {
-                $takes_no_params = $callback === null ? null : HookCallback::takesNoParams($callback, $get_type, $statements_source);
-            }
+            $takes_no_params = match (true) {
+                $hook_params === [] => true,
+                $callback === null => null,
+                default => HookCallback::takesNoParams($callback, $get_type, $statements_source),
+            };
 
             if ($takes_no_params !== false) {
                 // a null return type also accepts action callbacks which don't declare one.
@@ -1400,7 +1400,7 @@ final class HookNodeVisitor extends PhpParser\NodeVisitorAbstract
     /** @var list<?string> */
     private array $class_names = [];
 
-    public function __construct(private Codebase $codebase) {}
+    public function __construct(private readonly Codebase $codebase) {}
 
     private function getHookName(PhpParser\Node\Expr $name): ?string
     {
