@@ -13,12 +13,15 @@
 		</ignoreFiles>
 	</projectFiles>
 	<issueHandlers>
-		<!-- collecting the hooks of all files, merging arrays and reading a property type need what Psalm has no public API for -->
+		<!-- Psalm has no public API to list the files of the project, to merge arrays, to read the type of a property, and to
+		     get the type of an expression before its analysis -->
 		<InternalClass>
 			<errorLevel type="suppress">
 				<file name="src/Handler/HookCollector.php" />
 				<file name="src/Handler/ListPluckHandler.php" />
 				<file name="src/Handler/ParseArgsHandler.php" />
+				<file name="src/Hooks/CallArgument.php" />
+				<file name="src/Hooks/HookName.php" />
 			</errorLevel>
 		</InternalClass>
 		<InternalMethod>
@@ -26,6 +29,8 @@
 				<file name="src/Handler/HookCollector.php" />
 				<file name="src/Handler/ListPluckHandler.php" />
 				<file name="src/Handler/ParseArgsHandler.php" />
+				<file name="src/Hooks/CallArgument.php" />
+				<file name="src/Hooks/HookName.php" />
 			</errorLevel>
 		</InternalMethod>
 	</issueHandlers>

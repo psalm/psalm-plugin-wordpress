@@ -2,18 +2,12 @@
 
 namespace PsalmWordPress\Handler;
 
-use PhpParser\Node\Expr;
 use PhpParser\NodeTraverser;
-use Psalm\Aliases;
 use Psalm\Codebase;
-use Psalm\Internal\Analyzer\Statements\Expression\Fetch\ConstFetchAnalyzer;
-use Psalm\Internal\Analyzer\Statements\Expression\SimpleTypeInferer;
-use Psalm\Internal\Provider\NodeDataProvider;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
-use Psalm\Type\Atomic\TGlobalConstant;
 use PsalmWordPress\Hooks\HookDeclarationVisitor;
-use PsalmWordPress\Plugin;
+use PsalmWordPress\Hooks\HookRegistry;
 
 /**
  * Registers the hooks the project declares before the analysis workers are forked: the result must not depend on the
@@ -43,31 +37,11 @@ final class HookCollector implements AfterCodebasePopulatedInterface
             }
 
             foreach ($visitor->hooks as $hook) {
-                Plugin::registerHook($hook['name'], $hook['types'], $hook['hook_type'], $hook['deprecated'], $hook['has_unknown_args']);
+                HookRegistry::register($hook['name'], $hook['types'], $hook['hook_type'], $hook['deprecated'], $hook['has_unknown_args']);
             }
 
-            Plugin::$guesses += $visitor->guesses;
+            HookRegistry::$guesses += $visitor->guesses;
         }
-    }
-
-    /**
-     * The literal a hook name stands for without knowing any variable: all the collector can read.
-     */
-    public static function getLiteralHookName(Codebase $codebase, Expr $name, ?string $namespace, ?string $self_class): ?string
-    {
-        // names are resolved by the parser already, the imports are not needed
-        if ($name instanceof Expr\ConstFetch) {
-            /** @var ?string $resolved null if it can be a constant of the namespace or a global one */
-            $resolved = $name->name->getAttribute('resolvedName');
-            /** @var string $const_name */
-            $const_name = $resolved ?? $name->name->getAttribute('namespacedName');
-            $types = ConstFetchAnalyzer::getTypesOfGlobalConstant($codebase, new TGlobalConstant($const_name, $resolved === null ? $name->name->toString() : null));
-            $type = count($types) === 1 ? reset($types) : null;
-        } else {
-            $type = SimpleTypeInferer::infer($codebase, new NodeDataProvider(), $name, new Aliases($namespace), null, null, $self_class);
-        }
-
-        return $type !== null && $type->isSingleStringLiteral() ? $type->getSingleStringLiteral()->value : null;
     }
 
     /**

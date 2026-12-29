@@ -2,9 +2,21 @@
 
 namespace PsalmWordPress\Hooks;
 
+use PhpParser;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\Assign;
+use PhpParser\Node\Expr\AssignOp;
+use PhpParser\Node\Expr\AssignRef;
+use PhpParser\Node\Expr\PreDec;
+use PhpParser\Node\Expr\PreInc;
+use Psalm\Context;
+use Psalm\Internal\Analyzer\Statements\Expression\ExpressionIdentifier;
+use Psalm\Internal\Analyzer\Statements\Expression\Fetch\ConstFetchAnalyzer;
+use Psalm\Internal\Analyzer\Statements\Expression\SimpleTypeInferer;
+use Psalm\StatementsSource;
+use Psalm\Type\Union;
 
 final class CallArgument
 {
@@ -21,5 +33,46 @@ final class CallArgument
         }
 
         return null;
+    }
+
+    public static function getType(Expr $parser_param, ?Context $context, StatementsSource $statements_source): ?Union
+    {
+        // the context has the value before the assignment.
+        if ($parser_param instanceof Assign || $parser_param instanceof AssignRef || $parser_param instanceof AssignOp || $parser_param instanceof PreInc || $parser_param instanceof PreDec) {
+            return null;
+        }
+
+        if (isset($statements_source->node_data)) {
+            $mode_type = SimpleTypeInferer::infer(
+                $statements_source->getCodebase(),
+                $statements_source->node_data,
+                $parser_param,
+                $statements_source->getAliases(),
+                $statements_source,
+                null,
+                $statements_source->getFQCLN(),
+            );
+
+            if (! $mode_type && $parser_param instanceof PhpParser\Node\Expr\ConstFetch) {
+                $mode_type = ConstFetchAnalyzer::getFetchedConstType($statements_source, $parser_param, $context);
+            }
+
+            if ($mode_type) {
+                return $mode_type;
+            }
+        }
+
+        $extended_var_id = ExpressionIdentifier::getExtendedVarId(
+            $parser_param,
+            null,
+            $statements_source,
+        );
+
+        if (! $extended_var_id) {
+            return null;
+        }
+
+        // if it's set return the type of the variable, otherwise set it to null (mixed via fallback).
+        return $context?->vars_in_scope[ $extended_var_id ] ?? null;
     }
 }

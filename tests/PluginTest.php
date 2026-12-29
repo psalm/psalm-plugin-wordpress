@@ -11,6 +11,7 @@ use Psalm\Internal\Analyzer\ProjectAnalyzer;
 use Psalm\Internal\Provider\FileProvider;
 use Psalm\Internal\Provider\Providers;
 use Psalm\Plugin\RegistrationInterface;
+use PsalmWordPress\Hooks\HookRegistry;
 use PsalmWordPress\Plugin;
 
 #[CoversClass(Plugin::class)]
@@ -53,13 +54,13 @@ final class PluginTest extends TestCase
 
         (new Plugin())($registration, new \SimpleXMLElement('<pluginClass><requireAllParams value="true" /></pluginClass>'));
         self::assertTrue(Plugin::$requireAllParams);
-        self::assertArrayHasKey('init', Plugin::$hooks);
+        self::assertArrayHasKey('init', HookRegistry::$hooks);
 
         (new Plugin())($registration, new \SimpleXMLElement(
             '<pluginClass><useDefaultStubs value="false" /><useDefaultHooks value="false" /></pluginClass>',
         ));
         self::assertFalse(Plugin::$requireAllParams);
-        self::assertSame([], Plugin::$hooks);
+        self::assertSame([], HookRegistry::$hooks);
     }
 
     #[Test]
@@ -114,7 +115,7 @@ final class PluginTest extends TestCase
             ]}}]}
             EOD));
 
-        self::assertSame(['mixed', 'mixed', 'int'], array_map(strval(...), Plugin::$hooks['acme_paid']['types']));
+        self::assertSame(['mixed', 'mixed', 'int'], array_map(strval(...), HookRegistry::$hooks['acme_paid']['types']));
     }
 
     #[Test]
@@ -141,7 +142,7 @@ final class PluginTest extends TestCase
 
             self::assertNotEmpty($registration->stubFiles);
             self::assertSame($registration->stubFiles, array_values(array_filter($registration->stubFiles, 'is_file')));
-            self::assertArrayHasKey('init', Plugin::$hooks);
+            self::assertArrayHasKey('init', HookRegistry::$hooks);
         } finally {
             chdir($cwd);
         }

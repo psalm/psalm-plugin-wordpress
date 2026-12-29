@@ -22,8 +22,6 @@ use Psalm\Codebase;
 use Psalm\Exception\TypeParseTreeException;
 use Psalm\Type;
 use Psalm\Type\Union;
-use PsalmWordPress\Handler\HookCollector;
-use PsalmWordPress\Plugin;
 
 final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
 {
@@ -77,12 +75,12 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
     private function getHookName(PhpParser\Node\Expr $name): ?string
     {
         // hooks of other files are matched by value, so a constant has to be resolved to its value
-        return HookCollector::getLiteralHookName(
+        return HookName::getLiteral(
             $this->codebase,
             $name,
             $this->useNamespace === '' ? null : $this->useNamespace,
             $this->class_names === [] ? null : end($this->class_names),
-        ) ?? Plugin::getDynamicHookName($name);
+        ) ?? HookName::getPattern($name);
     }
 
     #[\Override]
