@@ -39,28 +39,10 @@ class wpdb
 {
     /**
      * @param string $query
-     * @param array<scalar>|scalar $args
-     * @return string|void
+     * @param array<scalar|null>|scalar|null ...$args
+     * @return string
      */
-    public function prepare($query, $args) {}
-
-    /**
-     * @template TObject of ARRAY_A|ARRAY_N|OBJECT|OBJECT_K
-     * @param string|null $query
-     * @psalm-param TObject $output
-     * @return (
-     *     TObject is OBJECT
-     *     ? list<ArrayObject<string, string>>
-     *     : ( TObject is ARRAY_A
-     *         ? list<array<string, scalar>>
-     *         : ( TObject is ARRAY_N
-     *             ? list<array<scalar>>
-     *             : array<string, ArrayObject<string, scalar>>
-     *           )
-     *       )
-     * )|null
-     */
-    public function get_results($query = null, $output = \OBJECT) {}
+    public function prepare($query, ...$args) {}
 }
 
 /**
