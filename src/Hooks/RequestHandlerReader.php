@@ -16,6 +16,8 @@ use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\String_;
 use PhpParser\NodeFinder;
 use Psalm\Codebase;
+use Psalm\WordPressPlugin\Issue\MissingCapabilityCheck;
+use Psalm\WordPressPlugin\Issue\MissingNonceCheck;
 
 /**
  * Reads what a callback and the functions of the project that it calls do.
@@ -24,13 +26,19 @@ use Psalm\Codebase;
  */
 final class RequestHandlerReader
 {
-    /**
-     * Checks of a nonce, a token or a password, often in a function of the project such as `verify_nonce()`. The last ones
-     * call what a string or a hook names.
-     */
-    private const MAY_CHECK = '/^(?!wp_(create_)?nonce).*(nonce|[cx]srf|token)|^check_(admin|ajax)_referer$|^hash_(equals|hmac)$|^wp_hash$'
-        . '|^password_verify$|^wp_check_password$|^wp_edit_theme_plugin_file$'
-        . '|^(call_user_func|forward_static_call|do_action|apply_filters|rest_do_request|do_shortcode)/i';
+    /** What getName() returns for a check. */
+    private const CHECKS = [
+        // of a nonce, a token or a password, often in a function of the project such as `verify_nonce()`
+        MissingNonceCheck::class => '/^(?!\$|->|wp_(create_)?nonce).*(nonce|[cx]srf|token)|^check_(admin|ajax)_referer$|^hash_(equals|hmac)$|^wp_hash$'
+            . '|^password_verify$|^wp_check_password$/i',
+        // any look at the user, as users may change their own data without a capability, or a signed link
+        MissingCapabilityCheck::class => '/current_?user|^user_can|^->(?!users$|usermeta$).*user|^(?-i:\$user_ID|\$userdata)$'
+            . '|^(is_super_admin|is_user_logged_in|is_user_member_of_blog|wp_validate_auth_cookie|author_can|has_cap|edit_post)$'
+            . '|^(hash_equals|hash_hmac|wp_hash)$/i',
+    ];
+
+    /** They call what a string or a hook names. The last one has the checks itself. */
+    private const UNKNOWN_CALL = '/^(call_user_func|forward_static_call|do_action|apply_filters|rest_do_request|do_shortcode)|^wp_edit_theme_plugin_file$/i';
 
     private const WRITE = '/^(update|delete)_((site|network|blog|user)_)?option$'
         . '|^(add|update|delete)_((post|user|term|comment|site)_)?meta(data)?(_by_key|_by_mid)?$'
@@ -42,7 +50,7 @@ final class RequestHandlerReader
     /** A getter that writes only stores what it found for the next time. */
     private const GETTER = '/(\b|_)(get|is|has|load|fetch)(_|[A-Z])|instance$/';
 
-    private readonly FunctionResolver $resolver;
+    public readonly FunctionResolver $resolver;
 
     private readonly NodeFinder $finder;
 
@@ -52,6 +60,9 @@ final class RequestHandlerReader
     /** @var array<string, true> */
     private array $visited = [];
 
+    /** @var non-empty-string */
+    private string $check = self::CHECKS[MissingNonceCheck::class];
+
     public function __construct(private readonly Codebase $codebase)
     {
         $this->resolver = new FunctionResolver($codebase);
@@ -59,13 +70,29 @@ final class RequestHandlerReader
     }
 
     /**
-     * Null if the callback checks a nonce, or may do so in a call that can't be followed.
+     * Null if the callback has the check that the issue is about, or may have it in a call that can't be followed.
+     *
+     * @param key-of<self::CHECKS> $issue
      */
-    public function writesData(ProjectFunction $callback, string $hook_name): ?bool
+    public function writesData(ProjectFunction $callback, string $hook_name, string $issue): ?bool
     {
         $this->visited = [];
+        $this->check = self::CHECKS[$issue];
 
         return $this->readFunction($callback, preg_match(self::GETTER, $hook_name) === 1);
+    }
+
+    /**
+     * Whether one of these parts of a function looks at the user, or may do so in a call that can't be followed.
+     *
+     * @param list<Expr> $parts
+     */
+    public function mayLookAtUser(array $parts, ProjectFunction $function): bool
+    {
+        $this->visited = [];
+        $this->check = self::CHECKS[MissingCapabilityCheck::class];
+
+        return $this->readNodes($parts, $function, true) === null;
     }
 
     private function readFunction(ProjectFunction $function, bool $is_getter): ?bool
@@ -82,12 +109,21 @@ final class RequestHandlerReader
             $this->files[$function->file],
             static fn(Node $node): bool => $node instanceof FunctionLike && $node->getStartFilePos() === $function->position,
         );
-        if (! $node instanceof FunctionLike) {
+
+        return $node instanceof FunctionLike ? $this->readNodes($node->getStmts() ?? [], $function, $is_getter) : null;
+    }
+
+    /**
+     * @param array<Node> $nodes
+     */
+    private function readNodes(array $nodes, ProjectFunction $function, bool $is_getter): ?bool
+    {
+        if ($this->finder->findFirst($nodes, fn(Node $node): bool => preg_match($this->check, self::getName($node)) === 1) !== null) {
             return null;
         }
 
         $writes = false;
-        $calls = $this->finder->find($node->getStmts() ?? [], static fn(Node $node): bool => $node instanceof CallLike || $node instanceof Expr\Include_ || $node instanceof Expr\Eval_);
+        $calls = $this->finder->find($nodes, static fn(Node $node): bool => $node instanceof CallLike || $node instanceof Expr\Include_ || $node instanceof Expr\Eval_);
         foreach ($calls as $call) {
             $call_writes = $call instanceof CallLike ? $this->readCall($call, $function, $is_getter) : $this->readInclude($call);
             if ($call_writes === null) {
@@ -103,7 +139,7 @@ final class RequestHandlerReader
     private function readCall(CallLike $call, ProjectFunction $caller, bool $is_getter): ?bool
     {
         $name = self::getName($call);
-        $callee = preg_match(self::MAY_CHECK, $name) === 1 ? null : $this->resolver->findCallee($call, $caller);
+        $callee = preg_match(self::UNKNOWN_CALL, $name) === 1 ? null : $this->resolver->findCallee($call, $caller);
         if ($callee instanceof ProjectFunction) {
             return $this->readFunction($callee, $is_getter);
         }
@@ -153,12 +189,19 @@ final class RequestHandlerReader
             || ($node instanceof CallLike && preg_match('/^(current_time|(gm|wp_)?date|(strto)?time)$/', self::getName($node)) !== 1)) === null;
     }
 
-    /**
-     * The name of the function or method without the namespace or an alias, empty if the code does not name it.
-     */
-    public static function getName(CallLike $call): string
+    public static function looksAtUser(CallLike $call): bool
     {
-        $name = $call instanceof FuncCall || $call instanceof MethodCall || $call instanceof StaticCall ? $call->name : null;
+        return preg_match(self::CHECKS[MissingCapabilityCheck::class], self::getName($call)) === 1;
+    }
+
+    /**
+     * The name of a called function or method without the namespace or an alias, of a variable after `$`, or of a property
+     * after `->`. Empty for other nodes, and if the code does not name it.
+     */
+    public static function getName(Node $node): string
+    {
+        $name = $node instanceof FuncCall || $node instanceof MethodCall || $node instanceof StaticCall || $node instanceof Variable
+            || $node instanceof Expr\PropertyFetch || $node instanceof Expr\StaticPropertyFetch ? $node->name : null;
         if ($name instanceof Name) {
             /** @var string $resolved_name */
             $resolved_name = $name->getAttribute('resolvedName') ?? $name->toString();
@@ -166,6 +209,12 @@ final class RequestHandlerReader
             return substr((string) strrchr('\\' . $resolved_name, '\\'), 1);
         }
 
-        return $name instanceof Identifier ? $name->name : '';
+        $name = $name instanceof Identifier ? $name->name : $name;
+
+        return match (true) {
+            ! is_string($name) => '',
+            $node instanceof CallLike => $name,
+            default => ($node instanceof Variable ? '$' : '->') . $name,
+        };
     }
 }

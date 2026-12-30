@@ -13,8 +13,10 @@ add_action( 'wp_ajax_shop_delete_order', 'shop_delete_order' );
 // nor a function it calls checks a nonce. Another site can make a logged-in user send this
 // request. Call check_ajax_referer() first
 function shop_delete_order(): void {
-    global $wpdb;
-    $wpdb->delete( $wpdb->prefix . 'shop_orders', [ 'id' => absint( $_POST['id'] ) ] );
+    if ( current_user_can( 'manage_options' ) ) {
+        global $wpdb;
+        $wpdb->delete( $wpdb->prefix . 'shop_orders', [ 'id' => absint( $_POST['id'] ) ] );
+    }
 }
 ```
 
@@ -32,7 +34,7 @@ function shop_delete_coupon(): void {
 }
 ```
 
-A nonce doesn't say what the user may do, so you also need `current_user_can()`. Psalm doesn't check that.
+A nonce doesn't say what the user may do, so you also need `current_user_can()`: see [`MissingCapabilityCheck`](MissingCapabilityCheck.md).
 
 ## When it is not a mistake
 

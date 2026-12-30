@@ -1,4 +1,4 @@
-<?php // callbacks that need no nonce, each next to one that does
+<?php // callbacks that need no check, each next to one that does
 
 namespace RequestHandlers\NoCheckNeeded;
 
@@ -19,7 +19,7 @@ add_action('wp_ajax_unneeded_vote_up', static function (): void {
 
 add_action('wp_ajax_unneeded_vote_again', __NAMESPACE__ . '\vote_again');
 add_action('admin_post_nopriv', __NAMESPACE__ . '\vote_again');
-add_action('wp_ajax_unneeded_inside', static function (): void { // error: MissingNonceCheck
+add_action('wp_ajax_unneeded_inside', static function (): void { // error: MissingNonceCheck, MissingCapabilityCheck
     vote();
 });
 
@@ -74,7 +74,7 @@ function store_report(string $report): void
 add_action('wp_ajax_unneeded_report', static function (): void {
     wp_send_json(get_report());
 });
-add_action('wp_ajax_unneeded_report_stored', static function (): void { // error: MissingNonceCheck
+add_action('wp_ajax_unneeded_report_stored', static function (): void { // error: MissingNonceCheck, MissingCapabilityCheck
     get_report();
     store_report('');
 });
@@ -98,7 +98,7 @@ add_action('wp_ajax_unneeded_rates', __NAMESPACE__ . '\load_rates');
 add_action('wp_ajax_unneeded_dismiss', static function (): void {
     update_option('unneeded_dismissed', wp_unslash($_POST['id']));
 });
-add_action('wp_ajax_unneeded_hide_product', static function (): void { // error: MissingNonceCheck
+add_action('wp_ajax_unneeded_hide_product', static function (): void { // error: MissingNonceCheck, MissingCapabilityCheck
     update_option('unneeded_hidden', wp_unslash($_POST['id']));
 });
 
@@ -112,7 +112,7 @@ add_action('wp_ajax_unneeded_color', static function (): void { // error: Missin
     update_user_meta(get_current_user_id(), 'unneeded_color', wp_unslash($_POST['color']));
 });
 
-/** @psalm-suppress MissingNonceCheck */
+/** @psalm-suppress MissingNonceCheck, MissingCapabilityCheck */
 function suppressed(): void
 {
     vote();

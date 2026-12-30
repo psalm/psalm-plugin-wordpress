@@ -39,7 +39,7 @@ class Overridden
         save();
     }
 
-    public function handleAlone(): void // error: MissingNonceCheck
+    public function handleAlone(): void // error: MissingNonceCheck, MissingCapabilityCheck
     {
         $this->log();
         save();

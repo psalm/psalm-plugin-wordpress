@@ -6,14 +6,18 @@ use PhpParser;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\Assign;
+use PhpParser\Node\Expr\CallLike;
 use PhpParser\Node\Expr\Cast;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt\Echo_;
+use PhpParser\Node\Stmt\ElseIf_;
 use PhpParser\Node\Stmt\Expression;
 use PhpParser\Node\Stmt\GroupUse;
+use PhpParser\Node\Stmt\If_;
 use PhpParser\Node\Stmt\Namespace_;
 use PhpParser\Node\Stmt\Return_;
 use PhpParser\Node\Stmt\Use_;
@@ -69,9 +73,12 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
     /** @var list<?string> */
     private array $class_names = [];
 
+    /** @var non-empty-list<list<PhpParser\Node\Expr>> the conditions and looks at the user so far, for the file and each function around the node */
+    private array $guards = [ [] ];
+
     public function __construct(
         private readonly Codebase $codebase,
-        private readonly FunctionResolver $resolver,
+        private readonly RequestHandlerReader $reader,
         private readonly string $file_path,
     ) {
         $this->aliases = new Aliases();
@@ -97,6 +104,8 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
     {
         if ($node instanceof PhpParser\Node\Stmt\ClassLike) {
             array_pop($this->class_names);
+        } elseif ($node instanceof FunctionLike) {
+            array_pop($this->guards);
         }
 
         return null;
@@ -107,6 +116,14 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
     {
         if ($node instanceof PhpParser\Node\Stmt\ClassLike) {
             $this->class_names[] = $node->name === null ? null : ltrim($this->aliases->namespace . '\\' . $node->name->toString(), '\\');
+        }
+
+        if ($node instanceof FunctionLike) {
+            $this->guards[] = end($this->guards);
+        } elseif ($node instanceof If_ || $node instanceof ElseIf_) {
+            $this->guards[array_key_last($this->guards)][] = $node->cond;
+        } elseif ($node instanceof CallLike && RequestHandlerReader::looksAtUser($node)) {
+            $this->guards[array_key_last($this->guards)][] = $node;
         }
 
         if ($node instanceof Namespace_) {
@@ -200,8 +217,12 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         }
 
         // WordPress checks the requests of its own hooks, such as wp_ajax_query-themes
-        if ($this->resolver->findFunction(strtr($hook_name, '-', '_'), $this->file_path) !== true) {
-            RequestHandlers::add($hook_name, $this->resolver->findCallback($callback, $this->file_path, $this->aliases->namespace, $this->getClassName()));
+        if ($this->reader->resolver->findFunction(strtr($hook_name, '-', '_'), $this->file_path) !== true) {
+            RequestHandlers::add(
+                $hook_name,
+                $this->reader->resolver->findCallback($callback, $this->file_path, $this->aliases->namespace, $this->getClassName()),
+                $this->reader->mayLookAtUser(end($this->guards), new ProjectFunction($this->file_path, 0, '', $this->getClassName(), $this->getClassName())),
+            );
         }
     }
 

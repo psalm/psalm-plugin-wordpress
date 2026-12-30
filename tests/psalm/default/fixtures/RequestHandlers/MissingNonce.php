@@ -6,7 +6,7 @@ add_action('wp_ajax_shop_delete_order', __NAMESPACE__ . '\delete_order');
 
 function delete_order(): void // error: MissingNonceCheck "The callback of "wp_ajax_shop_delete_order" changes data, but neither it nor a function it calls checks a nonce. Another site can make a logged-in user send this request. Call check_ajax_referer() first"
 {
-    if (is_numeric($_POST['id'])) {
+    if (current_user_can('delete_posts') && is_numeric($_POST['id'])) {
         wp_delete_post((int) $_POST['id']);
     }
 }
@@ -39,6 +39,7 @@ abstract class Table
 
     public static function clear(): void // error: MissingNonceCheck "admin_post_shop_clear"
     {
+        current_user_can('manage_options') || wp_die();
         global $wpdb;
         $wpdb->query("DELETE FROM {$wpdb->prefix}shop_log");
     }
@@ -46,6 +47,7 @@ abstract class Table
     /** @param array<string, string> $row */
     private function save(array $row): void
     {
+        current_user_can('manage_options') || wp_die();
         global $wpdb;
         $wpdb->update($wpdb->prefix . 'shop', $row, ['id' => absint($_POST['id'])]);
     }

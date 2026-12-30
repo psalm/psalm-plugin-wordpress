@@ -6,9 +6,9 @@ use PhpParser\NodeTraverser;
 use Psalm\Codebase;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
-use Psalm\WordPressPlugin\Hooks\FunctionResolver;
 use Psalm\WordPressPlugin\Hooks\HookDeclarationVisitor;
 use Psalm\WordPressPlugin\Hooks\HookRegistry;
+use Psalm\WordPressPlugin\Hooks\RequestHandlerReader;
 
 /**
  * Registers the hooks the project declares before the analysis workers are forked: the result must not depend on the
@@ -25,7 +25,7 @@ final class HookCollector implements AfterCodebasePopulatedInterface
     public static function afterCodebasePopulated(AfterCodebasePopulatedEvent $event): void
     {
         $codebase = $event->getCodebase();
-        $resolver = new FunctionResolver($codebase);
+        $reader = new RequestHandlerReader($codebase);
         foreach (self::getFiles($codebase) as $file_path) {
             try {
                 if (preg_match(self::DECLARATION_PATTERN, $codebase->getFileContents($file_path)) !== 1) {
@@ -33,7 +33,7 @@ final class HookCollector implements AfterCodebasePopulatedInterface
                 }
 
                 $traverser = new NodeTraverser();
-                $traverser->addVisitor(new HookDeclarationVisitor($codebase, $resolver, $file_path));
+                $traverser->addVisitor(new HookDeclarationVisitor($codebase, $reader, $file_path));
                 $traverser->traverse($codebase->getStatementsForFile($file_path));
             } catch (\Exception $e) {
                 // best effort, e.g. the file is gone: the hooks found before the failure stay registered.

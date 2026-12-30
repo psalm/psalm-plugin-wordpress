@@ -6,7 +6,9 @@ use function check_ajax_referer as verify_request;
 
 function save(): void
 {
-    update_option('checked_shop', wp_unslash($_POST['value']));
+    if (current_user_can('manage_options')) {
+        update_option('checked_shop', wp_unslash($_POST['value']));
+    }
 }
 
 function verify(): void
