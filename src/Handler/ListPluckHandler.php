@@ -24,6 +24,8 @@ use Psalm\Type\Union;
 
 /**
  * Types `wp_list_pluck()`, mirroring `WP_List_Util::pluck()`
+ *
+ * @internal
  */
 final class ListPluckHandler implements FunctionReturnTypeProviderInterface
 {

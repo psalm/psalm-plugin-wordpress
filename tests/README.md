@@ -50,8 +50,8 @@ dynamic name is a pattern for the whole suite: `$group . '/' . $event` matches e
 
 ## PHPUnit
 
-Only for what a fixture cannot do: `PluginTest` calls the plugin directly, `PsalmProcessTest` runs Psalm with a config
-or a number of threads of its own.
+Only for what a fixture cannot do. `PsalmProcessTest` runs Psalm with a config or a number of threads of its own, every
+other class tests the class of `src/` that it is named after.
 
 Tests use attributes, never docblock metadata: `#[Test]` on a snake_case method without the `test` prefix, and
 `#[CoversClass]` or `#[CoversNothing]` on the class.

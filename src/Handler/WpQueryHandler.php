@@ -9,6 +9,8 @@ use Psalm\Type;
 /**
  * WP_Query::$posts is null until a query runs. Correct code reads it directly, or checks it for null: the type
  * keeps null, but Psalm reports no possibly null value.
+ *
+ * @internal
  */
 final class WpQueryHandler implements AfterClassLikeVisitInterface
 {

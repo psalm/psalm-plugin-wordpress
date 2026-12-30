@@ -22,6 +22,8 @@ use Psalm\Type\Union;
 /**
  * Reads the name of a hook from an expression: a literal like `save_post`, or a pattern like `save_post_{$post_type}`
  * if a part of it is variable. The patterns are written as wp-hooks/generator does.
+ *
+ * @internal
  */
 final class HookName
 {
@@ -46,9 +48,25 @@ final class HookName
     }
 
     /**
-     * The literal a hook name stands for without knowing any variable: all the collector can read.
+     * The name as HookCollector knows it, without the types of variables.
+     *
+     * @param ?string $self_class the class with the call
      */
-    public static function getLiteral(Codebase $codebase, Expr $name, ?string $namespace, ?string $self_class): ?string
+    public static function readBeforeAnalysis(Codebase $codebase, Expr $name, ?string $namespace, ?string $self_class): ?string
+    {
+        // hooks of other files are matched by value, so a constant has to be resolved to its value
+        return self::getLiteral($codebase, $name, $namespace, $self_class) ?? self::getPattern($name);
+    }
+
+    /**
+     * Replaces the variable parts of a pattern.
+     */
+    public static function replaceVariables(string $hook_name, string $replacement): string
+    {
+        return (string) preg_replace('/{(?:[^{}]+|(?R))*+}/', $replacement, $hook_name);
+    }
+
+    private static function getLiteral(Codebase $codebase, Expr $name, ?string $namespace, ?string $self_class): ?string
     {
         // names are resolved by the parser already, the imports are not needed
         if ($name instanceof Expr\ConstFetch) {
@@ -65,12 +83,12 @@ final class HookName
         return $type !== null && $type->isSingleStringLiteral() ? $type->getSingleStringLiteral()->value : null;
     }
 
-    public static function getPattern(object $arg): ?string
+    private static function getPattern(Expr $name): ?string
     {
-        $hook_name = self::getPart($arg);
+        $hook_name = self::getPart($name);
 
         // "{$hook}" of one file says nothing about "{$hook}" of another one: without a literal part the name is unknown.
-        return $hook_name !== null && trim((string) preg_replace('/{(?:[^{}]+|(?R))*+}/', '', $hook_name), '_') !== ''
+        return $hook_name !== null && trim(self::replaceVariables($hook_name, ''), '_') !== ''
             ? $hook_name
             : null;
     }
@@ -114,7 +132,7 @@ final class HookName
         }
 
         if ($arg instanceof String_ || $arg instanceof PhpParser\Node\InterpolatedStringPart || $arg instanceof PhpParser\Node\Scalar\Int_) {
-            return $arg->value;
+            return (string) $arg->value;
         }
 
         if ($arg instanceof PhpParser\Node\Expr\StaticPropertyFetch) {
