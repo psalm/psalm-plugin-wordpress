@@ -75,7 +75,7 @@ Many false positives are gone, but Psalm also knows more about your code now, so
     </issueHandlers>
     ```
 
-    If `psalm.xml` has an `<InvalidGlobal>` entry for one directory, remove it. Psalm keeps such an entry and then reports the issue everywhere else. Delete `@psalm-suppress` annotations of the two issues too.
+    If `psalm.xml` has an `<InvalidGlobal>` entry for one directory, remove it. Psalm keeps such an entry and then reports the issue everywhere else.
 
 Read the `Tainted*` issues first, they can be real vulnerabilities. To leave them for later, run Psalm with `--no-taint-analysis`.
 
