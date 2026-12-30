@@ -3,7 +3,7 @@
 namespace PrivateFunctions\Calls;
 
 _get_cron_array(); // error: PrivateWordPressFunction "The function _get_cron_array() is private to WordPress and may change without notice"
-\_wp_get_current_user(); // error: PrivateWordPressFunction "The function _wp_get_current_user() is private"
+\wp_get_mu_plugins(); // error: PrivateWordPressFunction "The function wp_get_mu_plugins() is private"
 
 /** @psalm-suppress PrivateWordPressFunction */
 _get_cron_array();

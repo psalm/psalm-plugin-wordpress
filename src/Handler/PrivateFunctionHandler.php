@@ -28,7 +28,7 @@ final class PrivateFunctionHandler implements AfterCodebasePopulatedInterface, A
         $stubs = $event->getCodebase()->getFileContents(PackageDirectory::get('php-stubs/wordpress-stubs') . '/wordpress-stubs.php');
 
         // functions are indented by 4 spaces, methods deeper
-        preg_match_all('~\* @access private\b(?>.*?\*/)\n {4}function (\w+)~s', $stubs, $matches);
+        preg_match_all('~\* @access private\b(?>.*?\*/)\R {4}function (\w+)~s', $stubs, $matches);
         self::$functions = array_fill_keys(array_map(strtolower(...), $matches[1]), true);
 
         // plugins use it on purpose: WordPress 5.4 removed the tag from the other deprecation helpers

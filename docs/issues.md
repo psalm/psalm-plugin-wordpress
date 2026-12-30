@@ -73,7 +73,7 @@ Psalm checks only options that are written as an array in the call.
 
 ## PrivateWordPressFunction
 
-WordPress marks the function with `@access private`, so only WordPress itself should call it, and any release can change or remove it. Many of these functions have no public replacement, so this is an error only at error level 1.
+WordPress marks the function with `@access private`, so only WordPress itself should call it, and any release can change or remove it. Many of these functions have no public replacement, so this is an error only at error level 1, and an info at every other level.
 
 ```php
 // PrivateWordPressFunction: The function _get_cron_array() is private to WordPress and may change without notice
