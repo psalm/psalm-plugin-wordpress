@@ -49,15 +49,25 @@ composer require --working-dir=tools/psalm "psalm/plugin-wordpress:^4.0@beta"
 
 Version 4.0 is in beta. Without `:^4.0@beta`, Composer installs the stable [3.4](https://github.com/psalm/psalm-plugin-wordpress/tree/3.4.2), which this README doesn't describe.
 
+<!-- @todo-by https://github.com/vimeo/psalm/pull/18449 replace this psalm.xml with "psalm --init", once a plugin can add these settings there -->
 Save this as `psalm.xml`. [`errorLevel`](https://psalm.dev/docs/running_psalm/error_levels/) 1 is the strictest, 8 the most lenient:
 
 ```xml
 <?xml version="1.0"?>
-<psalm errorLevel="4" xmlns="https://getpsalm.org/schema/config">
+<psalm
+    errorLevel="4"
+    allFunctionsGlobal="true"
+    allConstantsGlobal="true"
+    findUnusedCode="false"
+    ensureOverrideAttribute="false"
+    strictBinaryOperands="false"
+    xmlns="https://getpsalm.org/schema/config"
+>
     <projectFiles>
         <directory name="." />
         <ignoreFiles allowMissingFiles="true">
             <directory name="node_modules" />
+            <directory name="tests" />
             <directory name="tools/psalm" />
             <directory name="vendor" />
         </ignoreFiles>
@@ -68,6 +78,8 @@ Save this as `psalm.xml`. [`errorLevel`](https://psalm.dev/docs/running_psalm/er
 </psalm>
 ```
 
+WordPress code often loads its files with `require`, so `allFunctionsGlobal` and `allConstantsGlobal` make your functions and constants known in every file. The options set to `false` turn off checks that report a lot of correct WordPress code: unused code (WordPress often calls it by name), methods without `#[\Override]`, and calculations that mix types such as `int` and `float`; `findUnusedCode` is worth turning on later, as it also finds unused variables. Tests need [more setup](docs/configuration.md#tests), so ignore your other test directories too.
+
 Run Psalm. If your plugin has a `composer.json`, run `composer install` first:
 
 ```shell
@@ -75,8 +87,6 @@ Run Psalm. If your plugin has a `composer.json`, run `composer install` first:
 ```
 
 * Add `tools/psalm/vendor` to `.gitignore` and commit the other new files.
-* If your tests use PHPUnit 11 or older, run `composer require --working-dir=tools/psalm -W "psalm/plugin-phpunit:0.22.2 as 1.3.6"`. Otherwise Psalm checks them as tests for PHPUnit 12 and reports correct tags, such as `@dataProvider`.
-* If Psalm reports your own functions or constants as undefined, see [Plugins without Composer autoloading](docs/configuration.md#plugins-without-composer-autoloading). For `WP_UnitTestCase`, see [WordPress test library](docs/configuration.md#wordpress-test-library).
 * To upgrade from `humanmade/psalm-plugin-wordpress`, follow [UPGRADING.md](UPGRADING.md) instead.
 
 ## Existing code

@@ -49,13 +49,9 @@ The `psalm.xml` stays the same. Write `./vendor/bin/psalm` where the documentati
 
 ## Fewer issues
 
-To see mainly the [issues about WordPress](issues/index.md) and the [taint analysis](taint-analysis.md), for example because PHPStan already checks your types, set two attributes of `<psalm>` in `psalm.xml`:
+To see mainly the [issues about WordPress](issues/index.md) and the [taint analysis](taint-analysis.md), for example because PHPStan already checks your types, set `errorLevel="8"` on `<psalm>` in `psalm.xml`.
 
-```xml
-<psalm errorLevel="8" findUnusedCode="false" xmlns="https://getpsalm.org/schema/config">
-```
-
-Most of the other issues that remain are about functions, classes and constants that Psalm can't find, and `MissingOverrideAttribute`. [Issues](issues/index.md#common-issues-of-psalm) says how to solve them.
+Most of the other issues that remain are about functions, classes and constants of other plugins that Psalm can't find. [Issues](issues/index.md#common-issues-of-psalm) says how to solve them.
 
 ## WooCommerce and Advanced Custom Fields
 
@@ -80,14 +76,6 @@ They contain no hooks, so [add those](hooks.md#add-the-hooks-of-another-plugin) 
 
 This also types the variable in template files.
 
-## Plugins without Composer autoloading
-
-If your code loads its files with `require`, Psalm may report `UndefinedFunction` or `UndefinedConstant` for your own functions and constants. Make them known in every file:
-
-```xml
-<psalm allFunctionsGlobal="true" allConstantsGlobal="true" xmlns="https://getpsalm.org/schema/config">
-```
-
 ## Constants from `wp-config.php`
 
 Constants that are defined outside of the analyzed code need a file that defines them, such as `tests/psalm-bootstrap.php`:
@@ -98,18 +86,16 @@ Constants that are defined outside of the analyzed code need a file that defines
 define( 'WP_HOME', 'https://example.org' );
 ```
 
-```xml
-<psalm autoloader="tests/psalm-bootstrap.php" xmlns="https://getpsalm.org/schema/config">
-```
+Then add `autoloader="tests/psalm-bootstrap.php"` to the `<psalm>` element of `psalm.xml`.
 
 Constants of WordPress such as `ABSPATH`, `WP_CONTENT_DIR` and `WP_DEBUG` are already known.
 
-## WordPress test library
+## Tests
 
-To analyze tests that extend `WP_UnitTestCase`, install its types:
+To analyze your tests, remove their directories from `<ignoreFiles>` in `psalm.xml`. For `WP_UnitTestCase`, install its types, unless the `autoloader` of your `psalm.xml` loads the test library:
 
 ```shell
 composer require --working-dir=tools/psalm -W php-stubs/wordpress-tests-stubs:^7.2 yoast/phpunit-polyfills
 ```
 
-You don't need them if the `autoloader` of your `psalm.xml` loads the test library.
+If Psalm crashes on tests for PHPUnit 11 or older, or reports correct tags such as `@dataProvider`, update `psalm/plugin-phpunit` to 1.7.1 or newer: `composer update --working-dir=tools/psalm -W`.
