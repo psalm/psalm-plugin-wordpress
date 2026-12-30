@@ -8,10 +8,10 @@ The package is now `psalm/plugin-wordpress`. Remove the old one first, because C
 
 ```shell
 composer remove --dev humanmade/psalm-plugin-wordpress
-composer require --dev -W psalm/plugin-wordpress:^4.0
+composer require --dev -W "psalm/plugin-wordpress:^4.0@beta"
 ```
 
-While 4.0 is in beta, end the second command with `psalm/plugin-wordpress:^4.0@beta`. `-W` lets Composer update Psalm too, if your `composer.json` lists it.
+4.0 is in beta, so the command needs `@beta`. `-W` lets Composer update Psalm too, if your `composer.json` lists it.
 
 If another package requires version 3 under the old name, Composer refuses the new one until that package allows version 4.
 

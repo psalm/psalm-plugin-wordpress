@@ -25,7 +25,7 @@ To fix it:
 
 ## HookInvalidArgs
 
-The callback is a built-in PHP function without parameters, and the action passes no arguments. WordPress then passes an empty string, a fatal error.
+The callback is a built-in PHP function without parameters, and the action passes no arguments. WordPress then passes an empty string to the callback, and PHP stops with an `ArgumentCountError`.
 
 ```php
 // HookInvalidArgs: Hook "shutdown" does not accept any args, but WordPress passes an empty string to the callback and the built-in function "ob_end_flush" throws on it. Please pass 0 as 4th argument
@@ -93,7 +93,9 @@ A directory or the whole project, in `psalm.xml`. Only the issues of this plugin
 </issueHandlers>
 ```
 
-All existing issues: use a [baseline](https://psalm.dev/docs/running_psalm/dealing_with_code_issues/#using-a-baseline-file). If Psalm reports `UnusedBaselineEntry` after you fixed an issue, run `./vendor/bin/psalm --update-baseline`.
+All existing issues: use a [baseline](https://psalm.dev/docs/running_psalm/dealing_with_code_issues/#using-a-baseline-file). If Psalm reports `UnusedBaselineEntry` after you fixed an issue, run `./tools/psalm/vendor/bin/psalm --update-baseline`.
+
+The baseline also hides `Tainted*` issues. To see those you haven't fixed yet, delete their elements, such as `<TaintedHtml>`, from `psalm-baseline.xml`. Psalm then reports them again and exits with code 2, so CI fails until you fix them.
 
 ## Common issues of Psalm
 
