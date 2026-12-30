@@ -9,7 +9,7 @@
  */
 
 /**
- * @param string|int|float $text
+ * @param scalar|null $text
  * @return string
  * @psalm-taint-escape html
  * @psalm-taint-escape has_quotes
@@ -19,7 +19,7 @@
 function esc_html($text) {}
 
 /**
- * @param string|int|float $text
+ * @param scalar|null $text
  * @return string
  * @psalm-taint-escape html
  * @psalm-taint-escape has_quotes
@@ -29,7 +29,7 @@ function esc_html($text) {}
 function esc_attr($text) {}
 
 /**
- * @param string|int|float $text
+ * @param scalar|null $text
  * @return string
  * @psalm-taint-escape html
  * @psalm-taint-escape has_quotes
@@ -39,7 +39,7 @@ function esc_attr($text) {}
 function esc_textarea($text) {}
 
 /**
- * @param string|int|float $text
+ * @param scalar|null $text
  * @return string
  * @psalm-taint-escape html
  * @psalm-taint-escape has_quotes
@@ -89,7 +89,7 @@ function wp_kses($content, $allowed_html, $allowed_protocols = []) {}
 function wp_kses_post($data) {}
 
 /**
- * @param string $str
+ * @param scalar|array|null $str
  * @return string
  * @psalm-taint-escape html
  * @psalm-taint-escape header

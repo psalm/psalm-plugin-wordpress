@@ -149,6 +149,20 @@ final class PsalmProcessTest extends TestCase
     }
 
     #[Test]
+    public function wp_parse_str_writes_an_undefined_variable_without_helper_stubs(): void
+    {
+        $this->write('src/parse_str.php', <<<'EOD'
+            <?php
+            wp_parse_str( 'a=1', $undefined );
+            $defined = '';
+            wp_parse_str( 'a=1', $defined );
+            echo count( $undefined ), count( $defined );
+            EOD);
+
+        self::assertSame([], $this->runPsalm(1, attributes: 'rememberPropertyAssignmentsAfterCall="false"'));
+    }
+
+    #[Test]
     public function filter_may_change_a_property_that_psalm_does_not_remember(): void
     {
         $this->write('src/importer.php', <<<'EOD'
