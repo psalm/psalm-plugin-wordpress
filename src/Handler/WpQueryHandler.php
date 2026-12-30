@@ -8,7 +8,8 @@ use Psalm\Type;
 
 /**
  * The results of WP_Query and WP_Comment_Query are null until a query runs. Correct code reads them directly, or
- * checks them for null: the type keeps null, but Psalm reports no possibly null value.
+ * checks them for null: the type keeps null, but Psalm reports no possibly null value. The WordPress 6.9 stubs have no
+ * null for the comments, and adding it there would only bring new issues.
  *
  * @internal
  */
