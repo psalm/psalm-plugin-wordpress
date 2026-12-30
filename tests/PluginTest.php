@@ -48,12 +48,14 @@ final class PluginTest extends TestCase
     {
         $this->loadConfig();
 
-        $this->runPlugin('<requireAllParams value="true" />');
+        $this->runPlugin('<requireAllParams value="true" /><reportAllUnknownHooks value="true" />');
         self::assertTrue(HookCallHandler::$requireAllParams);
+        self::assertTrue(HookCallHandler::$reportAllUnknownHooks);
         self::assertNotNull(HookRegistry::find('init', HookKind::Action));
 
         $this->runPlugin('<useDefaultStubs value="false" /><useDefaultHooks value="false" />');
         self::assertFalse(HookCallHandler::$requireAllParams);
+        self::assertFalse(HookCallHandler::$reportAllUnknownHooks);
         self::assertNull(HookRegistry::find('init', HookKind::Action));
         self::assertNull(HookRegistry::find('the_content', HookKind::Filter));
     }

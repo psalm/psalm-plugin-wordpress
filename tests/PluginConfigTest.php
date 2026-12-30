@@ -42,6 +42,7 @@ final class PluginConfigTest extends TestCase
 
             self::assertTrue($config->useDefaultStubs);
             self::assertTrue($config->useDefaultHooks);
+            self::assertFalse($config->reportAllUnknownHooks);
             self::assertFalse($config->requireAllParams);
             self::assertSame([], $config->hookFiles);
         }
@@ -61,6 +62,7 @@ final class PluginConfigTest extends TestCase
         yield 'upper case' => ['<useDefaultStubs value="False" />', '"useDefaultStubs" in the config of the WordPress plugin must be "true" or "false", "False" given'];
         yield 'number' => ['<useDefaultHooks value="0" />', '"useDefaultHooks" in the config of the WordPress plugin must be "true" or "false", "0" given'];
         yield 'no value attribute' => ['<requireAllParams>true</requireAllParams>', '"requireAllParams" in the config of the WordPress plugin must be "true" or "false", no "value" attribute given'];
+        yield 'word' => ['<reportAllUnknownHooks value="yes" />', '"reportAllUnknownHooks" in the config of the WordPress plugin must be "true" or "false", "yes" given'];
         yield 'attribute of a directory' => ['<hooks><directory name="hooks" recursive="yes" /></hooks>', '"recursive" in the config of the WordPress plugin must be "true" or "false", "yes" given'];
     }
 

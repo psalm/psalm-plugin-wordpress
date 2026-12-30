@@ -3,6 +3,7 @@
 namespace Psalm\WordPressPlugin\Tests;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psalm\Type;
@@ -45,5 +46,73 @@ final class HookRegistryTest extends TestCase
         self::assertSame('string', (string) (HookRegistry::find('acme_order_paid', HookKind::Filter)->types[0] ?? null));
         self::assertSame('string', (string) (HookRegistry::find('acme_order_paid_x', HookKind::Filter)->types[0] ?? null));
         self::assertSame('int', (string) (HookRegistry::find('acme_paid', HookKind::Filter)->types[0] ?? null));
+    }
+
+    #[Test]
+    #[DataProvider('provideNames')]
+    public function finds_a_similar_name(string $known, string $name, bool $is_similar): void
+    {
+        HookRegistry::register($known, HookKind::Action, [], false);
+        HookRegistry::indexNames();
+
+        self::assertSame($is_similar ? $known : null, HookRegistry::findSimilar($name, HookKind::Action));
+        self::assertNull(HookRegistry::findSimilar($name, HookKind::Filter));
+    }
+
+    /** @return iterable<string, array{string, string, bool}> */
+    public static function provideNames(): iterable
+    {
+        yield 'swapped letters' => ['save_post', 'save_pots', true];
+        yield 'wrong letter' => ['save_post', 'save_pist', true];
+        yield 'missing letter' => ['admin_notices', 'admin_notice', true];
+        yield 'extra letter' => ['the_content', 'the_contents', true];
+        yield 'other case' => ['init', 'Init', true];
+        yield 'other separator' => ['admin_menu', 'admin-menu', true];
+        yield 'no separator' => ['wp_head', 'wphead', true];
+        yield 'other separator and a typo' => ['acme/order_paid', 'acme_order_piad', true];
+
+        yield 'two typos' => ['save_post', 'svae_pots', false];
+        yield 'two letters' => ['wp_footer', 'wp_foot', false];
+        yield 'other prefix' => ['wp_head', 'bp_head', false];
+        yield 'more words' => ['template_redirect', 'bp_template_redirect', false];
+        yield 'word of three letters' => ['acme_get_order', 'acme_set_order', false];
+        yield 'three letters on one side' => ['acme_post', 'acme_pos', false];
+        yield 'other number' => ['acme_step1', 'acme_step2', false];
+        yield 'other alphabet' => ['save', 'кошык_save', false];
+        yield 'other alphabet and separator' => ['订单/支付', '订单-支付', false];
+        yield 'variable part' => ['save_post_type', 'save_pots_{$type}', false];
+        yield 'pattern' => ['save_post_{$type}', 'save_pots_type', false];
+        yield 'no words' => ['--', '__', false];
+    }
+
+    #[Test]
+    public function the_nearest_name_wins(): void
+    {
+        HookRegistry::register('acme/order/paid', HookKind::Action, [], false);
+        HookRegistry::register('acme_order_paid', HookKind::Action, [], false);
+        HookRegistry::register('delete_postmeta', HookKind::Action, [], false);
+        HookRegistry::register('delete_post_meta', HookKind::Action, [], false);
+        HookRegistry::indexNames();
+
+        self::assertSame('acme_order_paid', HookRegistry::findSimilar('acme_order_paidd', HookKind::Action));
+        self::assertSame('delete_post_meta', HookRegistry::findSimilar('delete-post-meta', HookKind::Action));
+    }
+
+    #[Test]
+    public function suggests_only_what_was_known_before_the_analysis(): void
+    {
+        HookRegistry::register('acme_paid', HookKind::Action, [], false);
+        HookRegistry::register('acme_closed', HookKind::Action, [], true);
+        HookRegistry::register('acme_marked', null, [], true);
+        HookRegistry::indexNames();
+        HookRegistry::register('acme_shipped', HookKind::Action, [], false);
+
+        self::assertSame('acme_paid', HookRegistry::findSimilar('acme_piad', HookKind::Action));
+        self::assertNull(HookRegistry::findSimilar('acme_clsoed', HookKind::Action));
+        self::assertNull(HookRegistry::findSimilar('acme_makred', HookKind::Action));
+        self::assertNull(HookRegistry::findSimilar('acme_shippde', HookKind::Action));
+
+        HookRegistry::reset();
+        self::assertNull(HookRegistry::findSimilar('acme_piad', HookKind::Action));
     }
 }

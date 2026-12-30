@@ -15,6 +15,7 @@ This [Psalm](https://psalm.dev/) plugin provides all WordPress and WP CLI stubs,
 - [x] Types for `apply_filters` return values.
 - [x] Types for `add_filter` / `add_action`, where a callback without parameters is accepted if `accepted_args` is not passed
 - [x] Types for `wp_list_pluck` return values.
+- [x] Detection of typos in hook names, such as `save_pots` for `save_post`
 - [x] Taint analysis for shortcodes, escaping functions, REST requests and `$wpdb`
 - [x] Configuration options to use your own stubs
 
@@ -132,6 +133,23 @@ If a directory is provided, the plugin will search for the following files:
 * `hooks.json`
 
 The plugin expects a JSON representation of the hooks as per [wp-hooks/generator](https://github.com/wp-hooks/generator). A broken file stops the run, and so does a listed file or directory that does not exist.
+
+### Unknown hooks
+
+The plugin does not know the hooks of other plugins, so an unknown hook is usually correct code. `HookNotFound` is reported only if the name looks like a typo of a known hook of the same kind:
+
+* the same words with another case or other separators, such as `admin-menu` for `admin_menu`
+* one word of four letters or more with one letter wrong, missing or extra, or with two neighbouring letters swapped, such as `save_pots` for `save_post`
+
+The known hooks are the ones of WordPress, of your [custom hooks](#custom-hooks) and of your project. An action used as a filter, or a filter used as an action, is reported too.
+
+If you want to get an error for every unknown hook whose name is written in the call or in a constant, `reportAllUnknownHooks` must be set to `true`:
+
+```xml
+<pluginClass class="Psalm\WordPressPlugin\Plugin">
+	<reportAllUnknownHooks value="true" />
+</pluginClass>
+```
 
 ### Require passing all parameters
 
