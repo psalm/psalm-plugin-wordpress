@@ -52,6 +52,8 @@ Two mistakes that had no clear message before now stop the run:
 
 The plugin now loads `php-stubs/woocommerce-stubs`, `php-stubs/acf-pro-stubs` and `php-stubs/wordpress-tests-stubs` when they are installed. You can remove their files from `<stubs>`, unless `useDefaultStubs` is `false`.
 
+If Psalm reports your own functions or constants as undefined, add `allFunctionsGlobal="true"` and `allConstantsGlobal="true"` to `<psalm>`. The [README](README.md#installation) shows more attributes that reduce noise.
+
 ### 3. Look at the new issues
 
 Many false positives are gone, but Psalm also knows more about your code now, so expect new issues:
