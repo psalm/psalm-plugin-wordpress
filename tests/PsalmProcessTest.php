@@ -110,6 +110,19 @@ final class PsalmProcessTest extends TestCase
     }
 
     #[Test]
+    public function issue_handler_of_the_user_brings_back_an_issue_of_templates(): void
+    {
+        $this->write('src/template.php', "<?php\nglobal \$post;\necho \$title;\n");
+
+        $issues = $this->runPsalm(1, elements: '<issueHandlers><UndefinedGlobalVariable errorLevel="error" /></issueHandlers>');
+
+        self::assertSame(
+            ['template.php: UndefinedGlobalVariable: Cannot find referenced variable $title in global scope'],
+            array_values(preg_grep('/: (InvalidGlobal|UndefinedGlobalVariable):/', $issues)),
+        );
+    }
+
+    #[Test]
     public function private_function_is_an_error_only_on_error_level_1(): void
     {
         $this->write('src/cron.php', "<?php\n_get_cron_array();\n");
