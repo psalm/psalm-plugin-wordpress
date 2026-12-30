@@ -4,10 +4,10 @@ Options of the plugin go into its `<pluginClass>` element in `psalm.xml`:
 
 ```xml
 <pluginClass class="Psalm\WordPressPlugin\Plugin">
-	<requireAllParams value="true" />
-	<hooks>
-		<directory name="hooks/woocommerce" />
-	</hooks>
+    <requireAllParams value="true" />
+    <hooks>
+        <directory name="hooks/woocommerce" />
+    </hooks>
 </pluginClass>
 ```
 
@@ -73,8 +73,8 @@ They contain no hooks, so [add those](hooks.md#add-the-hooks-of-another-plugin) 
 
 ```xml
 <globals>
-	<var name="post" type="WP_Post|null" />
-	<var name="wp_query" type="WP_Query" />
+    <var name="post" type="WP_Post|null" />
+    <var name="wp_query" type="WP_Query" />
 </globals>
 ```
 
