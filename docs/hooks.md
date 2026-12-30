@@ -3,8 +3,9 @@
 ## What is checked
 
 ```php
-// InvalidArgument: Argument 2 of add_action expects callable[impure](int), but callable[impure](int, WP_Post):void provided
-add_action( 'save_post', 'shop_update_index' );
+// InvalidArgument: Argument 2 of add_action expects callable[impure](int),
+// but callable[impure](int, WP_Post):void provided
+add_action( 'save_post', 'shop_update_index' ); // WordPress passes only 1 argument
 
 // No issue
 add_action( 'save_post', 'shop_update_index', 10, 2 );
@@ -37,19 +38,20 @@ Describe the arguments with `@param`. The first one of a filter is the filtered 
 
 ```php
 function shop_price_label( float $price, int $product_id ): string {
-	/**
-	 * Filters the label of a price.
-	 *
-	 * @param string $label      The label.
-	 * @param int    $product_id The product.
-	 */
-	$label = apply_filters( 'shop_price_label', number_format( $price, 2 ), $product_id );
+    /**
+     * Filters the label of a price.
+     *
+     * @param string $label      The label.
+     * @param int    $product_id The product.
+     */
+    $label = apply_filters( 'shop_price_label', number_format( $price, 2 ), $product_id );
 
-	return $label;
+    return $label;
 }
 
-// InvalidArgument: Argument 2 of add_filter expects callable[impure](string):string, but Closure[pure](string):void provided
-add_filter( 'shop_price_label', function ( string $label ): void {} );
+// InvalidArgument: Argument 2 of add_filter expects callable[impure](string):string,
+// but Closure[pure](string):void provided
+add_filter( 'shop_price_label', function ( string $label ): void {} ); // returns nothing
 ```
 
 The docblock must be right above the call, or above `return`, `echo` or `$variable =` with the call. It isn't read above a cast such as `return (string) apply_filters( ... )`, above `$this->label =` or `if`, or if the call is an argument of another function. Assign the value to a variable there.
@@ -74,9 +76,9 @@ Then add the directory to `psalm.xml`:
 
 ```xml
 <pluginClass class="Psalm\WordPressPlugin\Plugin">
-	<hooks>
-		<directory name="hooks/acme-shop" />
-	</hooks>
+    <hooks>
+        <directory name="hooks/acme-shop" />
+    </hooks>
 </pluginClass>
 ```
 
@@ -86,19 +88,19 @@ The generator leaves out hooks without a docblock, and Psalm can't match names l
 
 ```json
 {
-	"hooks": [
-		{
-			"name": "acme_shop_order_{$status}",
-			"type": "action",
-			"args": 2,
-			"doc": {
-				"tags": [
-					{ "name": "param", "types": [ "int" ] },
-					{ "name": "param", "types": [ "string" ] }
-				]
-			}
-		}
-	]
+    "hooks": [
+        {
+            "name": "acme_shop_order_{$status}",
+            "type": "action",
+            "args": 2,
+            "doc": {
+                "tags": [
+                    { "name": "param", "types": [ "int" ] },
+                    { "name": "param", "types": [ "string" ] }
+                ]
+            }
+        }
+    ]
 }
 ```
 

@@ -6,16 +6,16 @@ Psalm follows user input through your code and reports the places where it is da
 
 ```php
 // TaintedHtml, TaintedTextWithQuotes
-add_shortcode( 'price', 'shop_price_shortcode' );
+add_shortcode( 'shop_button', 'shop_button_shortcode' );
 
-function shop_price_shortcode( $atts ) {
-	$atts = shortcode_atts( array( 'currency' => 'EUR' ), $atts, 'price' );
+function shop_button_shortcode( $atts ) {
+    $atts = shortcode_atts( [ 'label' => 'Buy' ], $atts, 'shop_button' );
 
-	return '<span>' . $atts['currency'] . '</span>';
+    return '<button>' . $atts['label'] . '</button>'; // not escaped
 }
 ```
 
-The author of a post chooses the value, as in `[price currency="..."]`, and WordPress prints what the callback returns. To fix it, return `'<span>' . esc_html( $atts['currency'] ) . '</span>'`.
+The author of a post chooses the value, as in `[shop_button label="..."]`, and WordPress prints what the callback returns. To fix it, return `'<button>' . esc_html( $atts['label'] ) . '</button>'`.
 
 Psalm reports the callback in `add_shortcode()`, not the `return`, so a `@psalm-suppress` belongs above `add_shortcode()`. `@psalm-suppress TaintedInput` silences all `Tainted*` issues at once.
 
@@ -56,4 +56,4 @@ Psalm doesn't report these dangerous cases:
 * `$request['id']`, `get_body()`, `get_file_params()` and `get_headers()` of a REST request
 * values from the database, such as `get_option()`, and `get_query_var()`
 * queries on a `$wpdb` without a type, such as an untyped parameter
-* shortcode callbacks written as `array( static::class, 'render' )` or `'self::render'`
+* shortcode callbacks written as `[ static::class, 'render' ]` or `'self::render'`
