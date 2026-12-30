@@ -50,6 +50,9 @@ apps:
     ref: "5d4a44326f29502b97ce561f6bf77c2b718ce654"
     groups: [default, taint]
     why: "shortcodes, wp_parse_args(), functions in includes"
+    # MissingPropertyType in config-validator/validator.php and contact-form.php depends on the files that a thread
+    # analyses before these.
+    psalm_args: --threads=1
   - name: storefront
     repo: https://github.com/woocommerce/storefront
     ref: "54ab6e4ea1f6c9148125abd8f364b43cc8f24c27"
