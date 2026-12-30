@@ -28,7 +28,7 @@ cat >composer.json <<'JSON'
 {"repositories": [{"type": "path", "url": "../package",
     "options": {"symlink": false, "versions": {"psalm/plugin-wordpress": "4.0.0"}}}]}
 JSON
-printf '<?php\n\nadd_action("admin_int", static function (): void {});\n' >plugin.php
+printf '<?php\n\nadd_action("save_pots", static function (): void {});\n' >plugin.php
 
 export COMPOSER_NO_INTERACTION=1
 status=0
