@@ -15,6 +15,7 @@ final readonly class PluginConfig
      * @param list<string> $hookFiles absolute paths
      */
     private function __construct(
+        public bool $reportAllUnknownHooks,
         public bool $requireAllParams,
         public bool $useDefaultStubs,
         public bool $useDefaultHooks,
@@ -24,6 +25,7 @@ final readonly class PluginConfig
     public static function fromXml(?\SimpleXMLElement $config): self
     {
         return new self(
+            reportAllUnknownHooks: self::getOption($config, 'reportAllUnknownHooks', false),
             requireAllParams: self::getOption($config, 'requireAllParams', false),
             useDefaultStubs: self::getOption($config, 'useDefaultStubs', true),
             useDefaultHooks: self::getOption($config, 'useDefaultHooks', true),

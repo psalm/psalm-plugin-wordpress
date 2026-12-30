@@ -15,6 +15,9 @@
     </projectFiles>
 
     <plugins>
-        <pluginClass class="Psalm\WordPressPlugin\Plugin"/>
+        <pluginClass class="Psalm\WordPressPlugin\Plugin">
+            <!-- the fixtures see from "not found" how the plugin reads a name -->
+            <reportAllUnknownHooks value="true"/>
+        </pluginClass>
     </plugins>
 </psalm>

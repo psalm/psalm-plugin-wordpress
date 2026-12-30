@@ -63,6 +63,7 @@ final class Plugin implements PluginEntryPointInterface
         }
 
         HookRegistry::reset();
+        HookCallHandler::$reportAllUnknownHooks = $options->reportAllUnknownHooks;
         HookCallHandler::$requireAllParams = $options->requireAllParams;
         if ($options->useDefaultHooks) {
             $directory = PackageDirectory::get('wp-hooks/wordpress-core') . '/hooks';

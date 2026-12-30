@@ -43,10 +43,11 @@ dynamic name is a pattern for the whole suite: `$group . '/' . $event` matches e
 
 ## Suites
 
-| Suite     | For                                                 |
-|-----------|-----------------------------------------------------|
-| `default` | types and issues                                    |
-| `taint`   | the same plugin with `runTaintAnalysis`, `Tainted*` |
+| Suite           | For                                                          |
+|-----------------|--------------------------------------------------------------|
+| `default`       | types and issues, with `reportAllUnknownHooks`               |
+| `taint`         | the same plugin with `runTaintAnalysis`, `Tainted*`          |
+| `unknown-hooks` | `HookNotFound` without `reportAllUnknownHooks`, the default  |
 
 ## PHPUnit
 

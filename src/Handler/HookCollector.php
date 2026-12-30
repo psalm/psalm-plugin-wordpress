@@ -7,6 +7,7 @@ use Psalm\Codebase;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
 use Psalm\WordPressPlugin\Hooks\HookDeclarationVisitor;
+use Psalm\WordPressPlugin\Hooks\HookRegistry;
 
 /**
  * Registers the hooks the project declares before the analysis workers are forked: the result must not depend on the
@@ -36,6 +37,8 @@ final class HookCollector implements AfterCodebasePopulatedInterface
                 // best effort, e.g. the file is gone: the hooks found before the failure stay registered.
             }
         }
+
+        HookRegistry::indexNames();
     }
 
     /**
