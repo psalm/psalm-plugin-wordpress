@@ -29,7 +29,7 @@ use Psalm\Type;
 use Psalm\Type\Union;
 
 /**
- * Registers the hooks that the calls in a file declare.
+ * Registers the hooks that the calls in a file declare, and the callbacks of `wp_ajax_*` and `admin_post_*`.
  *
  * @internal
  */
@@ -69,8 +69,11 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
     /** @var list<?string> */
     private array $class_names = [];
 
-    public function __construct(private readonly Codebase $codebase)
-    {
+    public function __construct(
+        private readonly Codebase $codebase,
+        private readonly FunctionResolver $resolver,
+        private readonly string $file_path,
+    ) {
         $this->aliases = new Aliases();
     }
 
@@ -146,6 +149,10 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         }
 
         $function = (string) $node->name;
+        if (in_array(RequestHandlerReader::getName($node), [ 'add_action', 'add_filter' ], true)) {
+            $this->addRequestHandler($node);
+        }
+
         // there are custom implementations of "deprecated_hook", e.g. for "wcs". They say nothing about the kind.
         $declaration = self::DECLARATIONS[ $function ] ?? (str_ends_with($function, '_deprecated_hook') ? [ null, 0, 'hook', null ] : null);
         if ($declaration === null) {
@@ -181,6 +188,21 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         HookRegistry::register($hook_name, $kind, $types ?? [], $is_deprecated, $has_unknown_args, self::passesReferences($node, $args_position, $kind));
 
         return null;
+    }
+
+    private function addRequestHandler(FuncCall $call): void
+    {
+        $name = CallArgument::find($call->args, 0, 'hook_name');
+        $callback = CallArgument::find($call->args, 1, 'callback');
+        $hook_name = $name === null ? null : $this->getHookName($name);
+        if ($hook_name === null || $callback === null || preg_match('/^(wp_ajax|admin_post)_/', $hook_name) !== 1) {
+            return;
+        }
+
+        // WordPress checks the requests of its own hooks, such as wp_ajax_query-themes
+        if ($this->resolver->findFunction(strtr($hook_name, '-', '_'), $this->file_path) !== true) {
+            RequestHandlers::add($hook_name, $this->resolver->findCallback($callback, $this->file_path, $this->aliases->namespace, $this->getClassName()));
+        }
     }
 
     /**

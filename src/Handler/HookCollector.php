@@ -6,6 +6,7 @@ use PhpParser\NodeTraverser;
 use Psalm\Codebase;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
+use Psalm\WordPressPlugin\Hooks\FunctionResolver;
 use Psalm\WordPressPlugin\Hooks\HookDeclarationVisitor;
 use Psalm\WordPressPlugin\Hooks\HookRegistry;
 
@@ -17,13 +18,14 @@ use Psalm\WordPressPlugin\Hooks\HookRegistry;
  */
 final class HookCollector implements AfterCodebasePopulatedInterface
 {
-    // names of the functions HookDeclarationVisitor reads: a file without any of them is not worth parsing
-    private const DECLARATION_PATTERN = '/do_action|apply_filters|_deprecated_hook|wp_schedule_|as_schedule_|as_enqueue_/';
+    // names of the functions and hooks HookDeclarationVisitor reads: a file without any of them is not worth parsing
+    private const DECLARATION_PATTERN = '/do_action|apply_filters|_deprecated_hook|wp_schedule_|as_schedule_|as_enqueue_|wp_ajax_|admin_post_/';
 
     #[\Override]
     public static function afterCodebasePopulated(AfterCodebasePopulatedEvent $event): void
     {
         $codebase = $event->getCodebase();
+        $resolver = new FunctionResolver($codebase);
         foreach (self::getFiles($codebase) as $file_path) {
             try {
                 if (preg_match(self::DECLARATION_PATTERN, $codebase->getFileContents($file_path)) !== 1) {
@@ -31,7 +33,7 @@ final class HookCollector implements AfterCodebasePopulatedInterface
                 }
 
                 $traverser = new NodeTraverser();
-                $traverser->addVisitor(new HookDeclarationVisitor($codebase));
+                $traverser->addVisitor(new HookDeclarationVisitor($codebase, $resolver, $file_path));
                 $traverser->traverse($codebase->getStatementsForFile($file_path));
             } catch (\Exception $e) {
                 // best effort, e.g. the file is gone: the hooks found before the failure stay registered.

@@ -34,6 +34,11 @@ final class Stubs
         'php-stubs/acf-pro-stubs' => [ 'acf-pro-stubs.php' ],
     ];
 
+    public static function getWordPressFile(): string
+    {
+        return PackageDirectory::get('php-stubs/wordpress-stubs') . DIRECTORY_SEPARATOR . 'wordpress-stubs.php';
+    }
+
     /**
      * The files of other packages.
      *
@@ -59,7 +64,7 @@ final class Stubs
      */
     public static function getOwnFiles(): array
     {
-        $directory = dirname(__DIR__) . '/stubs/';
+        $directory = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'stubs' . DIRECTORY_SEPARATOR;
 
         return [
             ...(PackageDirectory::find(self::TEST_LIBRARY) === null ? [] : [ $directory . 'test-library.php' ]),

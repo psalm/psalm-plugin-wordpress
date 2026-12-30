@@ -12,6 +12,7 @@ use Psalm\WordPressPlugin\Handler\ListPluckHandler;
 use Psalm\WordPressPlugin\Handler\ParseArgsHandler;
 use Psalm\WordPressPlugin\Handler\ParseUrlHandler;
 use Psalm\WordPressPlugin\Handler\PrivateFunctionHandler;
+use Psalm\WordPressPlugin\Handler\RequestCheckHandler;
 use Psalm\WordPressPlugin\Handler\RestRouteHandler;
 use Psalm\WordPressPlugin\Handler\ShortcodeTaintHandler;
 use Psalm\WordPressPlugin\Handler\StubDocblockHandler;
@@ -36,6 +37,7 @@ final class Plugin implements PluginEntryPointInterface
         ListPluckHandler::class,
         ParseArgsHandler::class,
         PrivateFunctionHandler::class,
+        RequestCheckHandler::class,
         ShortcodeTaintHandler::class,
         StubDocblockHandler::class,
         WpdbHandler::class,

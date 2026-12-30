@@ -59,6 +59,47 @@ final class PsalmProcessTest extends TestCase
     }
 
     #[Test]
+    public function same_nonce_checks_with_any_number_of_threads(): void
+    {
+        // registration, callback, write and check are in different files
+        $this->write('src/a_register.php', <<<'EOD'
+            <?php
+            add_action( 'wp_ajax_e2e_save', [ Settings::class, 'save' ] );
+            add_action( 'wp_ajax_e2e_reset', [ Settings::class, 'reset' ] );
+            EOD);
+        $this->write('src/b_settings.php', <<<'EOD'
+            <?php
+            final class Settings {
+                public static function save(): void { Nonce::check(); Storage::write(); }
+                public static function reset(): void { Storage::write(); }
+            }
+            EOD);
+        $this->write('src/c_storage.php', "<?php\nfinal class Storage { public static function write(): void { update_option( 'e2e', wp_unslash( \$_POST['e2e'] ) ); } }\n");
+        $this->write('src/d_nonce.php', "<?php\nfinal class Nonce { public static function check(): void { check_ajax_referer( 'e2e' ); } }\n");
+
+        self::assertSame(['b_settings.php: wp_ajax_e2e_reset'], $this->getUncheckedHooks($this->runPsalm(1)));
+        self::assertSame(['b_settings.php: wp_ajax_e2e_reset'], $this->getUncheckedHooks($this->runPsalm(3)));
+    }
+
+    #[Test]
+    public function nonce_check_may_be_in_a_function_of_another_stub(): void
+    {
+        $this->write('custom_stubs.php', <<<'EOD'
+            <?php
+            function shop_start_request(): void {}
+            class Shop_Request { public static function start(): void {} }
+            EOD);
+        $this->write('src/ajax.php', <<<'EOD'
+            <?php
+            add_action( 'wp_ajax_e2e_function', function (): void { shop_start_request(); wp_delete_post( (int) $_POST['id'] ); } );
+            add_action( 'wp_ajax_e2e_method', function (): void { Shop_Request::start(); wp_delete_post( (int) $_POST['id'] ); } );
+            add_action( 'wp_ajax_e2e_wordpress', function (): void { nocache_headers(); wp_delete_post( (int) $_POST['id'] ); } );
+            EOD);
+
+        self::assertSame(['ajax.php: wp_ajax_e2e_wordpress'], $this->getUncheckedHooks($this->runPsalm(1, stubFile: $this->dir . '/custom_stubs.php')));
+    }
+
+    #[Test]
     public function broken_docblock_in_another_stub_is_reported(): void
     {
         $this->write('custom_stubs.php', "<?php\n/** @return array{ */\nfunction broken_docblock() {\n    return [];\n}\n");
@@ -229,6 +270,15 @@ final class PsalmProcessTest extends TestCase
 
         self::assertSame(0, $exitCode, implode("\n", $output));
         self::assertArrayHasKey('PsalmWordPress\Plugin', require $this->dir . '/vendor/composer/autoload_classmap.php');
+    }
+
+    /**
+     * @param list<string> $issues
+     * @return list<string> the files and hooks of MissingNonceCheck
+     */
+    private function getUncheckedHooks(array $issues): array
+    {
+        return array_values(preg_replace('/^(\S+: )MissingNonceCheck: The callback of "(\w+)".*/', '$1$2', preg_grep('/: MissingNonceCheck: /', $issues)));
     }
 
     /**
