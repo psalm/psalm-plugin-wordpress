@@ -205,6 +205,20 @@ final class PsalmProcessTest extends TestCase
     }
 
     #[Test]
+    public function wp_parse_str_writes_an_undefined_variable_without_helper_stubs(): void
+    {
+        $this->write('src/parse_str.php', <<<'EOD'
+            <?php
+            wp_parse_str( 'a=1', $undefined );
+            $defined = '';
+            wp_parse_str( 'a=1', $defined );
+            echo count( $undefined ), count( $defined );
+            EOD);
+
+        self::assertSame([], $this->runPsalm(1, attributes: 'rememberPropertyAssignmentsAfterCall="false"'));
+    }
+
+    #[Test]
     public function class_name_before_4_0_still_loads_the_plugin(): void
     {
         $this->write('src/hook.php', "<?php\nadd_action( 'save_pots', function (): void {} );\n");

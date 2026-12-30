@@ -25,7 +25,7 @@ function apply_filters(string $hook_name, $value, ...$args) {}
 
 /**
  * @param string $input_string
- * @param array $result
+ * @param mixed $result
  * @param-out array<int|string, array|string> $result
  * @psalm-capabilities read-props|read-globals|write-refs
  */

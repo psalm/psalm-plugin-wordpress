@@ -56,4 +56,4 @@ assertType( 'string', $escaped );
 assertType( 'array<1, string>', $escaped_list );
 
 // parameter type
-esc_html( [] ); // error: InvalidArgument "Argument 1 of esc_html expects float|int|string"
+esc_html( [] ); // error: InvalidArgument "Argument 1 of esc_html expects null|scalar"
