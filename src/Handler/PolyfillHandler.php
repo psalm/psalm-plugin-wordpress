@@ -15,10 +15,11 @@ use Psalm\Plugin\EventHandler\Event\BeforeAddIssueEvent;
 final class PolyfillHandler implements BeforeAddIssueInterface
 {
     /**
-     * The functions of wp-includes/compat.php that exist in every supported WordPress version. The issue has the
-     * namespace of the call when the PHP version that runs Psalm does not have the function either.
+     * The functions of wp-includes/compat.php that exist in every supported WordPress version. If the PHP version that
+     * runs Psalm does not have the function, the issue has the namespace of the call. Only those newer than PHP 8.2,
+     * the oldest one that runs the plugin, can be missing: the others with a namespace are other functions.
      */
-    private const FUNCTIONS = '/(^|\\\\)(array_(all|any|find|find_key|first|is_list|key_first|key_last|last)|is_countable|str_(contains|ends_with|starts_with))$/';
+    private const FUNCTIONS = '/^((.+\\\\)?array_(all|any|find|find_key|first|last)|array_(is_list|key_first|key_last)|is_countable|str_(contains|ends_with|starts_with))$/';
 
     #[\Override]
     public static function beforeAddIssue(BeforeAddIssueEvent $event): ?bool
