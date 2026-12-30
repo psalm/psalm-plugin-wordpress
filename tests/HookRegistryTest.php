@@ -49,6 +49,16 @@ final class HookRegistryTest extends TestCase
     }
 
     #[Test]
+    public function only_the_status_transition_of_the_core_has_unknown_arguments(): void
+    {
+        HookRegistry::register('{$old_status}_to_{$new_status}', HookKind::Action, [ Type::getInt() ], false);
+        self::assertSame([], HookRegistry::find('add_to_cart', HookKind::Action)?->types);
+
+        HookRegistry::register('{$old_status}_to_{$new_status}', HookKind::Filter, [ Type::getBool() ], false);
+        self::assertSame('bool', (string) (HookRegistry::find('add_to_cart', HookKind::Filter)->types[0] ?? null));
+    }
+
+    #[Test]
     #[DataProvider('provideNames')]
     public function finds_a_similar_name(string $known, string $name, bool $is_similar): void
     {

@@ -36,7 +36,7 @@ final class HookCallback
             $callback = $callback->items[0]->value;
         }
 
-        // Psalm infers only "string" for __CLASS__. In a trait it is the class that uses it.
+        // Psalm infers only "string" for __CLASS__.
         $type = $callback instanceof MagicConst\Class_ && $context?->self !== null
             ? Type::getLiteralClassString($context->self)
             : CallArgument::getType($callback, $context, $source);
@@ -48,6 +48,12 @@ final class HookCallback
             $atomic instanceof TLiteralString => $atomic->value . ($method ?? ''),
             default => '',
         };
+
+        // in a trait, Psalm infers the trait for "self", but it is the class that uses it, with methods of its own.
+        $self = $source->getFQCLN() . '::';
+        if ($context?->self !== null && str_starts_with($function_id, $self)) {
+            $function_id = $context->self . '::' . substr($function_id, strlen($self));
+        }
 
         if ($function_id === '' || ! $source instanceof StatementsAnalyzer) {
             return null;

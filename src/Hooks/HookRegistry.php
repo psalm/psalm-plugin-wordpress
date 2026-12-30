@@ -110,9 +110,10 @@ final class HookRegistry
      */
     public static function register(string $hook_name, ?HookKind $kind, array $types, bool $is_deprecated, bool $has_unknown_args = false, bool $passes_references = false): void
     {
-        // patterns like "{$group}/{$event}" or "{$__CLASS__}_init" match unrelated hooks, and the one of the core for a
-        // change of the post status matches "woocommerce_add_to_cart".
-        if (str_contains($hook_name, '{$__') || $hook_name === '{$old_status}_to_{$new_status}' || preg_match('/\w/', HookName::replaceVariables($hook_name, '')) !== 1) {
+        // patterns like "{$group}/{$event}" or "{$__CLASS__}_init" match unrelated hooks, and the action of the core for
+        // a change of the post status matches "woocommerce_add_to_cart".
+        $is_transition = $kind === HookKind::Action && $hook_name === '{$old_status}_to_{$new_status}';
+        if ($is_transition || str_contains($hook_name, '{$__') || preg_match('/\w/', HookName::replaceVariables($hook_name, '')) !== 1) {
             $types = [];
             $is_deprecated = false;
             $has_unknown_args = true;

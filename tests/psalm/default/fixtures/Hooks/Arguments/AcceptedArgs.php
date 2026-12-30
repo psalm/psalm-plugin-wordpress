@@ -55,6 +55,22 @@ final class Purger {
 	public static function purge_label( string $label ): void {}
 }
 
+// in a trait, "self" is the class that uses it, which can override the method
+trait Purges {
+	public static function hooks(): void {
+		add_action( 'accepted_args_purged', [ self::class, 'purge' ], 10, 2 );
+		add_action( 'accepted_args_purged', self::class . '::purge', 10, 2 );
+	}
+
+	public static function purge( int $id ): void {}
+}
+
+final class Overrides {
+	use Purges;
+
+	public static function purge( int $id, int $user ): void {}
+}
+
 /** @param string $label The label. */
 $label = apply_filters( 'accepted_args_label', 'a' );
 
