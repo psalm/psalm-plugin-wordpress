@@ -1,6 +1,6 @@
 # Continuous integration
 
-The [README](../README.md#continuous-integration) has a complete workflow for GitHub Actions. This page shows how to change it, and what to use on other systems.
+The [README](https://github.com/psalm/psalm-plugin-wordpress#continuous-integration) has a complete workflow for GitHub Actions. This page shows how to change it, and what to use on other systems.
 
 ## GitHub code scanning
 
@@ -19,13 +19,13 @@ Then replace the last step, which runs Psalm, with these two:
 ```yaml
       - run: ./tools/psalm/vendor/bin/psalm --output-format=github --report=psalm.sarif --report-show-info=false
       - uses: github/codeql-action/upload-sarif@v4
-        if: ${{ !cancelled() }}
+        if: '!cancelled()'
         with:
           sarif_file: psalm.sarif
 ```
 
-* `if: ${{ !cancelled() }}` uploads the report also when Psalm finds errors and its step fails.
-* `--report-show-info=false` leaves out the issues of the [baseline](../README.md#existing-code). Without it, they are uploaded as notes.
+* `if: '!cancelled()'` uploads the report also when Psalm finds errors and its step fails.
+* `--report-show-info=false` leaves out the issues of the [baseline](https://github.com/psalm/psalm-plugin-wordpress#existing-code). Without it, they are uploaded as notes.
 
 ## GitLab
 

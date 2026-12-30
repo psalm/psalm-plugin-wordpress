@@ -1,0 +1,22 @@
+# GitHub Pages builds this directory with Jekyll: https://psalm.github.io/psalm-plugin-wordpress/
+title: Psalm plugin for WordPress
+description: Types, hooks and taint analysis of WordPress for Psalm
+remote_theme: just-the-docs/just-the-docs@v0.12.0
+permalink: pretty # Psalm links to /issues/HookNotFound/
+
+# Without these, the site also serves the Markdown files
+optional_front_matter: { remove_originals: true }
+readme_index: { remove_originals: true }
+
+aux_links:
+  GitHub: https://github.com/psalm/psalm-plugin-wordpress
+
+# The sidebar. It is here and not in the files, as GitHub shows front matter as a table
+defaults:
+  - { scope: { path: README.md }, values: { nav_order: 1 } }
+  - { scope: { path: configuration.md }, values: { nav_order: 2 } }
+  - { scope: { path: hooks.md }, values: { nav_order: 3 } }
+  - { scope: { path: taint-analysis.md }, values: { nav_order: 4 } }
+  - { scope: { path: issues/index.md }, values: { nav_order: 5, has_toc: false } }
+  - { scope: { path: "issues/[A-Z]*.md" }, values: { parent: Issues } }
+  - { scope: { path: ci.md }, values: { nav_order: 6 } }
