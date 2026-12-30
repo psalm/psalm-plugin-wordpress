@@ -59,5 +59,31 @@ JSON
         [ ! -f "$root/$file" ] || cmp -s "$root/$file" "tools/psalm/vendor/psalm/plugin-wordpress/$file" ||
             fail "the installed package doesn't have $file of this checkout"
     done
+
+    if [ "$project" = phpunit-9 ]; then
+        command=$(grep -oE '`composer require [^`]*psalm/plugin-phpunit:[^`]*`' "$root/README.md" | tr -d '`') ||
+            fail 'README.md does not say what to do with an old PHPUnit'
+        output=$(bash -e -c "$command" 2>&1) || fail 'the PHPUnit plugin for old versions was not installed'
+        cat >SumTest.php <<'PHP'
+<?php
+
+final class SumTest extends PHPUnit\Framework\TestCase
+{
+    /** @dataProvider numbers */
+    public function testSum(int $number): void
+    {
+        self::assertSame(2, $number);
+    }
+
+    /** @return array<string, array{int}> */
+    public static function numbers(): array
+    {
+        return ['two' => [2]];
+    }
+}
+PHP
+        issues=$(./tools/psalm/vendor/bin/psalm --output-format=text 2>/dev/null) || true
+        [[ $issues == *HookNotFound* && $issues != *$'\n'* ]] || fail "expected only HookNotFound, got: $issues"
+    fi
 done
 echo 'Installation check passed: the steps of README.md give a working plugin'

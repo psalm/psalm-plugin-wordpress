@@ -75,6 +75,7 @@ Run Psalm. If your plugin has a `composer.json`, run `composer install` first:
 ```
 
 * Add `tools/psalm/vendor` to `.gitignore` and commit the other new files.
+* If your tests use PHPUnit 11 or older, run `composer require --working-dir=tools/psalm -W "psalm/plugin-phpunit:0.22.2 as 1.3.6"`. Otherwise Psalm checks them as tests for PHPUnit 12 and reports correct tags, such as `@dataProvider`.
 * If Psalm reports your own functions or constants as undefined, see [Plugins without Composer autoloading](docs/configuration.md#plugins-without-composer-autoloading). For `WP_UnitTestCase`, see [WordPress test library](docs/configuration.md#wordpress-test-library).
 * To upgrade from `humanmade/psalm-plugin-wordpress`, follow [UPGRADING.md](UPGRADING.md) instead.
 
