@@ -132,6 +132,8 @@ If a directory is provided, the plugin will search for the following files:
 * `filters.json`
 * `hooks.json`
 
+With `recursive="true"` it also searches all directories below.
+
 The plugin expects a JSON representation of the hooks as per [wp-hooks/generator](https://github.com/wp-hooks/generator). A broken file stops the run, and so does a listed file or directory that does not exist.
 
 ### Require passing all parameters
