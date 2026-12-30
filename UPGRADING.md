@@ -24,7 +24,6 @@ These minimum versions have changed. If your `composer.json` lists one of these 
 | `php-stubs/wp-cli-stubs` | 2.7 | 2.11 |
 | `wp-hooks/wordpress-core` | 1.3 | 1.11 |
 | `psalm/psalm-plugin-api` | 0.5.8 | 0.5.10 |
-| `phpdocumentor/reflection-docblock` | 4.0 | 5.6 |
 
 Composer now prefers the WordPress 7 stubs. If your project runs on WordPress 6.9, pin its stubs:
 
