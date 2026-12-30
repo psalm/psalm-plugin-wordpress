@@ -71,8 +71,8 @@ final class IssuePagesTest extends TestCase
     }
 
     /**
-     * Reads the comments "// Issue: message", which belong to the first line of code after them. Other comments right
-     * after one continue its message.
+     * Reads the comments "// Issue: message", which belong to the first line of code after them. The next "//" lines
+     * continue the message.
      *
      * @return list<string>
      */
@@ -80,17 +80,16 @@ final class IssuePagesTest extends TestCase
     {
         $issues = [];
         $pending = [];
-        foreach (explode("\n", $code) as $i => $line) {
-            $line = trim($line);
-            if (preg_match('~^// [A-Z]\w+: ~', $line) === 1) {
-                $pending[$i + 1] = substr($line, 3);
-            } elseif (str_starts_with($line, '//')) {
-                if ($pending !== []) {
-                    $pending[array_key_last($pending)] .= substr($line, 2);
+        foreach (\PhpToken::tokenize($code) as $token) {
+            if ($token->is(T_COMMENT) && str_starts_with($token->text, '//')) {
+                if (preg_match('~^// [A-Z]\w+: ~', $token->text) === 1) {
+                    $pending[$token->line] = substr($token->text, 3);
+                } elseif ($pending !== []) {
+                    $pending[array_key_last($pending)] .= substr($token->text, 2);
                 }
-            } elseif (preg_match('~^(/?\*|$)~', $line) !== 1) {
+            } elseif (! $token->isIgnorable()) {
                 foreach ($pending as $issue) {
-                    $issues[] = "$file:" . ($i + 1) . " $issue";
+                    $issues[] = "$file:$token->line $issue";
                 }
 
                 $pending = [];
