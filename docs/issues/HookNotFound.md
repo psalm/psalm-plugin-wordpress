@@ -1,11 +1,12 @@
 # HookNotFound
 
-There are two reasons for this issue:
+The end of the message says what is wrong:
 
-* Psalm doesn't know the hook, but knows one with almost the same name. This is probably a typo. WordPress accepts any name without an error, so your function just never runs.
-* You used `add_filter()` for an action, or `add_action()` for a filter. WordPress still runs your function, but the code misleads its readers, and Psalm can't check whether the parameters of the function fit the hook.
+* `not found. Did you mean "..."?`: Psalm doesn't know the hook, but knows one with almost the same name. This is probably a typo. WordPress accepts any name without an error, so your function just never runs.
+* `is an action not a filter`, or the other way around: you used `add_filter()` for an action, or `add_action()` for a filter. WordPress still runs your function, but Psalm can't check whether its parameters and its return value fit the hook.
+* `not found` without a suggestion: Psalm doesn't know the hook, and your project [reports every unknown hook](#every-unknown-hook).
 
-Psalm also checks the name in `remove_action()`, `has_filter()` and similar functions.
+Psalm checks the same in `remove_action()`, `has_filter()` and similar functions.
 
 ## Example
 
@@ -56,4 +57,4 @@ There are [more ways to silence an issue](index.md#silence-an-issue), for exampl
 
 ## Every unknown hook
 
-With the option [`reportAllUnknownHooks`](../hooks.md#unknown-hooks), Psalm reports each hook that it doesn't know, not only likely typos. This includes some hooks that WordPress deprecated, such as `allowed_block_types`. Use the replacement, here `allowed_block_types_all`.
+With the option [`reportAllUnknownHooks`](../hooks.md#unknown-hooks), Psalm reports each hook that it doesn't know, not only likely typos. This includes hooks that WordPress deprecated, such as `allowed_block_types`. Use the replacement, here `allowed_block_types_all`.

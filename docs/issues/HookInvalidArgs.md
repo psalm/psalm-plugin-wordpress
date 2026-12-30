@@ -23,15 +23,4 @@ add_action( 'shutdown', 'session_write_close', 10, 0 );
 
 ## When it is not a mistake
 
-The action is a cron event without arguments. WordPress then calls the function without an argument, so the code works. Adding `10, 0` is still the best way to satisfy Psalm, and changes nothing else. You can also silence the issue:
-
-```php
-if ( wp_next_scheduled( 'shop_free_memory' ) === false ) {
-    wp_schedule_event( time(), 'daily', 'shop_free_memory' );
-}
-
-/** @psalm-suppress HookInvalidArgs */
-add_action( 'shop_free_memory', 'gc_collect_cycles' );
-```
-
-There are [more ways to silence an issue](index.md#silence-an-issue), for example for a whole directory.
+If only WP-Cron fires the action, and the event has no arguments, WordPress passes nothing and the code works. Add `10, 0` anyway: it satisfies Psalm and changes nothing else. You can also [silence the issue](index.md#silence-an-issue).

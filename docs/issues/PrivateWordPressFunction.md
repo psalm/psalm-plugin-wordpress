@@ -4,7 +4,7 @@ WordPress marks this function with `@access private`: only WordPress itself shou
 
 ## Example
 
-The comment shows what Psalm prints:
+The comment shows what Psalm prints. Here the code checks whether the event `shop_sync` is scheduled:
 
 ```php
 // PrivateWordPressFunction: The function _get_cron_array() is private to WordPress and may
@@ -44,5 +44,3 @@ This is an error only at [error level](https://psalm.dev/docs/running_psalm/erro
     <PluginIssue name="PrivateWordPressFunction" errorLevel="error" />
 </issueHandlers>
 ```
-
-If your project defines a function with the same name, in a file that Psalm scans, calls of it are not reported.

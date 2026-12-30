@@ -2,6 +2,8 @@
 
 The REST route has no `permission_callback`, so WordPress doesn't check who calls it. Every visitor can use the route, also without logging in. WordPress mentions this only in debug mode (`WP_DEBUG`).
 
+If the route has a list of endpoints, each one needs its own `permission_callback`.
+
 ## Example
 
 The comment shows what Psalm prints. Here everybody can empty the cache of the shop:
@@ -50,19 +52,7 @@ add_action( 'rest_api_init', function (): void {
 
 ## Silence the issue
 
-The comment belongs above `register_rest_route()`. WordPress still complains in debug mode:
-
-```php
-add_action( 'rest_api_init', function (): void {
-    /** @psalm-suppress MissingPermissionCallback */
-    register_rest_route( 'shop/v1', '/opening-hours', [
-        'methods'  => 'GET',
-        'callback' => fn(): string => 'Mo-Fr 9-17',
-    ] );
-} );
-```
-
-There are [more ways to silence an issue](index.md#silence-an-issue), for example for a whole directory.
+Put `/** @psalm-suppress MissingPermissionCallback */` above `register_rest_route()`, not inside the array. WordPress still complains in debug mode. There are [more ways to silence an issue](index.md#silence-an-issue), for example for a whole directory.
 
 ## Limits
 
