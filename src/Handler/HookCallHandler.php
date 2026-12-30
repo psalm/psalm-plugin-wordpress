@@ -40,6 +40,9 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
     /** Whether every documented parameter of a hook is required in do_action() and apply_filters(). */
     public static bool $requireAllParams = false;
 
+    /** Whether an unknown hook is reported even if its name is not similar to a known one. */
+    public static bool $reportAllUnknownHooks = false;
+
     /**
      * Registers the hooks whose names only the analysis resolves, and reports deprecated ones that are still invoked.
      */
@@ -167,7 +170,7 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
     }
 
     /**
-     * Finds the hook of a call. Reports an unknown, a deprecated, and one of the other kind.
+     * Finds the hook of a call. Reports a likely typo, a deprecated hook, and one of the other kind.
      */
     private static function findHook(FunctionParamsProviderEvent $event, Expr $name, string $hook_name, HookKind $kind, bool $is_invocation): ?Hook
     {
@@ -188,8 +191,10 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
                 $statements_source->getNamespace(),
                 $statements_source->getFQCLN(),
             );
-            if ($collected_name !== null) {
-                self::report($statements_source, new HookNotFound('Hook "' . $hook_name . '" not found', $code_location));
+            $similar_name = $collected_name === null ? null : HookRegistry::findSimilar($hook_name, $kind);
+            if ($similar_name !== null || ($collected_name !== null && self::$reportAllUnknownHooks)) {
+                $suggestion = $similar_name === null ? '' : '. Did you mean "' . $similar_name . '"?';
+                self::report($statements_source, new HookNotFound('Hook "' . $hook_name . '" not found' . $suggestion, $code_location));
             }
 
             return null;

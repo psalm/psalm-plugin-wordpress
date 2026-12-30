@@ -48,7 +48,7 @@ PHP code that uses another class of the old namespace has to change.
 Two mistakes that had no clear message before now stop the run:
 
 * `useDefaultStubs`, `useDefaultHooks`, `requireAllParams` and `recursive` take only `true` or `false`, in lower case and as an attribute. Write `<requireAllParams value="true" />`, not `<requireAllParams>true</requireAllParams>`.
-* A file in `<hooks>` must be a valid hook file. Generate a broken one again with [wp-hooks/generator](https://github.com/wp-hooks/generator) or remove it.
+* A file in `<hooks>` must be a valid hook file. Generate a broken one again with [wp-hooks/generator](https://github.com/wp-hooks/generator) or remove it. This includes every `actions.json`, `filters.json` and `hooks.json` in a directory with `recursive="true"`, which is now searched at any depth.
 
 The plugin now loads `php-stubs/woocommerce-stubs`, `php-stubs/acf-pro-stubs` and `php-stubs/wordpress-tests-stubs` when they are installed. You can remove their files from `<stubs>`, unless `useDefaultStubs` is `false`.
 
@@ -59,8 +59,9 @@ Many false positives are gone, but Psalm also knows more about your code now, so
 * **`$wpdb`** has a type after `global $wpdb`. Psalm checks the calls on it and reports, for example, an `UndefinedMethod`, where it only had `MixedMethodCall` before. The rows of `get_results()` are `stdClass` objects by default and no longer `ArrayObject`, so `$row['post_title']` is an error unless you pass `ARRAY_A`.
 * **Constants** such as `HOUR_IN_SECONDS` and `ARRAY_A` were `mixed`. Now Psalm reports a wrong use of them, for example as `InvalidScalarArgument`.
 * **Hooks** are found in every file of the project. This removes `HookNotFound` for them, and Psalm checks the callbacks of these hooks against their documented parameters.
-* **REST routes** without a `permission_callback` are reported as `MissingPermissionCallback`. The [README](README.md#rest-routes) explains it.
-* **Taint analysis** follows shortcode attributes and REST requests to HTML, SQL and other dangerous places, also through functions such as `wp_unslash()` and `sanitize_text_field()`. The issues are `TaintedHtml`, `TaintedTextWithQuotes`, `TaintedSql` and similar. If the callback of a shortcode returns an attribute without escaping it, Psalm reports it at the `add_shortcode()` call. The [README](README.md#taint-analysis) explains what each escaping function protects against.
+* **REST routes** without a `permission_callback` are reported as [`MissingPermissionCallback`](docs/issues.md#missingpermissioncallback).
+* **Taint analysis** follows shortcode attributes and REST requests to HTML, SQL and other dangerous places, also through functions such as `wp_unslash()` and `sanitize_text_field()`. The issues are `TaintedHtml`, `TaintedTextWithQuotes`, `TaintedSql` and similar. If the callback of a shortcode returns an attribute without escaping it, Psalm reports it at the `add_shortcode()` call. [Taint analysis](docs/taint-analysis.md) explains what each escaping function protects against.
+* **Unknown hooks** are reported only if the name looks like a typo of a known one, because most of them belong to other plugins. To get `HookNotFound` again for every unknown hook whose name is written in the call or in a constant, set [`reportAllUnknownHooks`](docs/hooks.md#unknown-hooks) to `true`.
 * **`wp_list_pluck()`** keeps the keys of the array by default, as WordPress does. If you need a `list`, call `array_values()` on the result.
 * **`Mixed*` issues** can appear on error level 1 where the plugin guessed a type before, such as the values of `wp_parse_args( $args, $defaults )` when `$args` is a plain `array`.
 * **The WordPress 7 stubs** have more exact types than the ones of WordPress 6.

@@ -18,17 +18,21 @@ final class PluginConfigTest extends TestCase
     protected function setUp(): void
     {
         $this->dir = sys_get_temp_dir() . '/' . uniqid('psalm-wordpress-', true);
-        mkdir($this->dir . '/hooks/shop', 0777, true);
-        foreach (['hooks/actions.json', 'hooks/hooks.json', 'hooks/other.json', 'hooks/shop/filters.json'] as $file) {
+        mkdir($this->dir . '/hooks/shop/orders', 0777, true);
+        foreach (['hooks/actions.json', 'hooks/hooks.json', 'hooks/other.json', 'hooks/shop/filters.json', 'hooks/shop/orders/actions.json'] as $file) {
             touch("$this->dir/$file");
         }
+
+        symlink($this->dir . '/hooks/shop', $this->dir . '/hooks/shop/orders/loop');
 
         Config::loadFromXML($this->dir, '<?xml version="1.0"?><psalm xmlns="https://getpsalm.org/schema/config" />');
     }
 
     protected function tearDown(): void
     {
-        array_map(unlink(...), [...glob($this->dir . '/hooks/*.json'), ...glob($this->dir . '/hooks/shop/*.json')]);
+        unlink($this->dir . '/hooks/shop/orders/loop');
+        array_map(unlink(...), [...glob($this->dir . '/hooks/*.json'), ...glob($this->dir . '/hooks/shop/*.json'), ...glob($this->dir . '/hooks/shop/orders/*.json')]);
+        rmdir($this->dir . '/hooks/shop/orders');
         rmdir($this->dir . '/hooks/shop');
         rmdir($this->dir . '/hooks');
         rmdir($this->dir);
@@ -42,6 +46,7 @@ final class PluginConfigTest extends TestCase
 
             self::assertTrue($config->useDefaultStubs);
             self::assertTrue($config->useDefaultHooks);
+            self::assertFalse($config->reportAllUnknownHooks);
             self::assertFalse($config->requireAllParams);
             self::assertSame([], $config->hookFiles);
         }
@@ -61,6 +66,7 @@ final class PluginConfigTest extends TestCase
         yield 'upper case' => ['<useDefaultStubs value="False" />', '"useDefaultStubs" in the config of the WordPress plugin must be "true" or "false", "False" given'];
         yield 'number' => ['<useDefaultHooks value="0" />', '"useDefaultHooks" in the config of the WordPress plugin must be "true" or "false", "0" given'];
         yield 'no value attribute' => ['<requireAllParams>true</requireAllParams>', '"requireAllParams" in the config of the WordPress plugin must be "true" or "false", no "value" attribute given'];
+        yield 'word' => ['<reportAllUnknownHooks value="yes" />', '"reportAllUnknownHooks" in the config of the WordPress plugin must be "true" or "false", "yes" given'];
         yield 'attribute of a directory' => ['<hooks><directory name="hooks" recursive="yes" /></hooks>', '"recursive" in the config of the WordPress plugin must be "true" or "false", "yes" given'];
     }
 
@@ -85,7 +91,13 @@ final class PluginConfigTest extends TestCase
         yield 'file' => ['<file name="hooks/other.json" />', ['other.json']];
         yield 'absolute path' => ['<file name="{dir}/hooks/other.json" />', ['other.json']];
         yield 'directory' => ['<directory name="hooks/" />', ['actions.json', 'hooks.json']];
-        yield 'recursive directory' => ['<directory name="hooks" recursive="true" />', ['shop/filters.json', 'actions.json', 'hooks.json']];
+        yield 'recursive directory' => ['<directory name="hooks" recursive="true" />', [
+            'shop/orders/loop/filters.json',
+            'shop/orders/actions.json',
+            'shop/filters.json',
+            'actions.json',
+            'hooks.json',
+        ]];
         yield 'the same file twice' => ['<file name="hooks/hooks.json" /><directory name="hooks" />', ['hooks.json', 'actions.json']];
     }
 

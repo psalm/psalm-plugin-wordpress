@@ -29,11 +29,15 @@ final class HookRegistry
      */
     private static ?array $patterns = null;
 
+    /** @var array<string, list<array{string, string}>> the names that indexNames() has seen, each with its word from getKeys() */
+    private static array $index = [];
+
     public static function reset(): void
     {
         self::$hooks = [];
         self::$guesses = [];
         self::$patterns = null;
+        self::$index = [];
     }
 
     /**
@@ -55,6 +59,45 @@ final class HookRegistry
     public static function addGuess(string $hook_name): void
     {
         self::$guesses[$hook_name] = true;
+    }
+
+    /**
+     * Makes the hooks known by now the ones that findSimilar() suggests. A worker of the analysis registers more, but
+     * the others don't know them.
+     */
+    public static function indexNames(): void
+    {
+        self::$index = [];
+        foreach (self::$hooks as $hook_name => $hook) {
+            if ($hook->kind === null || $hook->isDeprecated) {
+                continue;
+            }
+
+            foreach (self::getKeys($hook_name, $hook->kind) as $key => $word) {
+                self::$index[$key][] = [ $hook_name, $word ];
+            }
+        }
+    }
+
+    /**
+     * Finds `save_post` by `save_pots`, and `admin_menu` by `admin-menu`.
+     */
+    public static function findSimilar(string $hook_name, HookKind $kind): ?string
+    {
+        // delete-post-meta is as far from delete_postmeta as from delete_post_meta.
+        $usual_spelling = strtr(strtolower($hook_name), '-', '_');
+        $distances = [];
+        foreach (self::getKeys($hook_name, $kind) as $key => $word) {
+            foreach (self::$index[$key] ?? [] as [ $known_name, $known_word ]) {
+                if ($word === $known_word || self::isTypo($word, $known_word)) {
+                    $distances[$known_name] = levenshtein($usual_spelling, $known_name);
+                }
+            }
+        }
+
+        asort($distances);
+
+        return array_key_first($distances);
     }
 
     /**
@@ -127,6 +170,41 @@ final class HookRegistry
         }
 
         self::$hooks[$hook_name] = new Hook($kind, array_values($types), $is_deprecated, $minimum_invoke_args, $passes_references);
+    }
+
+    /**
+     * Similar names share a key: all words joined, or the words with one of them left out.
+     *
+     * @return array<string, string> the word that is left out by key
+     */
+    private static function getKeys(string $hook_name, HookKind $kind): array
+    {
+        // the words of a pattern or of a name in another alphabet are unknown.
+        $words = preg_match('/{\$|[^\x00-\x7f]/', $hook_name) === 1 ? [] : preg_split('/[^a-z0-9]+/', strtolower($hook_name), -1, PREG_SPLIT_NO_EMPTY);
+        if ($words === [] || $words === false) {
+            return [];
+        }
+
+        $keys = [ $kind->name . ' ' . implode('', $words) => '' ];
+        foreach ($words as $i => $word) {
+            // a shorter word is often a prefix next to another one (bp, wp), and step1 is no typo of step2.
+            if (preg_match('/^[a-z]{4,}$/', $word) === 1) {
+                $keys[$kind->name . ' ' . implode(' ', array_replace($words, [ $i => '*' ]))] = $word;
+            }
+        }
+
+        return $keys;
+    }
+
+    /**
+     * Whether one letter is wrong, missing or extra, or two neighbours are swapped.
+     */
+    private static function isTypo(string $word, string $known_word): bool
+    {
+        $position = strspn($word ^ $known_word, "\0");
+
+        return levenshtein($word, $known_word) === 1
+            || substr_replace($word, strrev(substr($word, $position, 2)), $position, 2) === $known_word;
     }
 
     /**
