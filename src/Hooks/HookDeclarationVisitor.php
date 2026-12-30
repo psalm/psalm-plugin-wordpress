@@ -56,7 +56,7 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
     ];
 
     /** Type names of old docblocks. Psalm takes them for classes, at least with an upper case letter. */
-    private const OLD_TYPES = [ 'boolean' => 'bool', 'callback' => 'callable', 'double' => 'float', 'integer' => 'int', 'real' => 'float' ];
+    private const OLD_TYPES = [ 'boolean' => 'bool', 'callback' => 'callable', 'double' => 'float', 'integer' => 'int', 'list' => 'list', 'real' => 'float' ];
 
     private ?PhpParser\Comment\Doc $last_doc = null;
 
