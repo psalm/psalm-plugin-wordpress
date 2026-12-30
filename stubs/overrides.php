@@ -156,11 +156,14 @@ function wp_upload_bits($name, $deprecated, $bits, $time = null) {}
 // empty string or a bool. With `: mixed` Psalm would report a callback without a declared return type.
 
 /**
+ * With both tags for $args, as in the stubs, Psalm reports 'all' as InvalidScalarArgument, not as InvalidArgument.
+ *
  * @param string $handle
  * @param string $src
  * @param string[]|''|false|null $deps
  * @param string|int|bool|null $ver
- * @param array{
+ * @param array|bool $args
+ * @phpstan-param array{
  *     in_footer?: bool,
  *     strategy?: 'async'|'defer',
  *     fetchpriority?: 'low'|'auto'|'high',
@@ -251,7 +254,7 @@ function register_deactivation_hook($file, $callback) {}
  * @param string $menu_title
  * @param string $capability
  * @param string $menu_slug
- * @param ''|callable(string)|callable()|null $callback
+ * @param ''|callable('')|callable()|null $callback
  * @param string $icon_url
  * @param int|float|null $position
  * @return string
@@ -264,7 +267,7 @@ function add_menu_page($page_title, $menu_title, $capability, $menu_slug, $callb
  * @param string $menu_title
  * @param string $capability
  * @param string $menu_slug
- * @param ''|callable(string)|callable()|null $callback
+ * @param ''|callable('')|callable()|null $callback
  * @param int|float|null $position
  * @return string|false
  */

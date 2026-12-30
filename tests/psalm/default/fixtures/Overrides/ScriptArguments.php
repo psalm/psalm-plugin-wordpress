@@ -30,4 +30,5 @@ function wrong( string $url ): void {
 	wp_register_style( 'shop', $url, 'theme' ); // error: InvalidArgument "Argument 3 of wp_register_style"
 	wp_enqueue_script( 'shop', $url, [], [ '1.0' ] ); // error: InvalidArgument "Argument 4 of wp_enqueue_script"
 	wp_enqueue_script( 'shop', $url, [], '1.0', [ 'strategy' => 'later' ] ); // error: InvalidArgument "Argument 5 of wp_enqueue_script"
+	wp_enqueue_script( 'shop', $url, [], '1.0', 'all' ); // error: InvalidScalarArgument "Argument 5 of wp_enqueue_script"
 }
