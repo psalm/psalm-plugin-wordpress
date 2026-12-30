@@ -137,9 +137,71 @@ final class PsalmProcessTest extends TestCase
 
         self::assertSame(
             ['cron.php: PrivateWordPressFunction: The function _get_cron_array() is private to WordPress and may change without notice'],
-            $this->runPsalm(1, errorLevel: 1),
+            $this->runPsalm(1, attributes: 'errorLevel="1"'),
         );
-        self::assertSame([], $this->runPsalm(1, errorLevel: 2));
+        self::assertSame([], $this->runPsalm(1, attributes: 'errorLevel="2"'));
+    }
+
+    #[Test]
+    public function calls_of_a_redeclared_apply_filters_do_not_mix(): void
+    {
+        $this->write('src/apply_filters.php', <<<'EOD'
+            <?php
+            function apply_filters( $name, $value, ...$args ) {
+                foreach ( $GLOBALS['filters'][ $name ] ?? [] as $callback ) {
+                    $value = $callback( $value, ...$args );
+                }
+
+                return $value;
+            }
+            EOD);
+        $this->write('src/fixed.php', "<?php\necho apply_filters( 'fixed', 'Latest posts' );\n");
+        $this->write('src/input.php', "<?php\necho apply_filters( 'input', (string) \$_GET['title'] );\n");
+        $this->write('src/unprinted.php', "<?php\napply_filters( 'unprinted', (string) \$_GET['title'] );\n");
+
+        $expected = [
+            'input.php: TaintedHtml: Detected tainted HTML',
+            'input.php: TaintedTextWithQuotes: Detected tainted text with possible quotes',
+        ];
+        $taint_issues = static fn(array $issues): array => array_values(preg_grep('/: Tainted/', $issues));
+
+        self::assertSame($expected, $taint_issues($this->runPsalm(1)));
+        self::assertSame($expected, $taint_issues($this->runPsalm(3, attributes: 'rememberPropertyAssignmentsAfterCall="false"')));
+    }
+
+    #[Test]
+    public function filter_may_change_a_property_that_psalm_does_not_remember(): void
+    {
+        $this->write('src/importer.php', <<<'EOD'
+            <?php
+            final class Importer
+            {
+                public ?string $error = null;
+
+                public function run(): string
+                {
+                    if ( $this->error !== null ) {
+                        return $this->error;
+                    }
+
+                    apply_filters( 'importer_with_object', 1, $this );
+                    if ( $this->error !== null ) {
+                        return $this->error;
+                    }
+
+                    apply_filters( 'importer_without_object', 1 );
+                    if ( $this->error !== null ) {
+                        return $this->error;
+                    }
+
+                    return '';
+                }
+            }
+
+            echo ( new Importer() )->run();
+            EOD);
+
+        self::assertSame([], $this->runPsalm(1, attributes: 'rememberPropertyAssignmentsAfterCall="false"'));
     }
 
     #[Test]
@@ -205,7 +267,7 @@ final class PsalmProcessTest extends TestCase
         ?string $stubFile = null,
         string $pluginConfig = '',
         ?string $plugins = null,
-        int $errorLevel = 1,
+        string $attributes = '',
     ): array {
         $stubs = $stubFile === null ? '' : "<stubs><file name=\"$stubFile\" /></stubs>";
         $plugins ??= sprintf('<pluginClass class="%s">%s</pluginClass>', Plugin::class, $pluginConfig);
@@ -215,7 +277,7 @@ final class PsalmProcessTest extends TestCase
 
         $this->write('psalm.xml', <<<EOD
             <?xml version="1.0"?>
-            <psalm xmlns="https://getpsalm.org/schema/config" resolveFromConfigFile="false" errorLevel="$errorLevel">
+            <psalm xmlns="https://getpsalm.org/schema/config" resolveFromConfigFile="false" $attributes>
                 <projectFiles>
                     <directory name="$this->dir/src" />
                 </projectFiles>

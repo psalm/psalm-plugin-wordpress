@@ -28,7 +28,9 @@ To fix it:
 The callback is a built-in PHP function without parameters, and the action passes no arguments. WordPress then passes an empty string to the callback, and PHP stops with an `ArgumentCountError`.
 
 ```php
-// HookInvalidArgs: Hook "shutdown" does not accept any args, but WordPress passes an empty string to the callback and the built-in function "ob_end_flush" throws on it. Please pass 0 as 4th argument
+// HookInvalidArgs: Hook "shutdown" does not accept any args, but WordPress passes an
+// empty string to the callback and the built-in function "ob_end_flush" throws on it.
+// Please pass 0 as 4th argument
 add_action( 'shutdown', 'ob_end_flush' );
 
 // No issue
@@ -40,7 +42,7 @@ add_action( 'shutdown', 'ob_end_flush', 10, 0 );
 The hook is fired with `do_action_deprecated()` or `apply_filters_deprecated()`, or has a `@deprecated` tag. Use its replacement.
 
 ```php
-do_action_deprecated( 'shop_paid', array( 5 ), '2.0', 'shop_order_paid' );
+do_action_deprecated( 'shop_paid', [ 5 ], '2.0', 'shop_order_paid' );
 do_action( 'shop_order_paid', 5 );
 
 // DeprecatedHook: Hook "shop_paid" is deprecated
@@ -55,18 +57,20 @@ add_action( 'shop_order_paid', 'wp_cache_flush' );
 A REST route has no `permission_callback`. WordPress then calls it without checking who asks, and shows a notice only in debug mode.
 
 ```php
-// MissingPermissionCallback: The REST endpoint has no "permission_callback", so WordPress does not check who calls it. Pass a callback that checks the permission, or "__return_true" if it is public on purpose
-register_rest_route( 'shop/v1', '/orders', array(
-	'methods'  => 'DELETE',
-	'callback' => 'shop_delete_orders',
-) );
+// MissingPermissionCallback: The REST endpoint has no "permission_callback", so WordPress
+// does not check who calls it. Pass a callback that checks the permission, or
+// "__return_true" if it is public on purpose
+register_rest_route( 'shop/v1', '/orders', [
+    'methods'  => 'DELETE',
+    'callback' => 'shop_delete_orders',
+] );
 
 // No issue
-register_rest_route( 'shop/v1', '/orders', array(
-	'methods'             => 'DELETE',
-	'callback'            => 'shop_delete_orders',
-	'permission_callback' => fn(): bool => current_user_can( 'manage_options' ),
-) );
+register_rest_route( 'shop/v1', '/orders', [
+    'methods'             => 'DELETE',
+    'callback'            => 'shop_delete_orders',
+    'permission_callback' => fn(): bool => current_user_can( 'manage_options' ),
+] );
 ```
 
 Psalm checks only options that are written as an array in the call.
@@ -101,12 +105,12 @@ A directory or the whole project, in `psalm.xml`. Only the issues of this plugin
 
 ```xml
 <issueHandlers>
-	<PluginIssue name="HookNotFound">
-		<errorLevel type="suppress">
-			<directory name="integrations" />
-		</errorLevel>
-	</PluginIssue>
-	<InvalidGlobal errorLevel="suppress" />
+    <PluginIssue name="HookNotFound">
+        <errorLevel type="suppress">
+            <directory name="integrations" />
+        </errorLevel>
+    </PluginIssue>
+    <InvalidGlobal errorLevel="suppress" />
 </issueHandlers>
 ```
 

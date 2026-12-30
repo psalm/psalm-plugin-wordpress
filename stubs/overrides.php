@@ -39,6 +39,7 @@ function add_shortcode($tag, $callback) {}
  * @param string $hook_name
  * @psalm-param TFilterValue $value
  * @return TFilterValue
+ * @psalm-taint-specialize
  */
 function apply_filters(string $hook_name, $value, ...$args) {}
 
