@@ -21,47 +21,35 @@ Options of the plugin go into its `<pluginClass>` element in `psalm.xml`:
 
 ## PHP version
 
-Psalm takes the lowest PHP version that `require.php` in your `composer.json` allows, such as 7.4 for `>=7.4`, and reports newer syntax. To set another version, use [`phpVersion`](https://psalm.dev/docs/running_psalm/configuration/#phpversion) in `psalm.xml`.
+Psalm takes the lowest PHP version that `require.php` in your `composer.json` allows, such as 7.4 for `>=7.4`, and reports newer syntax. To set another version, or if you have no `composer.json`, use [`phpVersion`](https://psalm.dev/docs/running_psalm/configuration/#phpversion) in `psalm.xml`.
 
 ## WordPress version
 
 Composer installs the types of the newest WordPress 7. To check your code against an older version, such as 6.9, install its types:
 
 ```shell
-composer require --dev php-stubs/wordpress-stubs:~6.9.1
+composer require --working-dir=tools/psalm php-stubs/wordpress-stubs:~6.9.1
 ```
 
 This doesn't change the list of hooks.
 
 6.9 is the oldest version you can choose. You can still analyze a plugin that supports older ones, but Psalm then doesn't notice calls of functions that are missing in those versions.
 
-## Psalm in its own directory
+## Psalm with your other development dependencies
 
-Psalm can't be installed next to PHPUnit 10 or older. It also makes `composer install` fail on PHP before 8.2, for example in a CI job that runs your tests on PHP 7.4. In these cases, or if Composer reports another conflict, give Psalm its own `composer.json`. Run this in the directory of your plugin or theme:
+The [README](../README.md#installation) installs Psalm in `tools/psalm`. If your project has PHPUnit 11 or newer, or no PHPUnit, you can add it to your own `composer.json` instead:
 
 ```shell
-mkdir -p tools/psalm
-composer require --working-dir=tools/psalm "psalm/plugin-wordpress:^4.0@beta"
-./tools/psalm/vendor/bin/psalm --init . 4
-./tools/psalm/vendor/bin/psalm-plugin enable psalm/plugin-wordpress
+composer require --dev "psalm/plugin-wordpress:^4.0@beta"
 ```
 
-In `psalm.xml`, replace the `<ignoreFiles>` inside `<projectFiles>`:
+The `psalm.xml` stays the same. Write `./vendor/bin/psalm` where the documentation says `./tools/psalm/vendor/bin/psalm`, `--dev` where it says `--working-dir=tools/psalm`, and remove `composer install --no-interaction --working-dir=tools/psalm` from the CI workflow.
 
-```xml
-<ignoreFiles allowMissingFiles="true">
-	<directory name="vendor" />
-	<directory name="tools" />
-</ignoreFiles>
-```
-
-Add `tools/psalm/vendor` to `.gitignore`, and commit `composer.json` and `composer.lock` of `tools/psalm`.
-
-If your plugin has a `composer.json`, install its dependencies too, because Psalm needs their types. Then run `./tools/psalm/vendor/bin/psalm`. Use this path wherever the documentation says `./vendor/bin/psalm`, and add `--working-dir=tools/psalm` where it installs types with `composer require`. For CI, see [the changed steps](ci.md#psalm-in-its-own-directory).
+`composer install` then needs PHP 8.2 or newer, also in a CI job that runs your tests on an older version.
 
 ## Fewer issues
 
-To see mainly the [issues about WordPress](issues.md) and the [taint analysis](taint-analysis.md), for example because PHPStan already checks your types, change two attributes of `<psalm>` in `psalm.xml`. `psalm --init . 4` sets them to `4` and `true`:
+To see mainly the [issues about WordPress](issues.md) and the [taint analysis](taint-analysis.md), for example because PHPStan already checks your types, set two attributes of `<psalm>` in `psalm.xml`:
 
 ```xml
 <psalm errorLevel="8" findUnusedCode="false" xmlns="https://getpsalm.org/schema/config">
@@ -74,7 +62,7 @@ Most of the other issues that remain are about functions, classes and constants 
 Install the types in the version you use. The plugin loads them by itself:
 
 ```shell
-composer require --dev php-stubs/woocommerce-stubs php-stubs/acf-pro-stubs
+composer require --working-dir=tools/psalm php-stubs/woocommerce-stubs php-stubs/acf-pro-stubs
 ```
 
 They contain no hooks, so [add those](hooks.md#add-the-hooks-of-another-plugin) too. Don't install the types of the plugin you are analyzing: they replace its own.
@@ -121,7 +109,7 @@ Constants of WordPress such as `ABSPATH`, `WP_CONTENT_DIR` and `WP_DEBUG` are al
 To analyze tests that extend `WP_UnitTestCase`, install its types:
 
 ```shell
-composer require --dev -W php-stubs/wordpress-tests-stubs:^7.2 yoast/phpunit-polyfills
+composer require --working-dir=tools/psalm -W php-stubs/wordpress-tests-stubs:^7.2 yoast/phpunit-polyfills
 ```
 
 You don't need them if the `autoloader` of your `psalm.xml` loads the test library.

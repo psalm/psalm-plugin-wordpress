@@ -30,41 +30,60 @@ register_rest_route( 'acme/v1', '/orders', array(
 
 ## Installation
 
-The plugin installs Psalm 7, which needs PHP 8.2 or newer to run, but no WordPress installation. Your plugin or theme can still support [older versions of PHP and WordPress](docs/configuration.md#php-version). Install Psalm [in its own directory](docs/configuration.md#psalm-in-its-own-directory) if:
+Psalm 7 needs PHP 8.2 or newer to run, but no WordPress installation. Your plugin or theme can still support [older versions of PHP and WordPress](docs/configuration.md#php-version).
 
-* you use PHPUnit 10 or older
-* your tests also run on PHP before 8.2
-* Composer reports a conflict
+Give Psalm its own directory, so that its dependencies can't conflict with yours, such as PHPUnit 9. With PHPUnit 11 or newer, or without PHPUnit, it can also be one of [your development dependencies](docs/configuration.md#psalm-with-your-other-development-dependencies).
 
-Otherwise, run these commands in the directory of your plugin or theme. If it has no `composer.json`, Composer creates one:
+Run this in the directory of your plugin or theme:
 
 ```shell
-composer require --dev "psalm/plugin-wordpress:^4.0@beta"
-./vendor/bin/psalm --init . 4
-./vendor/bin/psalm-plugin enable psalm/plugin-wordpress
-./vendor/bin/psalm
+mkdir -p tools/psalm
+composer require --working-dir=tools/psalm "psalm/plugin-wordpress:^4.0@beta"
 ```
 
 Version 4.0 is in beta. Without `:^4.0@beta`, Composer installs the stable [3.4](https://github.com/psalm/psalm-plugin-wordpress/tree/3.4.2), which this README doesn't describe.
 
-* `--init . 4` creates `psalm.xml` for the whole directory except `vendor`, with [error level](https://psalm.dev/docs/running_psalm/error_levels/) 4. Level 1 is the strictest, 8 the most lenient. Skip this command if you have a `psalm.xml`.
-* To leave out more directories, such as `node_modules`, add them next to `vendor` in `psalm.xml`. If they don't exist in CI, write `<ignoreFiles allowMissingFiles="true">`.
-* If Psalm reports your own functions or constants as undefined, see [Plugins without Composer autoloading](docs/configuration.md#plugins-without-composer-autoloading).
+Save this as `psalm.xml`. [`errorLevel`](https://psalm.dev/docs/running_psalm/error_levels/) 1 is the strictest, 8 the most lenient:
+
+```xml
+<?xml version="1.0"?>
+<psalm errorLevel="4" xmlns="https://getpsalm.org/schema/config">
+	<projectFiles>
+		<directory name="." />
+		<ignoreFiles allowMissingFiles="true">
+			<directory name="node_modules" />
+			<directory name="vendor" />
+		</ignoreFiles>
+	</projectFiles>
+	<plugins>
+		<pluginClass class="Psalm\WordPressPlugin\Plugin" />
+	</plugins>
+</psalm>
+```
+
+Run Psalm. If your plugin has a `composer.json`, run `composer install` first:
+
+```shell
+./tools/psalm/vendor/bin/psalm
+```
+
+* Add `tools/psalm/vendor` to `.gitignore` and commit the other new files.
+* If Psalm reports your own functions or constants as undefined, see [Plugins without Composer autoloading](docs/configuration.md#plugins-without-composer-autoloading). For `WP_UnitTestCase`, see [WordPress test library](docs/configuration.md#wordpress-test-library).
 * To upgrade from `humanmade/psalm-plugin-wordpress`, follow [UPGRADING.md](UPGRADING.md) instead.
 
 ## Existing code
 
-Expect hundreds of issues in the first run on an old plugin. You can also [start with fewer](docs/configuration.md#fewer-issues), for example if you already use PHPStan. Fix the `Tainted*` issues first: they can be vulnerabilities, and the baseline would hide them. To list them, run `./vendor/bin/psalm | grep Tainted`. Then accept the rest as the baseline:
+Expect hundreds of issues in the first run on an old plugin. You can also [start with fewer](docs/configuration.md#fewer-issues), for example if you already use PHPStan. Fix the `Tainted*` issues first: they can be vulnerabilities, and the baseline would hide them. To list them, run `./tools/psalm/vendor/bin/psalm | grep Tainted`. Then accept the rest as the baseline:
 
 ```shell
-./vendor/bin/psalm --set-baseline
+./tools/psalm/vendor/bin/psalm --set-baseline
 ```
 
-Commit `psalm.xml` and the new `psalm-baseline.xml`. From now on, Psalm reports only new issues. After you fix an old one, run `./vendor/bin/psalm --update-baseline`. Until then, Psalm reports `UnusedBaselineEntry` and fails with exit code 2, also in CI.
+Commit `psalm-baseline.xml` and the changed `psalm.xml`. From now on, Psalm reports only new issues. After you fix an old one, run `./tools/psalm/vendor/bin/psalm --update-baseline`. Until then, Psalm reports `UnusedBaselineEntry` and fails with exit code 2, also in CI.
 
 ## Continuous integration
 
-For GitHub Actions, save this as `.github/workflows/psalm.yml` and replace `main` with your default branch. If Psalm finds errors, the job fails and the diff of the pull request shows them. For Psalm in its own directory, GitHub code scanning, GitLab and other systems, see [docs/ci.md](docs/ci.md).
+For GitHub Actions, save this as `.github/workflows/psalm.yml` and replace `main` with your default branch. If Psalm finds errors, the job fails and the diff of the pull request shows them. For GitHub code scanning, GitLab and other systems, see [docs/ci.md](docs/ci.md).
 
 ```yaml
 name: Psalm
@@ -84,12 +103,14 @@ jobs:
           php-version: '8.4'
           coverage: none
       - run: composer install --no-interaction
-      - run: ./vendor/bin/psalm --output-format=github
+        if: hashFiles('composer.json') != ''
+      - run: composer install --no-interaction --working-dir=tools/psalm
+      - run: ./tools/psalm/vendor/bin/psalm --output-format=github
 ```
 
 ## PHPStan and PHP_CodeSniffer
 
-You can install and run Psalm next to both. Neither reports the three problems above (checked with PHPStan 2 on level 9, phpstan-wordpress 2.0 and WordPress Coding Standards 3.4).
+You can run Psalm next to both. Neither reports the three problems above (checked with PHPStan 2 on level 9, phpstan-wordpress 2.0 and WordPress Coding Standards 3.4).
 
 * PHPStan with [phpstan-wordpress](https://github.com/szepeviktor/phpstan-wordpress) also checks types and hook callbacks. Psalm adds taint analysis, which [PHPStan doesn't have](https://github.com/phpstan/phpstan/issues/8038), and reports typos in hook names and missing permission callbacks.
 * The [WordPress Coding Standards](https://github.com/WordPress/WordPress-Coding-Standards) check whether a value is escaped where it is printed. Psalm follows the value through your functions. It doesn't follow values that are read from the database, such as with `get_option()`, or passed through most WordPress functions, such as `apply_filters()` ([all limits](docs/taint-analysis.md#limits)). It doesn't check nonces or code style either, so keep using the standards.
