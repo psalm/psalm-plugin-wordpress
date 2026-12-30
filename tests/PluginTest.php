@@ -11,6 +11,8 @@ use Psalm\Internal\Analyzer\ProjectAnalyzer;
 use Psalm\Internal\Provider\FileProvider;
 use Psalm\Internal\Provider\Providers;
 use Psalm\Plugin\RegistrationInterface;
+use Psalm\WordPressPlugin\Handler\HookCallHandler;
+use Psalm\WordPressPlugin\Hooks\HookRegistry;
 use Psalm\WordPressPlugin\Plugin;
 
 #[CoversClass(Plugin::class)]
@@ -52,14 +54,14 @@ final class PluginTest extends TestCase
         $registration = $this->createStub(RegistrationInterface::class);
 
         (new Plugin())($registration, new \SimpleXMLElement('<pluginClass><requireAllParams value="true" /></pluginClass>'));
-        self::assertTrue(Plugin::$requireAllParams);
-        self::assertArrayHasKey('init', Plugin::$hooks);
+        self::assertTrue(HookCallHandler::$requireAllParams);
+        self::assertArrayHasKey('init', HookRegistry::$hooks);
 
         (new Plugin())($registration, new \SimpleXMLElement(
             '<pluginClass><useDefaultStubs value="false" /><useDefaultHooks value="false" /></pluginClass>',
         ));
-        self::assertFalse(Plugin::$requireAllParams);
-        self::assertSame([], Plugin::$hooks);
+        self::assertFalse(HookCallHandler::$requireAllParams);
+        self::assertSame([], HookRegistry::$hooks);
     }
 
     #[Test]
@@ -114,7 +116,34 @@ final class PluginTest extends TestCase
             ]}}]}
             EOD));
 
-        self::assertSame(['mixed', 'mixed', 'int'], array_map(strval(...), Plugin::$hooks['acme_paid']['types']));
+        self::assertSame(['mixed', 'mixed', 'int'], array_map(strval(...), HookRegistry::$hooks['acme_paid']['types']));
+    }
+
+    /**
+     * Psalm installed outside of the project loads the Plugin of the project, but its autoloader comes first.
+     */
+    #[Test]
+    public function uses_no_class_of_another_installation(): void
+    {
+        $code = <<<'PHP'
+            [, $root] = $argv;
+            require $root . '/vendor/autoload.php';
+            spl_autoload_register(static function (string $class): void {
+                if (str_starts_with($class, 'Psalm\WordPressPlugin\\') && $class !== 'Psalm\WordPressPlugin\Plugin') {
+                    exit("$class of another installation");
+                }
+            }, prepend: true);
+            Psalm\Config::loadFromXML($root, '<psalm xmlns="https://getpsalm.org/schema/config" />');
+            require_once $root . '/src/Plugin.php';
+            $registration = new class implements Psalm\Plugin\RegistrationInterface {
+                public function addStubFile(string $file_name): void {}
+                public function registerHooksFromClass(string $handler): void {}
+            };
+            (new Psalm\WordPressPlugin\Plugin())($registration, new SimpleXMLElement('<pluginClass><useDefaultHooks value="false" /></pluginClass>'));
+            echo 'own classes';
+            PHP;
+
+        self::assertSame('own classes', shell_exec(implode(' ', array_map(escapeshellarg(...), [PHP_BINARY, '-r', $code, dirname(__DIR__)]))));
     }
 
     #[Test]
@@ -141,7 +170,7 @@ final class PluginTest extends TestCase
 
             self::assertNotEmpty($registration->stubFiles);
             self::assertSame($registration->stubFiles, array_values(array_filter($registration->stubFiles, 'is_file')));
-            self::assertArrayHasKey('init', Plugin::$hooks);
+            self::assertArrayHasKey('init', HookRegistry::$hooks);
         } finally {
             chdir($cwd);
         }

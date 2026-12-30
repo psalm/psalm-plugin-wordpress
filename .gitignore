@@ -1,7 +1,5 @@
 .phpunit.result.cache
 .php-cs-fixer.cache
 composer.lock
-/stubs/wordpress/
-/stubs/vendor/
 /vendor/
 .psalm-tester-*.xml

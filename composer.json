@@ -53,7 +53,7 @@
 	},
 	"autoload": {
 		"psr-4": {
-			"Psalm\\WordPressPlugin\\": ["."],
+			"Psalm\\WordPressPlugin\\": "src/",
 			"PsalmWordPress\\": "compat/"
 		}
 	},
