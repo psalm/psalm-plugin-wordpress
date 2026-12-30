@@ -11,6 +11,10 @@ function listen( string $from, string $to ): void {
 	add_action( "{$from}_to_{$to}", function ( int $id ): void {} );
 }
 
+function listen_with_the_names_of_the_core( string $old_status, string $new_status ): void {
+	add_action( "{$old_status}_to_{$new_status}", function ( int $id ): void {} );
+}
+
 // no post changes to "new"
 add_action( 'draft_to_new', function ( int $id ): void {} );
 

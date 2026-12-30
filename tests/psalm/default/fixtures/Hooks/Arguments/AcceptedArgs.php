@@ -16,6 +16,24 @@ do_action( 'accepted_args_saved', 1 );
 add_action( 'accepted_args_saved', function ( int $id ): void {}, 10, 3 );
 add_action( 'accepted_args_saved', function ( int $id, int $user ): void {}, 10, 3 ); // error: InvalidScalarArgument "Argument 2 of add_action expects callable[impure](int), but Closure[pure](int, int):void provided"
 
+/**
+ * @param int $id   The id.
+ * @param int $user The user.
+ */
+do_action( 'accepted_args_purged', 1, 2 );
+
+// a method that declares fewer params than the hook has gets what it declares
+final class Purger {
+	public static function hooks(): void {
+		add_action( 'accepted_args_purged', [ __CLASS__, 'purge' ], 10, 4 );
+		add_action( 'accepted_args_purged', [ __CLASS__, 'purge_label' ], 10, 4 ); // error: InvalidScalarArgument "Argument 2 of add_action expects callable[impure](int), but callable[impure](string):void provided"
+	}
+
+	public static function purge( int $id ): void {}
+
+	public static function purge_label( string $label ): void {}
+}
+
 /** @param string $label The label. */
 $label = apply_filters( 'accepted_args_label', 'a' );
 

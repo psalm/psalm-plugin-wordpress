@@ -15,6 +15,9 @@ final class HookRegistry
     /** Stands for every variable part of a name, as `{$id}` and `{$post->ID}` are the same for a lookup. */
     private const VARIABLE = '{$abc}';
 
+    /** The hook of the core for a change of the post status. Its form also fits "woocommerce_add_to_cart". */
+    private const TRANSITION = '{$old_status}_to_{$new_status}';
+
     /** The post statuses of the core. "new" is another one, but only the old one of a transition. */
     private const CORE_STATUSES = 'publish|future|draft|pending|private|trash|auto-draft|inherit|request-pending|request-confirmed|request-failed|request-completed';
 
@@ -48,7 +51,10 @@ final class HookRegistry
      */
     public static function find(string $hook_name, HookKind $kind): ?Hook
     {
-        return self::$hooks[$hook_name] ?? self::findPattern($hook_name, $kind);
+        // only its statuses tell a transition: a dynamic name with the variables of the core can be another hook.
+        $hook = $hook_name === self::TRANSITION ? null : self::$hooks[$hook_name] ?? null;
+
+        return $hook ?? self::findPattern($hook_name, $kind);
     }
 
     /**
@@ -264,9 +270,7 @@ final class HookRegistry
 
         $names = $regexps = [];
         foreach ($patterns as $hook_name => $pattern) {
-            // this one of the core also looks like "woocommerce_add_to_cart" and "{$from}_to_{$to}": only the statuses of
-            // the core are sure.
-            $is_transition = $hook_name === '{$old_status}_to_{$new_status}';
+            $is_transition = $hook_name === self::TRANSITION;
             if (! $is_transition) {
                 $names[$pattern] ??= $hook_name;
             }

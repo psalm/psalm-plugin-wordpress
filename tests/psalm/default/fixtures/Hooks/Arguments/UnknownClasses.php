@@ -50,6 +50,22 @@ final class StaticLogin {
 	public static function wrong_id( string $id, $user ): void {}
 }
 
+// in a trait, "__CLASS__" is the class that uses it and that overrides the method
+trait SavesUser {
+	public static function hooks(): void {
+		add_action( 'unknown_classes_login', [ __CLASS__, 'save' ], 10, 2 );
+	}
+
+	public static function save( int $id, \WP_User $user ): void {}
+}
+
+final class UserSaver {
+	use SavesUser;
+
+	/** @param WP_User $user */ // error: UndefinedDocblockClass "Docblock-defined class, interface or enum named Hooks\Arguments\UnknownClasses\WP_User does not exist"
+	public static function save( int $id, $user ): void {}
+}
+
 // a broken "@return" does not let a filter with a string go without its value
 /** @param string $label The label. */
 $label = apply_filters( 'unknown_classes_label', 'a' );

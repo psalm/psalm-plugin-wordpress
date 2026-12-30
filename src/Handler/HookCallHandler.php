@@ -290,7 +290,8 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
 
         $get_type = static fn(Expr $expr): ?Union => CallArgument::getType($expr, $event->getContext(), $statements_source);
         $codebase = $statements_source->getCodebase();
-        $storage = $callback === null ? null : HookCallback::getStorage($callback, $get_type, $statements_source);
+        // in a trait, "__CLASS__" is the class that uses it, which may override the method.
+        $storage = $callback === null ? null : HookCallback::getStorage($callback, $get_type, $statements_source, $event->getContext()?->self);
         $declared = $storage->params ?? [];
         $last = $declared === [] ? null : $declared[count($declared) - 1];
         $variadic = $last?->is_variadic ? $last : null;
@@ -311,6 +312,12 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
 
             $param = $declared[$i] ?? $variadic;
             $hook_types[$i] = self::getExpectedType($type, $param?->type, $param?->signature_type, $codebase);
+        }
+
+        // accepted_args can be higher than what the hook has: PHP ignores the args that a user function does not declare.
+        $is_oversized = $num_args !== null && $num_args > $max_params;
+        if ($is_oversized && $storage !== null && $variadic === null) {
+            $hook_types = array_slice($hook_types, 0, count($declared));
         }
 
         // all args that go above the minimum invoke args must be optional.
@@ -377,7 +384,7 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
                 isset($declared[0]) && ! $declared[0]->is_optional && ! $declared[0]->is_variadic => [ $string_callable ],
                 default => $callable_types,
             };
-        } elseif ($num_args !== null && ($accepted_args === null || $num_args > $max_params)) {
+        } elseif ($num_args !== null && ($accepted_args === null || ($is_oversized && $storage === null))) {
             // WordPress passes 1 arg by default, which a callback without params ignores.
             $takes_no_params = match (true) {
                 $hook_params === [] => true,

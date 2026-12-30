@@ -30,9 +30,10 @@ final class HookCallback
 {
     /**
      * @param \Closure(Expr): ?Union $get_type
+     * @param ?string $self_class the class that "__CLASS__" stands for
      * @return ?FunctionLikeStorage of a string, [ $object, 'method' ] or invokable callback, null if it can't be resolved
      */
-    public static function getStorage(Expr $callback, \Closure $get_type, StatementsSource $source): ?FunctionLikeStorage
+    public static function getStorage(Expr $callback, \Closure $get_type, StatementsSource $source, ?string $self_class): ?FunctionLikeStorage
     {
         if ($callback instanceof Array_) {
             if (count($callback->items) !== 2) {
@@ -42,7 +43,7 @@ final class HookCallback
             [ $object, $method ] = $callback->items;
             // Psalm infers only "string" for __CLASS__.
             if ($object->value instanceof MagicConst\Class_) {
-                $class = $source->getFQCLN();
+                $class = $self_class;
             } else {
                 $atomic = self::getSingleAtomic($get_type($object->value));
                 $class = $atomic instanceof TNamedObject || $atomic instanceof TLiteralString ? $atomic->value : null;
