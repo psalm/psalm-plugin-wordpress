@@ -170,7 +170,8 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
         }
 
         // add_filter callback must return the same type as the first documented parameter (2nd arg).
-        return $hook->types[0] ?? null;
+        // The type comes from a docblock: a check of the value is not a plain contradiction.
+        return ($hook->types[0] ?? null)?->setFromDocblock();
     }
 
     /**
@@ -321,7 +322,7 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
         }
 
         // all args that go above the minimum invoke args must be optional.
-        $hook_params = self::getHookParams($hook_types, min($num_args ?? 0, $hook->minimumInvokeArgs ?? 0), $hook->passesReferences);
+        $hook_params = self::getHookParams(self::markForClosure($hook_types, $callback), min($num_args ?? 0, $hook->minimumInvokeArgs ?? 0), $hook->passesReferences);
 
         // an action without args passes an empty string, but WP-Cron passes nothing.
         $passes_empty_string = $is_action && $max_params === 0 && $num_args !== null && $num_args > 0 && ! $hook->passesNothing;
@@ -438,6 +439,26 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
         }
 
         return $params;
+    }
+
+    /**
+     * A closure param without a native type takes the type of the hook, which comes from a docblock. The types of the
+     * other callbacks stay unmarked, as their params are checked against them.
+     *
+     * @param list<Union> $types
+     * @return list<Union>
+     */
+    private static function markForClosure(array $types, ?Expr $callback): array
+    {
+        if ($callback instanceof Expr\Closure || $callback instanceof Expr\ArrowFunction) {
+            foreach ($callback->params as $i => $param) {
+                if ($param->type === null && isset($types[$i])) {
+                    $types[$i] = $types[$i]->setFromDocblock();
+                }
+            }
+        }
+
+        return $types;
     }
 
     private static function report(StatementsSource $statements_source, PluginIssue $issue): void

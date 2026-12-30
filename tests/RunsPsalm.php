@@ -72,7 +72,7 @@ trait RunsPsalm
             [PHP_BINARY, $root . '/vendor/bin/psalm', '-c', $this->dir . '/psalm.xml', '--no-cache', '--no-progress', '--output-format=json', '--threads=' . $threads],
             [1 => ['pipe', 'w'], 2 => ['file', $this->dir . '/stderr', 'w']],
             $pipes,
-            $root,
+            $this->dir, // in $root Psalm takes the polyfills of our vendor for a part of the project
         );
         self::assertIsResource($process);
         $output = (string) stream_get_contents($pipes[1]);
