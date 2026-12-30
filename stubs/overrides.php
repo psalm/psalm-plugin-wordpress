@@ -151,6 +151,9 @@ function wp_upload_bits($name, $deprecated, $bits, $time = null) {}
 
 // The stubs reject arguments that WordPress accepts: a file time as the version, '', false or null for no dependencies,
 // 'yes' and 'no' for $autoload, and slugs that Psalm does not know to be non-empty.
+//
+// WordPress ignores what the callbacks of the menu and activation functions return, and passes them one argument: an
+// empty string or a bool. With `: mixed` Psalm would report a callback without a declared return type.
 
 /**
  * @param string $handle
@@ -231,14 +234,14 @@ function request_filesystem_credentials($form_post, $type = '', $error = false, 
 
 /**
  * @param string $file
- * @param (callable(bool): mixed)|(callable(): mixed) $callback
+ * @param callable(bool)|callable() $callback
  * @return void
  */
 function register_activation_hook($file, $callback) {}
 
 /**
  * @param string $file
- * @param (callable(bool): mixed)|(callable(): mixed) $callback
+ * @param callable(bool)|callable() $callback
  * @return void
  */
 function register_deactivation_hook($file, $callback) {}
@@ -248,7 +251,7 @@ function register_deactivation_hook($file, $callback) {}
  * @param string $menu_title
  * @param string $capability
  * @param string $menu_slug
- * @param ''|(callable(): mixed)|null $callback
+ * @param ''|callable(string)|callable()|null $callback
  * @param string $icon_url
  * @param int|float|null $position
  * @return string
@@ -261,7 +264,7 @@ function add_menu_page($page_title, $menu_title, $capability, $menu_slug, $callb
  * @param string $menu_title
  * @param string $capability
  * @param string $menu_slug
- * @param ''|(callable(): mixed)|null $callback
+ * @param ''|callable(string)|callable()|null $callback
  * @param int|float|null $position
  * @return string|false
  */
