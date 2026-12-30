@@ -49,4 +49,4 @@ The job needs an image with PHP 8.2 or newer and Composer.
 
 Run `./tools/psalm/vendor/bin/psalm`. The exit code is 2 if Psalm finds errors and 0 if it finds none. For a report, add `--output-format=checkstyle` or `--output-format=junit`.
 
-You don't need to keep Psalm's [cache](https://psalm.dev/docs/running_psalm/caching/) between runs, it only saves the time to parse the files.
+You don't need to keep Psalm's [cache](https://psalm.dev/docs/running_psalm/caching/) between runs. It can make later runs faster.
