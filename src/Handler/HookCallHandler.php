@@ -288,11 +288,10 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
             default => null,
         };
 
-        $get_type = static fn(Expr $expr): ?Union => CallArgument::getType($expr, $event->getContext(), $statements_source);
         $callback = CallArgument::find($call_args, 1, 'callback');
         $is_closure = $callback instanceof Expr\Closure || $callback instanceof Expr\ArrowFunction;
-        $built_in = $callback === null ? null : HookCallback::getBuiltIn($callback, $get_type);
-        $storage = $callback === null || $built_in !== null ? null : HookCallback::getStorage($callback, $get_type, $statements_source);
+        $built_in = $callback === null ? null : HookCallback::getBuiltIn($callback, $event->getContext(), $statements_source);
+        $storage = $callback === null || $built_in !== null ? null : HookCallback::getStorage($callback, $event->getContext(), $statements_source);
         $callback_params = self::getCallbackParams($hook, $num_args, $callback, $storage, $codebase);
 
         $min_args = 0;

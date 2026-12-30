@@ -24,7 +24,7 @@ add_action( 'empty_string_ping', __NAMESPACE__ . '\takes_string', 10, 0 ); // er
 add_action( 'empty_string_ping', 'flush', 10, 1 ); // error: HookInvalidArgs "Hook "empty_string_ping" does not accept any args, but WordPress passes an empty string to the callback and the built-in function "flush" throws on it. Please pass 0 as 4th argument"
 
 wp_schedule_single_event( 1, 'empty_string_cron' );
-// the arguments stay unknown, although do_action() passes none
+// WP-Cron passes nothing, so the arguments stay unknown although do_action() passes an empty string
 do_action( 'empty_string_cron' );
 
 add_action( 'empty_string_cron', __NAMESPACE__ . '\takes_string' );

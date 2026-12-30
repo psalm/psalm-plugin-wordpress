@@ -17,7 +17,6 @@ use Psalm\Internal\Analyzer\Statements\Expression\Fetch\ConstFetchAnalyzer;
 use Psalm\Internal\Analyzer\Statements\Expression\SimpleTypeInferer;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\StatementsSource;
-use Psalm\Type;
 use Psalm\Type\Union;
 
 /**
@@ -50,11 +49,6 @@ final class CallArgument
         // the context has the value before the assignment.
         if ($parser_param instanceof Assign || $parser_param instanceof AssignRef || $parser_param instanceof AssignOp || $parser_param instanceof PreInc || $parser_param instanceof PreDec) {
             return null;
-        }
-
-        // Psalm infers only "string". In a trait it is the class that uses it.
-        if ($parser_param instanceof PhpParser\Node\Scalar\MagicConst\Class_ && $context?->self !== null) {
-            return Type::getLiteralClassString($context->self);
         }
 
         if ($statements_source instanceof StatementsAnalyzer) {
