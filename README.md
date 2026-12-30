@@ -16,6 +16,7 @@ This [Psalm](https://psalm.dev/) plugin provides all WordPress and WP CLI stubs,
 - [x] Types for `add_filter` / `add_action`, where a callback without parameters is accepted if `accepted_args` is not passed
 - [x] Types for `wp_list_pluck` return values.
 - [x] Detection of typos in hook names, such as `save_pots` for `save_post`
+- [x] Reports REST routes without a `permission_callback`
 - [x] Taint analysis for shortcodes, escaping functions, REST requests and `$wpdb`
 - [x] Configuration options to use your own stubs
 
@@ -132,6 +133,8 @@ If a directory is provided, the plugin will search for the following files:
 * `filters.json`
 * `hooks.json`
 
+With `recursive="true"` it also searches all directories below.
+
 The plugin expects a JSON representation of the hooks as per [wp-hooks/generator](https://github.com/wp-hooks/generator). A broken file stops the run, and so does a listed file or directory that does not exist.
 
 ### Unknown hooks
@@ -195,6 +198,10 @@ Some plugins load their files with `require` or `include` and not with Composer,
 	<!-- project configuration -->
 </psalm>
 ```
+
+## REST routes
+
+`MissingPermissionCallback` reports an endpoint of `register_rest_route()` without a `permission_callback`. WordPress requires it. Without it, WordPress does not check who calls the endpoint, and only the debug mode shows a notice. Pass a callback that checks the permission, or `'__return_true'` if the endpoint is public on purpose. Psalm checks only options written as an array in the call.
 
 ## Taint analysis
 

@@ -104,12 +104,15 @@ final readonly class PluginConfig
      */
     private static function findHookFiles(string $directory, bool $is_recursive): array
     {
-        $sub_directories = $is_recursive ? glob($directory . '/*', GLOB_ONLYDIR) : [];
         $files = [];
-        foreach ([ ...($sub_directories === false ? [] : $sub_directories), $directory ] as $searched) {
-            foreach ([ 'actions', 'filters', 'hooks' ] as $name) {
-                $files[] = "$searched/$name.json";
-            }
+        $sub_directories = $is_recursive ? glob($directory . '/*', GLOB_ONLYDIR) : [];
+        foreach ($sub_directories === false ? [] : $sub_directories as $sub_directory) {
+            // a link can lead back to a directory above it: do not search below.
+            array_push($files, ...self::findHookFiles($sub_directory, ! is_link($sub_directory)));
+        }
+
+        foreach ([ 'actions', 'filters', 'hooks' ] as $name) {
+            $files[] = "$directory/$name.json";
         }
 
         return array_values(array_filter($files, is_file(...)));
