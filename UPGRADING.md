@@ -66,6 +66,16 @@ Many false positives are gone, but Psalm also knows more about your code now, so
 * **`wp_list_pluck()`** keeps the keys of the array by default, as WordPress does. If you need a `list`, call `array_values()` on the result.
 * **`Mixed*` issues** can appear on error level 1 where the plugin guessed a type before, such as the values of `wp_parse_args( $args, $defaults )` when `$args` is a plain `array`.
 * **The WordPress 7 stubs** have more exact types than the ones of WordPress 6.
+* **`UndefinedGlobalVariable` and `InvalidGlobal`** are no longer reported. WordPress includes template files from a function, so their variables and `global $post;` are fine. An undefined variable in a function is still reported. To get the two issues again, add this to `psalm.xml`:
+
+    ```xml
+    <issueHandlers>
+        <UndefinedGlobalVariable errorLevel="error" />
+        <InvalidGlobal errorLevel="error" />
+    </issueHandlers>
+    ```
+
+    If `psalm.xml` has an `<InvalidGlobal>` entry for one directory, remove it. Psalm keeps such an entry and then reports the issue everywhere else.
 
 Read the `Tainted*` issues first, they can be real vulnerabilities. To leave them for later, run Psalm with `--no-taint-analysis`.
 
