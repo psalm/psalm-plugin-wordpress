@@ -51,7 +51,7 @@ For your own functions, see [Psalm's documentation](https://psalm.dev/docs/secur
 Psalm doesn't report these dangerous cases:
 
 * `esc_sql()` without quotes around the value, and `$wpdb->prepare()` with a placeholder such as `%1$s` without quotes
-* the result of `wp_kses()`, `wp_kses_post()` or `$content` in a quoted HTML attribute
+* the result of `wp_kses()`, `wp_kses_post()` or `$content` in a quoted HTML attribute such as `title="..."`
 * user input that goes into or through another WordPress function, such as `wp_redirect()` or `apply_filters()`
 * `$request['id']`, `get_body()`, `get_file_params()` and `get_headers()` of a REST request
 * values from the database, such as `get_option()`, and `get_query_var()`

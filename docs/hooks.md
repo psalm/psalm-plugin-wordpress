@@ -29,7 +29,7 @@ Hooks of code in `<ignoreFiles>` (such as `vendor`) or `<extraFiles>` aren't fou
 
 ## Document your own hook
 
-Describe the arguments with `@param`. The first one is the filtered value:
+Describe the arguments with `@param`. The first one of a filter is the filtered value:
 
 ```php
 function shop_price_label( float $price, int $product_id ): string {
@@ -76,7 +76,7 @@ Then add the directory to `psalm.xml`:
 </pluginClass>
 ```
 
-Psalm reads `actions.json`, `filters.json` and `hooks.json` in a directory. `recursive="true"` includes only its direct subdirectories. Paths are relative to `psalm.xml`.
+Psalm reads `actions.json`, `filters.json` and `hooks.json` in a directory. `recursive="true"` also includes its direct subdirectories, but not deeper ones. Paths are relative to `psalm.xml`.
 
 The generator leaves out hooks without a docblock, and Psalm can't match names like `'order_status_' . $status` in the generated files. Write these by hand into `hooks/acme-shop/hooks.json`, with `{$name}` for the variable part:
 

@@ -59,16 +59,16 @@ One call:
 add_action( 'acme_shop_paid', 'wp_cache_flush' );
 ```
 
-The whole project or a directory, in `psalm.xml`. Only the issues of this plugin need `<PluginIssue>`:
+A directory or the whole project, in `psalm.xml`. Only the issues of this plugin need `<PluginIssue>`:
 
 ```xml
 <issueHandlers>
-	<PluginIssue name="HookNotFound" errorLevel="suppress" />
-	<InvalidGlobal>
+	<PluginIssue name="HookNotFound">
 		<errorLevel type="suppress">
-			<directory name="templates" />
+			<directory name="integrations" />
 		</errorLevel>
-	</InvalidGlobal>
+	</PluginIssue>
+	<InvalidGlobal errorLevel="suppress" />
 </issueHandlers>
 ```
 
