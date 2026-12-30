@@ -2,6 +2,8 @@
 
 namespace Psalm\WordPressPlugin;
 
+use Psalm\Config;
+
 /**
  * The stubs that the plugin loads.
  *
@@ -65,6 +67,9 @@ final class Stubs
             $directory . 'wp-cli.php',
             $directory . 'wpdb.php',
             $directory . 'overrides.php',
+            // Without the option Psalm forgets narrowed properties after a call that may write them, which a callback of
+            // a filter may do. The annotations of this file say that the call writes none.
+            ...(Config::getInstance()->remember_property_assignments_after_call ? [ $directory . 'helpers.php' ] : []),
             $directory . 'taint.php',
         ];
     }

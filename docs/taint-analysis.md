@@ -46,6 +46,31 @@ Psalm reports the callback in `add_shortcode()`, not the `return`, so a `@psalm-
 
 For your own functions, see [Psalm's documentation](https://psalm.dev/docs/security_analysis/#your-own-escaping-functions).
 
+## False reports of helper functions
+
+Psalm may mix the calls of a function of your code: what one call gets seems to come out of another one. This happens when the function calls something that may store the value, and Psalm assumes that of most WordPress functions. It also happens with every method that a child class could override, whatever it calls; `final` or `private` avoids it for a method that calls nothing that may store the value.
+
+`@psalm-taint-specialize` in the docblock of your function keeps its calls apart:
+
+```php
+/**
+ * @param string $text
+ * @return string
+ * @psalm-taint-specialize
+ */
+function shop_clean( $text ) {
+	return sanitize_text_field( wp_unslash( $text ) );
+}
+
+$search = shop_clean( (string) $_GET['search'] );
+
+include shop_clean( 'templates/list.php' ); // TaintedInclude without the annotation
+```
+
+Psalm still reports `include shop_clean( (string) $_GET['template'] )`.
+
+Don't use it when one call stores the value and another one returns it, for example with `update_option()` and `get_option()`. Psalm would then miss real issues.
+
 ## Limits
 
 Psalm doesn't report these dangerous cases:
