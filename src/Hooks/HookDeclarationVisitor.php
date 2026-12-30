@@ -170,6 +170,8 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         $is_deprecated = str_contains($function, '_deprecated');
         $types = $kind === null ? [] : $this->getArgumentTypes($node, $args_position, $name_param === 'hook');
         $has_unknown_args = $types === null;
+        // WP-Cron and Action Scheduler call do_action_ref_array(), which passes nothing for an empty array.
+        $passes_nothing = $kind !== null && $name_param === 'hook' && $types === [];
         if ($kind !== null && $doc !== null) {
             // quick and dirty.
             $is_deprecated = $is_deprecated || preg_match('/\* *@deprecated/', $doc->getText()) === 1;
@@ -178,7 +180,7 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
             $types = array_pad($doc_types, count($types ?? []), Type::getMixed());
         }
 
-        HookRegistry::register($hook_name, $kind, $types ?? [], $is_deprecated, $has_unknown_args, self::passesReferences($node, $args_position, $kind));
+        HookRegistry::register($hook_name, $kind, $types ?? [], $is_deprecated, $has_unknown_args, self::passesReferences($node, $args_position, $kind), $passes_nothing);
 
         return null;
     }

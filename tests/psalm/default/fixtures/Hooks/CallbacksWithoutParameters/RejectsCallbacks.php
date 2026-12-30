@@ -3,9 +3,9 @@
 // requires a param on a hook without args
 do_action( 'np_invalid_one' );
 
-function np_invalid_one( string $a ): void {}
+function np_invalid_one( int $a ): void {}
 
-add_action( 'np_invalid_one', 'np_invalid_one' ); // error: InvalidArgument "expects callable[impure](), but"
+add_action( 'np_invalid_one', 'np_invalid_one' ); // error: InvalidScalarArgument "Argument 2 of add_action expects callable[impure](string), but callable[impure](int):void provided"
 
 // requires more params than it gets
 /** @param string $content The content. */
@@ -33,9 +33,9 @@ do_action( 'np_invalid_builtin' );
 
 add_action( 'np_invalid_builtin', 'flush' ); // error: HookInvalidArgs "throws on it"
 
-// explicit accepted_args on a hook without args
+// no argument at all with accepted_args 0
 do_action( 'np_invalid_explicit_none' );
 
-function np_invalid_explicit_none(): void {}
+function np_invalid_explicit_none( string $a ): void {}
 
-add_action( 'np_invalid_explicit_none', 'np_invalid_explicit_none', 10, 1 ); // error: InvalidArgument "Argument 4 of add_action expects 0"
+add_action( 'np_invalid_explicit_none', 'np_invalid_explicit_none', 10, 0 ); // error: InvalidArgument "Argument 2 of add_action expects callable[impure](), but callable[impure](string):void provided"

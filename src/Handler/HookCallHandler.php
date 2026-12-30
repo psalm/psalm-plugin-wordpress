@@ -5,6 +5,7 @@ namespace Psalm\WordPressPlugin\Handler;
 use PhpParser;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
+use Psalm\Codebase;
 use Psalm\CodeLocation;
 use Psalm\Issue\PluginIssue;
 use Psalm\IssueBuffer;
@@ -26,6 +27,7 @@ use Psalm\WordPressPlugin\Hooks\HookCallback;
 use Psalm\WordPressPlugin\Hooks\HookKind;
 use Psalm\WordPressPlugin\Hooks\HookName;
 use Psalm\WordPressPlugin\Hooks\HookRegistry;
+use Psalm\WordPressPlugin\Hooks\UnknownClassFinder;
 use Psalm\WordPressPlugin\Issue\DeprecatedHook;
 use Psalm\WordPressPlugin\Issue\HookInvalidArgs;
 use Psalm\WordPressPlugin\Issue\HookNotFound;
@@ -134,7 +136,9 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
         $function_id = $event->getFunctionId();
         $kind = str_contains($function_id, 'action') ? HookKind::Action : HookKind::Filter;
         $is_invocation = in_array($function_id, [ 'do_action', 'apply_filters' ], true);
-        $hook = self::findHook($event, $name, $hook_name, $kind, $is_invocation);
+        // add_action() and the like only call their filter function: they work with a hook of either kind.
+        $is_alias = ! $is_invocation && ! str_starts_with($function_id, 'did_');
+        $hook = self::findHook($event, $name, $hook_name, $kind, $is_invocation, $is_alias);
 
         return match (true) {
             $hook === null => null,
@@ -170,9 +174,9 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
     }
 
     /**
-     * Finds the hook of a call. Reports a likely typo, a deprecated hook, and one of the other kind.
+     * Finds the hook of a call. Reports a likely typo, a deprecated hook, and one of the other kind where it matters.
      */
-    private static function findHook(FunctionParamsProviderEvent $event, Expr $name, string $hook_name, HookKind $kind, bool $is_invocation): ?Hook
+    private static function findHook(FunctionParamsProviderEvent $event, Expr $name, string $hook_name, HookKind $kind, bool $is_invocation, bool $is_alias): ?Hook
     {
         $statements_source = $event->getStatementsSource();
         $code_location = $event->getCodeLocation();
@@ -192,7 +196,9 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
                 $statements_source->getFQCLN(),
             );
             $similar_name = $collected_name === null ? null : HookRegistry::findSimilar($hook_name, $kind);
-            if ($similar_name !== null || ($collected_name !== null && self::$reportAllUnknownHooks)) {
+            // a dynamic name of the other kind exists too, but does not say which callbacks fit.
+            $other_kind = $kind === HookKind::Action ? HookKind::Filter : HookKind::Action;
+            if ($similar_name !== null || ($collected_name !== null && self::$reportAllUnknownHooks && (! $is_alias || HookRegistry::find($hook_name, $other_kind) === null))) {
                 $suggestion = $similar_name === null ? '' : '. Did you mean "' . $similar_name . '"?';
                 self::report($statements_source, new HookNotFound('Hook "' . $hook_name . '" not found' . $suggestion, $code_location));
             }
@@ -200,7 +206,7 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
             return null;
         }
 
-        if ($hook->kind !== $kind) {
+        if ($hook->kind !== $kind && ! $is_alias) {
             if ($code_location) {
                 $mismatch = $kind === HookKind::Action ? 'a filter not an action' : 'an action not a filter';
                 self::report($statements_source, new HookNotFound('Hook "' . $hook_name . '" is ' . $mismatch, $code_location));
@@ -213,7 +219,9 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
             self::report($statements_source, new DeprecatedHook('Hook "' . $hook_name . '" is deprecated', $code_location));
         }
 
-        return $hook;
+        // only a "_deprecated_hook" call names it: nothing is known about its callbacks. A dynamic name of the other
+        // kind can be another hook: the callback is not checked either.
+        return $hook->kind === null || ($hook->kind !== $kind && str_contains($hook_name, '{$')) ? null : $hook;
     }
 
     /**
@@ -279,6 +287,13 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
             default => null,
         };
 
+        $get_type = static fn(Expr $expr): ?Union => CallArgument::getType($expr, $event->getContext(), $statements_source);
+        $codebase = $statements_source->getCodebase();
+        $storage = $callback === null ? null : HookCallback::getStorage($callback, $get_type, $statements_source);
+        $declared = $storage->params ?? [];
+        $last = $declared === [] ? null : $declared[count($declared) - 1];
+        $variadic = $last?->is_variadic ? $last : null;
+
         // we must slice, to get the number of params matching the number of args, so it will report an error if the number is wrong.
         $hook_types = array_slice($hook->types, 0, $num_args);
         $has_all_params = count($hook_types) === $num_args;
@@ -286,15 +301,25 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
             $num_args = null;
         }
 
+        $closure_params = $callback instanceof PhpParser\Node\FunctionLike ? $callback->getParams() : [];
+        foreach ($hook_types as $i => $type) {
+            // a closure param without a native type has nothing to compare: it takes the type of the hook.
+            if (isset($closure_params[$i]) && $closure_params[$i]->type === null) {
+                continue;
+            }
+
+            $param = $declared[$i] ?? $variadic;
+            $hook_types[$i] = self::getExpectedType($type, $param?->type, $param?->signature_type, $codebase);
+        }
+
         // all args that go above the minimum invoke args must be optional.
         $hook_params = self::getHookParams($hook_types, min($num_args ?? 0, $hook->minimumInvokeArgs ?? 0), $hook->passesReferences);
 
-        $get_type = static fn(Expr $expr): ?Union => CallArgument::getType($expr, $event->getContext(), $statements_source);
+        // an action without args passes an empty string, but WP-Cron passes nothing.
+        $passes_empty_string = $is_action && $max_params === 0 && $num_args !== null && $num_args > 0 && ! $hook->passesNothing;
 
-        // the default is 1 accepted arg, but this hook does not have any: WordPress passes an empty string to the callback,
-        // which user functions ignore, but built-in ones don't.
-        // if accepted args are provided psalm will report an InvalidArgument error by default already.
-        if ($is_action && $max_params === 0 && $num_args !== null && $accepted_args === null && $callback !== null && $code_location) {
+        // user functions without params ignore it, but built-in ones don't.
+        if ($passes_empty_string && $callback !== null && $code_location) {
             $built_in = HookCallback::getBuiltInWithoutParams($callback, $get_type);
             if ($built_in !== null) {
                 self::report($statements_source, new HookInvalidArgs(
@@ -312,12 +337,13 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
             // technically 0 is allowed for add_filter, however it doesn't make sense since any previously filtered values would not be used and this is the wrong way to use a filter.
             $min_args = 1;
             // add_filter callback must return the same type as the first documented parameter (2nd arg).
-            $return_type = $hook->types[0] ?? Type::getMixed();
+            $hook_return_type = $hook->types[0] ?? Type::getMixed();
+            $return_type = self::getExpectedType($hook_return_type, $storage?->return_type, $storage?->signature_return_type, $codebase);
 
             // for bool we can use 0, so "__return_true" and "__return_false" can be used without error, as for bool only (!) filters the previous value doesn't matter
             // allow this for "mixed" too, since it could be bool and we don't want to force types on badly/non-documented filters
             // same for single int type, where any previously filtered in values are often irrelevant.
-            if ($return_type->isBool() || $return_type->isMixed() || $return_type->isInt()) {
+            if ($hook_return_type->isBool() || $hook_return_type->isMixed() || $hook_return_type->isInt()) {
                 $min_args = 0;
             }
         }
@@ -332,16 +358,30 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
                 $callable_types[] = new TCallable([ ...$hook_params, ...$other_params ], $return_type);
             }
         } else {
-            $args_type = $max_params === 0 || $min_args >= $max_params ? Type::getInt(false, $max_params) : new Union([ new TIntRange($min_args, $max_params) ]);
+            // more than the hook has is fine: WordPress passes what exists.
+            $args_type = new Union([ new TIntRange($min_args, null) ]);
             $callable_types = [ new TCallable($hook_params, $return_type) ];
         }
 
-        if ($num_args !== null && $accepted_args === null) {
+        if ($passes_empty_string) {
+            // the callback has to take the empty string, or require nothing.
+            $first_param = $declared[0] ?? null;
+            $string_type = self::getExpectedType(Type::getString(), $first_param?->type, $first_param?->signature_type, $codebase);
+            $string_callable = new TCallable(self::getHookParams([ $string_type ], 1), $return_type);
+            $callable_types = match (true) {
+                // a closure param with a default would become a "string", and Psalm would report the checks of its value.
+                $callback instanceof PhpParser\Node\FunctionLike && isset($callback->getParams()[0]->default) => $callable_types,
+                // a union loses the signature in the messages, so only use it without the one of the callback.
+                $storage === null => [ ...$callable_types, $string_callable ],
+                isset($declared[0]) && ! $declared[0]->is_optional && ! $declared[0]->is_variadic => [ $string_callable ],
+                default => $callable_types,
+            };
+        } elseif ($num_args !== null && ($accepted_args === null || $num_args > $max_params)) {
             // WordPress passes 1 arg by default, which a callback without params ignores.
             $takes_no_params = match (true) {
                 $hook_params === [] => true,
                 $callback === null => null,
-                default => HookCallback::takesNoParams($callback, $get_type, $statements_source),
+                default => HookCallback::takesNoParams($callback, $storage, $get_type),
             };
 
             if ($takes_no_params !== false) {
@@ -359,6 +399,23 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
             new FunctionLikeParameter('priority', false, Type::getInt()),
             new FunctionLikeParameter('accepted_args', false, $args_type),
         ];
+    }
+
+    /**
+     * The type to expect from a callback. A docblock can name a class that does not exist, such as "WP_User" in a
+     * namespace: Psalm reports the docblock, and the callback does not fail for it. A native type would.
+     *
+     * @param Union $type of the hook, whose docblock can have the same mistake
+     * @param ?Union $declared the type of the callback at this position
+     * @param ?Union $native the one that PHP checks there
+     */
+    private static function getExpectedType(Union $type, ?Union $declared, ?Union $native, Codebase $codebase): Union
+    {
+        $is_broken = UnknownClassFinder::find($type, $codebase)
+            || ($declared !== null && UnknownClassFinder::find($declared, $codebase)
+                && ($native === null || ! UnknownClassFinder::find($native, $codebase)));
+
+        return $is_broken ? Type::getMixed() : $type;
     }
 
     /**

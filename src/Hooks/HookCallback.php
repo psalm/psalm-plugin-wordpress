@@ -12,6 +12,8 @@ use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Scalar\String_;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\StatementsSource;
+use Psalm\Storage\FunctionLikeStorage;
+use Psalm\Type\Atomic;
 use Psalm\Type\Atomic\TCallable;
 use Psalm\Type\Atomic\TClosure;
 use Psalm\Type\Atomic\TLiteralString;
@@ -27,9 +29,54 @@ final class HookCallback
 {
     /**
      * @param \Closure(Expr): ?Union $get_type
+     * @return ?FunctionLikeStorage of a string, [ $object, 'method' ] or invokable callback, null if it can't be resolved
+     */
+    public static function getStorage(Expr $callback, \Closure $get_type, StatementsSource $source): ?FunctionLikeStorage
+    {
+        if ($callback instanceof Array_) {
+            if (count($callback->items) !== 2) {
+                return null;
+            }
+
+            [ $object, $method ] = $callback->items;
+            $atomic = self::getSingleAtomic($get_type($object->value));
+            if (! ($atomic instanceof TNamedObject || $atomic instanceof TLiteralString) || ! $method->value instanceof String_) {
+                return null;
+            }
+
+            $function_id = $atomic->value . '::' . $method->value->value;
+        } else {
+            $atomic = self::getSingleAtomic($get_type($callback));
+            $function_id = match (true) {
+                // a closure is a TNamedObject too, but its type has the signature.
+                $atomic instanceof TClosure => '',
+                $atomic instanceof TNamedObject => $atomic->value . '::__invoke',
+                // Psalm loads the storage of a built-in function only once it meets a call: the result would depend on
+                // the order of the files.
+                $atomic instanceof TLiteralString && self::getBuiltInFunction($atomic->value) === null => $atomic->value,
+                default => '',
+            };
+        }
+
+        // taken before narrowing: the method is only public on the interface
+        $codebase = $source->getCodebase();
+        if ($function_id === '' || ! $source instanceof StatementsAnalyzer) {
+            return null;
+        }
+
+        try {
+            return $codebase->getFunctionLikeStorage($source, $function_id);
+        } catch (\UnexpectedValueException $e) {
+            return null;
+        }
+    }
+
+    /**
+     * @param ?FunctionLikeStorage $storage from getStorage()
+     * @param \Closure(Expr): ?Union $get_type
      * @return ?bool null if the callback can't be resolved
      */
-    public static function takesNoParams(Expr $callback, \Closure $get_type, StatementsSource $source): ?bool
+    public static function takesNoParams(Expr $callback, ?FunctionLikeStorage $storage, \Closure $get_type): ?bool
     {
         // Psalm already accepts closures which declare fewer params than they get
         if (
@@ -40,28 +87,7 @@ final class HookCallback
             return false;
         }
 
-        if ($callback instanceof Array_ && count($callback->items) === 2) {
-            [ $object, $method ] = $callback->items;
-
-            $type = $get_type($object->value);
-            if (! $type || count($type->getAtomicTypes()) !== 1 || ! $method->value instanceof String_) {
-                return null;
-            }
-
-            $atomic = $type->getSingleAtomic();
-            if ($atomic instanceof TNamedObject || $atomic instanceof TLiteralString) {
-                return self::declaresNoParams($atomic->value . '::' . $method->value->value, $source);
-            }
-
-            return null;
-        }
-
-        $type = $get_type($callback);
-        if (! $type || count($type->getAtomicTypes()) !== 1) {
-            return null;
-        }
-
-        $atomic = $type->getSingleAtomic();
+        $atomic = self::getSingleAtomic($get_type($callback));
         if ($atomic instanceof TClosure) {
             return false;
         }
@@ -70,20 +96,12 @@ final class HookCallback
             return $atomic->params === null ? null : $atomic->params === [];
         }
 
-        if ($atomic instanceof TNamedObject) {
-            return self::declaresNoParams($atomic->value . '::__invoke', $source);
+        // passing arguments to a built-in function which doesn't take them throws an ArgumentCountError
+        if ($atomic instanceof TLiteralString && self::getBuiltInFunction($atomic->value) !== null) {
+            return false;
         }
 
-        if ($atomic instanceof TLiteralString) {
-            // passing arguments to a built-in function which doesn't take them throws an ArgumentCountError
-            if (self::getBuiltInFunction($atomic->value) !== null) {
-                return false;
-            }
-
-            return self::declaresNoParams($atomic->value, $source);
-        }
-
-        return null;
+        return $storage === null ? null : $storage->params === [];
     }
 
     /**
@@ -114,18 +132,8 @@ final class HookCallback
         return $function->isInternal() ? $function : null;
     }
 
-    private static function declaresNoParams(string $function_id, StatementsSource $source): ?bool
+    private static function getSingleAtomic(?Union $type): ?Atomic
     {
-        // taken before narrowing: the method is only public on the interface
-        $codebase = $source->getCodebase();
-        if ($function_id === '' || ! $source instanceof StatementsAnalyzer) {
-            return null;
-        }
-
-        try {
-            return $codebase->getFunctionLikeStorage($source, $function_id)->params === [];
-        } catch (\UnexpectedValueException $e) {
-            return null;
-        }
+        return $type !== null && count($type->getAtomicTypes()) === 1 ? $type->getSingleAtomic() : null;
     }
 }

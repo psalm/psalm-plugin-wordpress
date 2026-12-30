@@ -6,7 +6,7 @@ These issues come from this plugin. Psalm reports them at every error level, exc
 | --- | --- |
 | [`DeprecatedHook`](DeprecatedHook.md) | The hook is deprecated, a later version can remove it. |
 | [`HookInvalidArgs`](HookInvalidArgs.md) | WordPress passes an argument to a PHP function that takes none. |
-| [`HookNotFound`](HookNotFound.md) | The name of the hook has a typo, or an action is used as a filter or the other way around. |
+| [`HookNotFound`](HookNotFound.md) | The name of the hook has a typo, or `do_action()`, `apply_filters()`, `did_action()` or `did_filter()` uses a hook of the other kind. |
 | [`MissingPermissionCallback`](MissingPermissionCallback.md) | Everybody can call the REST route. |
 | [`PrivateWordPressFunction`](PrivateWordPressFunction.md) | Only WordPress itself should call the function. |
 
