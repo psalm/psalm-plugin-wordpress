@@ -52,9 +52,11 @@ final class HookFile
             // documents these, but the callback gets the elements of the first one.
             $has_unknown_args = str_ends_with($hook['type'], '_reference') && $hook['args'] !== 1;
             $types = $has_unknown_args ? [] : self::getArgumentTypes($hook['doc']['tags'], $hook['args']);
+            // the filters of the core pass only references to $this, which do not reach the callback.
+            $passes_references = $hook['type'] === 'action_reference';
 
             foreach ([ $hook['name'], ...$hook['aliases'] ?? [] ] as $name) {
-                HookRegistry::register($name, $kind, $types, $is_deprecated, $has_unknown_args);
+                HookRegistry::register($name, $kind, $types, $is_deprecated, $has_unknown_args, $passes_references);
             }
         }
     }

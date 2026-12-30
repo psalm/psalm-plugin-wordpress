@@ -282,7 +282,7 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
         }
 
         // all args that go above the minimum invoke args must be optional.
-        $hook_params = self::getHookParams($hook_types, min($num_args ?? 0, $hook->minimumInvokeArgs ?? 0));
+        $hook_params = self::getHookParams($hook_types, min($num_args ?? 0, $hook->minimumInvokeArgs ?? 0), $hook->passesReferences);
 
         $get_type = static fn(Expr $expr): ?Union => CallArgument::getType($expr, $event->getContext(), $statements_source);
 
@@ -360,11 +360,11 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
      * @param list<Union> $types
      * @return list<FunctionLikeParameter>
      */
-    private static function getHookParams(array $types, int $required_count): array
+    private static function getHookParams(array $types, int $required_count, bool $by_ref = false): array
     {
         $params = [];
         foreach ($types as $i => $type) {
-            $params[] = new FunctionLikeParameter('param', false, $type, null, null, null, $i >= $required_count);
+            $params[] = new FunctionLikeParameter('param', $by_ref, $type, null, null, null, $i >= $required_count);
         }
 
         return $params;

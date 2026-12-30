@@ -63,8 +63,9 @@ final class HookRegistry
      * @param ?HookKind $kind null if the declaration says only that the hook is deprecated
      * @param array<int<0, max>, Union> $types
      * @param bool $has_unknown_args whether there may be other arguments than $types
+     * @param bool $passes_references whether a callback can take some argument by reference
      */
-    public static function register(string $hook_name, ?HookKind $kind, array $types, bool $is_deprecated, bool $has_unknown_args = false): void
+    public static function register(string $hook_name, ?HookKind $kind, array $types, bool $is_deprecated, bool $has_unknown_args = false, bool $passes_references = false): void
     {
         // patterns like "{$group}/{$event}" or "{$__CLASS__}_init" match unrelated hooks.
         if (str_contains($hook_name, '{$__') || preg_match('/\w/', HookName::replaceVariables($hook_name, '')) !== 1) {
@@ -80,7 +81,7 @@ final class HookRegistry
 
         // calls to "_deprecated_hook" say nothing else about the hook.
         if ($known !== null && $kind === null) {
-            self::$hooks[$hook_name] = new Hook($known->kind, $known->types, $known->isDeprecated || $is_deprecated, $known->minimumInvokeArgs);
+            self::$hooks[$hook_name] = new Hook($known->kind, $known->types, $known->isDeprecated || $is_deprecated, $known->minimumInvokeArgs, $known->passesReferences);
 
             return;
         }
@@ -116,6 +117,7 @@ final class HookRegistry
 
             // if it's deprecated anywhere, keep it deprecated.
             $is_deprecated = $known->isDeprecated || $is_deprecated;
+            $passes_references = $known->passesReferences || $passes_references;
         }
 
         // if there are keys missing, e.g. due to an invalid docblock, we need to set them to mixed.
@@ -124,7 +126,7 @@ final class HookRegistry
             ksort($types);
         }
 
-        self::$hooks[$hook_name] = new Hook($kind, array_values($types), $is_deprecated, $minimum_invoke_args);
+        self::$hooks[$hook_name] = new Hook($kind, array_values($types), $is_deprecated, $minimum_invoke_args, $passes_references);
     }
 
     /**
