@@ -12,27 +12,27 @@
   <a href="https://github.com/psalm/psalm-plugin-wordpress/actions/workflows/ci.yml?query=branch%3Amaster"><img src="https://github.com/psalm/psalm-plugin-wordpress/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI"></a>
 </p>
 
-[Psalm](https://psalm.dev/) finds bugs and vulnerabilities in PHP code without running it. This plugin teaches Psalm the types and hooks of WordPress, and where user input is dangerous. You see mistakes like these before the code runs on a site:
+[Psalm](https://psalm.dev/) finds bugs and vulnerabilities in PHP code without running it. This plugin teaches Psalm the types and hooks of WordPress, and where user input is dangerous. You see mistakes like these before the code runs on a site. The comment above each call is what Psalm reports:
 
 ```php
 // HookNotFound: Hook "save_posts" not found. Did you mean "save_post"?
-add_action( 'save_posts', 'wp_cache_flush' );
+add_action( 'save_posts', 'wp_cache_flush' ); // WordPress never calls this
 
 // TaintedHtml: Detected tainted HTML (CWE-79)
-add_shortcode( 'price', 'acme_price' );
+add_shortcode( 'shop_button', function ( $atts ) {
+    $atts = shortcode_atts( [ 'label' => 'Buy' ], $atts );
+    return '<button>' . $atts['label'] . '</button>'; // XSS: needs esc_html()
+} );
 
-function acme_price( array $atts ): string {
-	return '<span>' . $atts['currency'] . '</span>';
-}
-
-// MissingPermissionCallback: The REST endpoint has no "permission_callback", so WordPress does not check who calls it.
-register_rest_route( 'acme/v1', '/orders', array(
-	'methods'  => 'DELETE',
-	'callback' => 'acme_delete_orders',
-) );
+// MissingPermissionCallback: The REST endpoint has no "permission_callback",
+// so WordPress does not check who calls it.
+register_rest_route( 'shop/v1', '/cache', [
+    'methods'  => 'DELETE',
+    'callback' => 'wp_cache_flush', // any visitor can flush the cache
+] );
 ```
 
-`TaintedHtml` is an XSS vulnerability: the author of a post chooses `currency`, and the shortcode doesn't escape it.
+`label` is user input: the author of a post writes it, as in `[shop_button label="..."]`.
 
 ## Installation
 
@@ -54,17 +54,17 @@ Save this as `psalm.xml`. [`errorLevel`](https://psalm.dev/docs/running_psalm/er
 ```xml
 <?xml version="1.0"?>
 <psalm errorLevel="4" xmlns="https://getpsalm.org/schema/config">
-	<projectFiles>
-		<directory name="." />
-		<ignoreFiles allowMissingFiles="true">
-			<directory name="node_modules" />
-			<directory name="tools/psalm" />
-			<directory name="vendor" />
-		</ignoreFiles>
-	</projectFiles>
-	<plugins>
-		<pluginClass class="Psalm\WordPressPlugin\Plugin" />
-	</plugins>
+    <projectFiles>
+        <directory name="." />
+        <ignoreFiles allowMissingFiles="true">
+            <directory name="node_modules" />
+            <directory name="tools/psalm" />
+            <directory name="vendor" />
+        </ignoreFiles>
+    </projectFiles>
+    <plugins>
+        <pluginClass class="Psalm\WordPressPlugin\Plugin" />
+    </plugins>
 </psalm>
 ```
 
@@ -75,6 +75,7 @@ Run Psalm. If your plugin has a `composer.json`, run `composer install` first:
 ```
 
 * Add `tools/psalm/vendor` to `.gitignore` and commit the other new files.
+* If your tests use PHPUnit 11 or older, run `composer require --working-dir=tools/psalm -W "psalm/plugin-phpunit:0.22.2 as 1.3.6"`. Otherwise Psalm checks them as tests for PHPUnit 12 and reports correct tags, such as `@dataProvider`.
 * If Psalm reports your own functions or constants as undefined, see [Plugins without Composer autoloading](docs/configuration.md#plugins-without-composer-autoloading). For `WP_UnitTestCase`, see [WordPress test library](docs/configuration.md#wordpress-test-library).
 * To upgrade from `humanmade/psalm-plugin-wordpress`, follow [UPGRADING.md](UPGRADING.md) instead.
 
