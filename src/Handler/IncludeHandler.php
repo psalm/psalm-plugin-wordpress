@@ -18,7 +18,7 @@ final class IncludeHandler implements BeforeAddIssueInterface
     private const LITERAL_PATH = <<<'REGEXP'
         ~^(?:include|require)(?:_once)?[\s(]*
         (?:(?:[\w\\:]+|\\?plugin_dir_path\(\s*__FILE__\s*\))\s*\.\s*)+
-        ['"](?!.*\.\.)[^'"$]+\.php['"][\s)]*$~xi
+        ['"](?!.*\.\.)[\w./ -]+\.php['"][\s)]*$~xi
         REGEXP;
 
     #[\Override]
