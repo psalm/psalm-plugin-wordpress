@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # The "Installation" section of README.md, with the package as Composer ships this checkout (uncommitted changes of
-# tracked files included), in an empty directory and in a project with PHPUnit 9, which also runs the PHPUnit command
-# of docs/configuration.md:
+# tracked files included), in an empty directory and in a project with a test for PHPUnit 9:
 #   tests/installation/run
 set -euo pipefail
 
@@ -64,9 +63,6 @@ JSON
     done
 
     if [ "$project" = phpunit-9 ]; then
-        command=$(grep -oE '`composer require [^`]*psalm/plugin-phpunit:[^`]*`' "$root/docs/configuration.md" |
-            tr -d '`') || fail 'docs/configuration.md does not say what to do with an old PHPUnit'
-        output=$(bash -e -c "$command" 2>&1) || fail 'the PHPUnit plugin for old versions was not installed'
         cat >SumTest.php <<'PHP'
 <?php
 

@@ -92,10 +92,10 @@ Constants of WordPress such as `ABSPATH`, `WP_CONTENT_DIR` and `WP_DEBUG` are al
 
 ## Tests
 
-To analyze your tests, remove `<directory name="tests" />` from `<ignoreFiles>` in `psalm.xml`. For `WP_UnitTestCase`, install its types, unless the `autoloader` of your `psalm.xml` loads the test library:
+To analyze your tests, remove their directories from `<ignoreFiles>` in `psalm.xml`. For `WP_UnitTestCase`, install its types, unless the `autoloader` of your `psalm.xml` loads the test library:
 
 ```shell
 composer require --working-dir=tools/psalm -W php-stubs/wordpress-tests-stubs:^7.2 yoast/phpunit-polyfills
 ```
 
-If your tests use PHPUnit 11 or older, run `composer require --working-dir=tools/psalm -W "psalm/plugin-phpunit:0.22.2 as 1.3.6"`. Otherwise Psalm checks them as tests for PHPUnit 12: it reports correct tags, such as `@dataProvider`, and can even crash.
+If Psalm crashes on tests for PHPUnit 11 or older, or reports correct tags such as `@dataProvider`, update `psalm/plugin-phpunit` to 1.7.1 or newer: `composer update --working-dir=tools/psalm -W`.

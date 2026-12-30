@@ -77,7 +77,7 @@ Save this as `psalm.xml`. [`errorLevel`](https://psalm.dev/docs/running_psalm/er
 </psalm>
 ```
 
-WordPress code often loads its files with `require`, so `allFunctionsGlobal` and `allConstantsGlobal` make your functions and constants known in every file. The options set to `false` turn off checks that report a lot of correct WordPress code: unused code (WordPress often calls it by name), methods without `#[\Override]`, and calculations that mix types such as `int` and `float`; `findUnusedCode` is worth turning on later, as it also finds unused variables. Tests need [more setup](docs/configuration.md#tests), so also ignore all test directories outside of the root `tests`: with PHPUnit 11 or older, Psalm can even crash on them.
+WordPress code often loads its files with `require`, so `allFunctionsGlobal` and `allConstantsGlobal` make your functions and constants known in every file. The options set to `false` turn off checks that report a lot of correct WordPress code: unused code (WordPress often calls it by name), methods without `#[\Override]`, and calculations that mix types such as `int` and `float`; `findUnusedCode` is worth turning on later, as it also finds unused variables. Tests need [more setup](docs/configuration.md#tests), so ignore your other test directories too.
 
 Run Psalm. If your plugin has a `composer.json`, run `composer install` first:
 
