@@ -11,6 +11,7 @@ use Psalm\WordPressPlugin\Handler\HookCollector;
 use Psalm\WordPressPlugin\Handler\ListPluckHandler;
 use Psalm\WordPressPlugin\Handler\ParseArgsHandler;
 use Psalm\WordPressPlugin\Handler\ParseUrlHandler;
+use Psalm\WordPressPlugin\Handler\PathConstantHandler;
 use Psalm\WordPressPlugin\Handler\ShortcodeTaintHandler;
 use Psalm\WordPressPlugin\Handler\StubDocblockHandler;
 use Psalm\WordPressPlugin\Handler\WpdbHandler;
@@ -32,6 +33,7 @@ final class Plugin implements PluginEntryPointInterface
         CoreIncludeHandler::class,
         ListPluckHandler::class,
         ParseArgsHandler::class,
+        PathConstantHandler::class,
         ShortcodeTaintHandler::class,
         StubDocblockHandler::class,
         WpdbHandler::class,
@@ -58,6 +60,7 @@ final class Plugin implements PluginEntryPointInterface
 
             StubDocblockHandler::$stubFiles = array_fill_keys($vendor_stubs, true);
             Config::getInstance()->globals += Stubs::GLOBALS;
+            PathConstantHandler::initialize(Config::getInstance());
         }
 
         HookRegistry::reset();

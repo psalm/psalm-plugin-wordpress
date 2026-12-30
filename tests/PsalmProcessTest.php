@@ -66,6 +66,55 @@ final class PsalmProcessTest extends TestCase
     }
 
     #[Test]
+    public function include_through_a_constant_of_any_file_is_followed(): void
+    {
+        $this->write('src/a_include.php', "<?php\nrequire SHOP_DIR . 'part.inc';\necho shop_name();\n");
+        $this->write('src/b_missing.php', "<?php\nrequire SHOP_DIR . 'gone.php';\n");
+        $this->write('src/part.inc', "<?php\nfunction shop_name(): string { return 'shop'; }\n");
+        $this->write('src/plugin.php', "<?php\ndefine( 'SHOP_DIR', plugin_dir_path( __FILE__ ) );\n");
+
+        $expected = ['b_missing.php: MissingFile: Cannot find file ' . realpath($this->dir) . '/src/gone.php to include'];
+        self::assertSame($expected, $this->runPsalm(1));
+        self::assertSame($expected, $this->runPsalm(3));
+        self::assertSame([], $this->runPsalm(1, files: ["$this->dir/src/a_include.php"]));
+
+        $issues = $this->runPsalm(1, pluginConfig: '<useDefaultStubs value="false" />');
+        self::assertCount(2, preg_grep('/: UnresolvableInclude: /', $issues) ?: [], implode("\n", $issues));
+    }
+
+    #[Test]
+    public function autoloader_can_define_the_path_constants_first(): void
+    {
+        $this->write('bootstrap.php', "<?php\ndefine( 'SHOP_DIR', __DIR__ . '/moved/' );\ndefine( 'SHOP_LOG_DIR', false );\nfunction shop_boot(): void {}\n");
+        $this->write('src/plugin.php', <<<'EOD'
+            <?php
+            if ( ! defined( 'SHOP_DIR' ) ) { define( 'SHOP_DIR', plugin_dir_path( __FILE__ ) ); }
+            define( 'SHOP_INC', plugin_dir_path( __FILE__ ) . 'inc/' );
+            shop_boot();
+            EOD);
+        $this->write('src/uses.php', "<?php\nrequire SHOP_DIR . 'gone.php';\nrequire SHOP_INC . 'gone.php';\n");
+
+        // the bootstrap turned this one off
+        $this->write('src/flag.php', <<<'EOD'
+            <?php
+            function shop_logs(): bool {
+                require_once __DIR__ . '/log.php';
+                return SHOP_LOG_DIR === false;
+            }
+            EOD);
+        $this->write('src/log.php', "<?php\nif ( ! defined( 'SHOP_LOG_DIR' ) ) { define( 'SHOP_LOG_DIR', plugin_dir_path( __FILE__ ) ); }\n");
+
+        $dir = (string) realpath($this->dir);
+        $expected = [
+            "uses.php: MissingFile: Cannot find file $dir/moved/gone.php to include",
+            "uses.php: MissingFile: Cannot find file $dir/src/inc/gone.php to include",
+        ];
+        $both_names = '<pluginClass class="PsalmWordPress\Plugin" /><pluginClass class="Psalm\WordPressPlugin\Plugin" />';
+        self::assertSame($expected, $this->runPsalm(1, autoloader: "$this->dir/bootstrap.php"));
+        self::assertSame($expected, $this->runPsalm(1, plugins: $both_names, autoloader: "$this->dir/bootstrap.php"));
+    }
+
+    #[Test]
     public function broken_docblock_in_another_stub_is_reported(): void
     {
         $this->write('custom_stubs.php', "<?php\n/** @return array{ */\nfunction broken_docblock() {\n    return [];\n}\n");
@@ -167,8 +216,9 @@ final class PsalmProcessTest extends TestCase
     }
 
     /**
-     * Analyzes the src directory with the plugin.
+     * Analyzes the src directory with the plugin, or only some files.
      *
+     * @param list<string> $files
      * @return list<string> the issues as "file: type: message", sorted
      */
     private function runPsalm(
@@ -176,7 +226,10 @@ final class PsalmProcessTest extends TestCase
         ?string $stubFile = null,
         string $pluginConfig = '',
         ?string $plugins = null,
+        ?string $autoloader = null,
+        array $files = [],
     ): array {
+        $autoloader = $autoloader === null ? '' : "autoloader=\"$autoloader\"";
         $stubs = $stubFile === null ? '' : "<stubs><file name=\"$stubFile\" /></stubs>";
         $plugins ??= sprintf('<pluginClass class="%s">%s</pluginClass>', Plugin::class, $pluginConfig);
         if (!is_file("$this->dir/src/empty.php")) {
@@ -185,7 +238,7 @@ final class PsalmProcessTest extends TestCase
 
         $this->write('psalm.xml', <<<EOD
             <?xml version="1.0"?>
-            <psalm xmlns="https://getpsalm.org/schema/config" resolveFromConfigFile="false">
+            <psalm xmlns="https://getpsalm.org/schema/config" resolveFromConfigFile="false" $autoloader>
                 <projectFiles>
                     <directory name="$this->dir/src" />
                 </projectFiles>
@@ -198,7 +251,7 @@ final class PsalmProcessTest extends TestCase
 
         $root = dirname(__DIR__);
         $process = proc_open(
-            [PHP_BINARY, $root . '/vendor/bin/psalm', '-c', $this->dir . '/psalm.xml', '--no-cache', '--no-progress', '--output-format=json', '--threads=' . $threads],
+            [PHP_BINARY, $root . '/vendor/bin/psalm', '-c', $this->dir . '/psalm.xml', '--no-cache', '--no-progress', '--output-format=json', '--threads=' . $threads, ...$files],
             [1 => ['pipe', 'w'], 2 => ['file', $this->dir . '/stderr', 'w']],
             $pipes,
             $root,

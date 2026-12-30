@@ -48,11 +48,7 @@ final class HookCollector implements AfterCodebasePopulatedInterface
     {
         $config = $codebase->config;
 
-        $files = $config->getProjectFiles();
-        foreach ($config->getProjectDirectories() as $directory) {
-            array_push($files, ...$codebase->file_provider->getFilesInDir($directory, $config->getFileExtensions(), $config->isInProjectDirs(...)));
-        }
-
+        $files = self::getProjectFiles($codebase);
         foreach ($codebase->scanner->getScannedFiles() as $file_path => $is_deep_scanned) {
             // a required file is scanned in full too, but a dependency declares no hooks of the project
             if ($is_deep_scanned && ($config->isInProjectDirs($file_path) || ! self::isExcluded($codebase, $file_path))) {
@@ -65,6 +61,20 @@ final class HookCollector implements AfterCodebasePopulatedInterface
         sort($files);
 
         return $files;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function getProjectFiles(Codebase $codebase): array
+    {
+        $config = $codebase->config;
+        $files = $config->getProjectFiles();
+        foreach ($config->getProjectDirectories() as $directory) {
+            array_push($files, ...$codebase->file_provider->getFilesInDir($directory, $config->getFileExtensions(), $config->isInProjectDirs(...)));
+        }
+
+        return array_values($files);
     }
 
     private static function isExcluded(Codebase $codebase, string $file_path): bool

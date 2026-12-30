@@ -145,7 +145,7 @@ If you want to get an error if `apply_filters` and `do_action` do not have the s
 
 ### WordPress paths
 
-To help Psalm analyze your project you might need to define some of WordPress' default global constants such as those for paths.
+To help Psalm analyze your project you might need to define some of WordPress' default global constants such as those for paths. The path constants of your own project don't need this: the plugin finds the ones that are defined with `plugin_dir_path( __FILE__ )`, `dirname( __FILE__ )` or `__DIR__`.
 
 ```xml
 <?xml version="1.0"?>
