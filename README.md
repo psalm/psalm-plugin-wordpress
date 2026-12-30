@@ -52,6 +52,7 @@ Save this as `psalm.xml`. [`errorLevel`](https://psalm.dev/docs/running_psalm/er
 		<directory name="." />
 		<ignoreFiles allowMissingFiles="true">
 			<directory name="node_modules" />
+			<directory name="tools/psalm" />
 			<directory name="vendor" />
 		</ignoreFiles>
 	</projectFiles>
