@@ -205,6 +205,26 @@ final class PsalmProcessTest extends TestCase
     }
 
     #[Test]
+    public function functions_that_wordpress_defines_for_older_php_versions_exist(): void
+    {
+        $this->write('src/polyfills.php', <<<'EOD'
+            <?php
+            namespace Acme;
+
+            echo str_contains( mb_str_pad( 'a', 3 ), 'a' ) || array_first( [ 'a' ] ) === 'b' ? 'yes' : 'no';
+            EOD);
+        // the rest of the message and the namespace in it depend on the PHP version that runs Psalm
+        $undefined = fn(string $pluginConfig = ''): array => preg_replace(
+            '/^polyfills\.php: UndefinedFunction: Function (?:Acme\\\\)?(\w+) .*/',
+            '$1',
+            $this->runPsalm(1, pluginConfig: $pluginConfig, attributes: 'phpVersion="7.4"'),
+        );
+
+        self::assertSame(['mb_str_pad'], $undefined());
+        self::assertEqualsCanonicalizing(['array_first', 'mb_str_pad', 'str_contains'], $undefined('<useDefaultStubs value="false" />'));
+    }
+
+    #[Test]
     public function class_name_before_4_0_still_loads_the_plugin(): void
     {
         $this->write('src/hook.php', "<?php\nadd_action( 'save_pots', function (): void {} );\n");
@@ -293,7 +313,7 @@ final class PsalmProcessTest extends TestCase
             [PHP_BINARY, $root . '/vendor/bin/psalm', '-c', $this->dir . '/psalm.xml', '--no-cache', '--no-progress', '--output-format=json', '--threads=' . $threads],
             [1 => ['pipe', 'w'], 2 => ['file', $this->dir . '/stderr', 'w']],
             $pipes,
-            $root,
+            $this->dir, // in $root Psalm takes the polyfills of our vendor for a part of the project
         );
         self::assertIsResource($process);
         $output = (string) stream_get_contents($pipes[1]);
