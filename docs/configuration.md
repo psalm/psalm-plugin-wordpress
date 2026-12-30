@@ -37,7 +37,7 @@ This doesn't change the list of hooks.
 
 ## Psalm with your other development dependencies
 
-The [README](../README.md#installation) installs Psalm in `tools/psalm`. If your project has PHPUnit 11 or newer, or no PHPUnit, you can add it to your own `composer.json` instead:
+The [README](https://github.com/psalm/psalm-plugin-wordpress#installation) installs Psalm in `tools/psalm`. If your project has PHPUnit 11 or newer, or no PHPUnit, you can add it to your own `composer.json` instead:
 
 ```shell
 composer require --dev "psalm/plugin-wordpress:^4.0@beta"
@@ -49,13 +49,13 @@ The `psalm.xml` stays the same. Write `./vendor/bin/psalm` where the documentati
 
 ## Fewer issues
 
-To see mainly the [issues about WordPress](issues.md) and the [taint analysis](taint-analysis.md), for example because PHPStan already checks your types, set two attributes of `<psalm>` in `psalm.xml`:
+To see mainly the [issues about WordPress](issues/index.md) and the [taint analysis](taint-analysis.md), for example because PHPStan already checks your types, set two attributes of `<psalm>` in `psalm.xml`:
 
 ```xml
 <psalm errorLevel="8" findUnusedCode="false" xmlns="https://getpsalm.org/schema/config">
 ```
 
-Most of the other issues that remain are about functions, classes and constants that Psalm can't find, and `MissingOverrideAttribute`. [Issues](issues.md#common-issues-of-psalm) says how to solve them.
+Most of the other issues that remain are about functions, classes and constants that Psalm can't find, and `MissingOverrideAttribute`. [Issues](issues/index.md#common-issues-of-psalm) says how to solve them.
 
 ## WooCommerce and Advanced Custom Fields
 
