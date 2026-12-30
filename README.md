@@ -1,7 +1,15 @@
-# WordPress plugin for Psalm
+<p align="center">
+  <a href="https://psalm.dev"><img src="https://raw.githubusercontent.com/psalm/psalm.dev/master/assets/images/logo.svg" alt="Psalm" height="64" align="middle"></a>
+  &nbsp;&nbsp;&nbsp;
+  <a href="https://wordpress.org"><picture><source media="(prefers-color-scheme: dark)" srcset="https://s.w.org/style/images/about/WordPress-logotype-wmark-white.png"><img src="https://s.w.org/style/images/about/WordPress-logotype-wmark.png" alt="WordPress" height="96" align="middle"></picture></a>
+</p>
 
-[![Packagist](https://img.shields.io/packagist/v/psalm/plugin-wordpress.svg)](https://packagist.org/packages/psalm/plugin-wordpress)
-[![Packagist](https://img.shields.io/packagist/dt/psalm/plugin-wordpress.svg)](https://packagist.org/packages/psalm/plugin-wordpress)
+<h1 align="center">WordPress plugin for Psalm</h1>
+
+<p align="center">
+  <a href="https://packagist.org/packages/psalm/plugin-wordpress"><img src="https://img.shields.io/packagist/v/psalm/plugin-wordpress.svg" alt="Packagist version"></a>
+  <a href="https://packagist.org/packages/psalm/plugin-wordpress"><img src="https://img.shields.io/packagist/dt/psalm/plugin-wordpress.svg" alt="Packagist downloads"></a>
+</p>
 
 [Psalm](https://psalm.dev/) finds bugs and vulnerabilities in PHP code without running it. This plugin adds the types of WordPress and WP-CLI, checks WordPress hooks, and tells Psalm where user input is dangerous. It supports WordPress 6.9 and 7.
 
@@ -63,3 +71,5 @@ A minimal `psalm.xml`:
 [tests/README.md](tests/README.md) explains the tests.
 
 Created by @joehoyle, maintained by the Psalm community.
+
+This project is not affiliated with or endorsed by the WordPress Foundation. WordPress is a trademark of the WordPress Foundation.
