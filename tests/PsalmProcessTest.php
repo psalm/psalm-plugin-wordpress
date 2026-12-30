@@ -184,6 +184,27 @@ final class PsalmProcessTest extends TestCase
     }
 
     #[Test]
+    public function functions_that_wordpress_defines_for_older_php_versions_exist(): void
+    {
+        $this->write('src/polyfills.php', <<<'EOD'
+            <?php
+            namespace Acme;
+
+            echo str_contains( mb_str_pad( 'a', 3 ), 'a' ) || array_first( [ 'a' ] ) === 'b' ? 'yes' : 'no';
+            \Missing\str_contains( 'a', 'a' );
+            EOD);
+        // the rest of the message and the namespace in it depend on the PHP version that runs Psalm
+        $undefined = fn(string $pluginConfig = ''): array => preg_replace(
+            '/^polyfills\.php: UndefinedFunction: Function (?:Acme\\\\)?(\S+) .*/',
+            '$1',
+            $this->runPsalm(1, pluginConfig: $pluginConfig, attributes: 'phpVersion="7.4"'),
+        );
+
+        self::assertEqualsCanonicalizing(['Missing\str_contains', 'mb_str_pad'], $undefined());
+        self::assertEqualsCanonicalizing(['Missing\str_contains', 'array_first', 'mb_str_pad', 'str_contains'], $undefined('<useDefaultStubs value="false" />'));
+    }
+
+    #[Test]
     public function class_name_before_4_0_still_loads_the_plugin(): void
     {
         $this->write('src/hook.php', "<?php\nadd_action( 'save_pots', function (): void {} );\n");
