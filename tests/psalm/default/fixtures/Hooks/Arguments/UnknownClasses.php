@@ -1,4 +1,4 @@
-<?php // A class that a docblock names but does not exist says nothing about the callback
+<?php // A class that does not exist says nothing about the argument of its position
 
 namespace Hooks\Arguments\UnknownClasses;
 
@@ -21,14 +21,6 @@ final class Login {
 	/** @return WP_User */ // error: UndefinedDocblockClass "Docblock-defined class, interface or enum named Hooks\Arguments\UnknownClasses\WP_User does not exist"
 	public function returned( \WP_User $user ) {
 		return $this->returned( $user );
-	}
-
-	/** @param list<Missing> $users */ // error: UndefinedDocblockClass "Docblock-defined class, interface or enum named Hooks\Arguments\UnknownClasses\Missing does not exist"
-	public function all( array $users ): void {}
-
-	/** @return static */
-	public function itself( \WP_User $user ) {
-		return $this;
 	}
 
 	/** @return Missing */ // error: UndefinedDocblockClass "Docblock-defined class, interface or enum named Hooks\Arguments\UnknownClasses\Missing does not exist"
@@ -71,11 +63,6 @@ final class UserSaver {
 $label = apply_filters( 'unknown_classes_label', 'a' );
 add_filter( 'unknown_classes_label', [ new Login(), 'nothing' ], 10, 0 ); // error: InvalidArgument "Argument 4 of add_filter expects int<1, max>, but 0 provided"
 
-// the native type is fine, the docblock of the callback is not
-/** @param array<array-key, mixed> $users */
-do_action( 'unknown_classes_users', [] );
-add_action( 'unknown_classes_users', [ new Login(), 'all' ] );
-
 /** @param array{label: string, item?: Missing} $row */
 do_action( 'unknown_classes_row', [ 'label' => 'a' ] );
 
@@ -85,14 +72,13 @@ add_action( 'unknown_classes_row', function ( $row ): void {
 } );
 
 add_action( 'unknown_classes_login', [ new Login(), 'documented' ], 10, 2 );
-add_action( 'unknown_classes_login', [ new Login(), 'native' ], 10, 2 ); // error: InvalidArgument "Argument 2 of add_action expects callable[impure](int, WP_User), but callable[impure](int, Hooks\Arguments\UnknownClasses\WP_User):void provided"
+add_action( 'unknown_classes_login', [ new Login(), 'native' ], 10, 2 );
 add_action( 'unknown_classes_login', [ new Login(), 'wrong_id' ], 10, 2 ); // error: InvalidScalarArgument "Argument 2 of add_action expects callable[impure](int, mixed), but callable[impure](string, Hooks\Arguments\UnknownClasses\WP_User):void provided"
 
 /** @param \WP_User $user The user. */
 $user = apply_filters( 'unknown_classes_documented_user', new \WP_User() );
 
 add_filter( 'unknown_classes_documented_user', [ new Login(), 'returned' ] );
-add_filter( 'unknown_classes_documented_user', [ new Login(), 'itself' ] ); // error: InvalidArgument "Argument 2 of add_filter expects callable[impure](WP_User):WP_User, but callable[impure](WP_User):Hooks\Arguments\UnknownClasses\Login provided"
 
 // the docblock of the hook has the same mistake
 /** @param WP_User $user */

@@ -43,12 +43,6 @@ function run( string $name ): void {
 	add_filter( "actions_and_unknown_event_{$name}_done", fn( int $a, int $b ): int => $a, 10, 2 );
 }
 
-// the core has the filter "{$type}_template": a dynamic name of an action can be another hook, also with its spelling
-function template_actions( string $type, string $kind ): void {
-	add_action( "{$type}_template", function (): void {} );
-	add_action( "{$kind}_template", function (): void {} );
-}
-
 add_filter( 'actions_and_unknown_event_saved', fn( int $a, int $b ): int => $a, 10, 2 );
 did_filter( 'actions_and_unknown_event_saved' ); // error: HookNotFound "Hook "actions_and_unknown_event_saved" not found"
 add_filter( 'actions_and_unknown_other_event', '__return_true' ); // error: HookNotFound "Hook "actions_and_unknown_other_event" not found"

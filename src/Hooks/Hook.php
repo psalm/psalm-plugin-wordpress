@@ -16,7 +16,6 @@ final readonly class Hook
      * @param list<Union> $types the types of the arguments that are known
      * @param ?int<0, max> $minimumInvokeArgs null if some invocation may pass anything
      * @param bool $passesReferences whether a callback can take some argument by reference
-     * @param bool $passesNothing whether WP-Cron or Action Scheduler run it without any argument
      */
     public function __construct(
         public ?HookKind $kind,
@@ -24,6 +23,5 @@ final readonly class Hook
         public bool $isDeprecated = false,
         public ?int $minimumInvokeArgs = null,
         public bool $passesReferences = false,
-        public bool $passesNothing = false,
     ) {}
 }

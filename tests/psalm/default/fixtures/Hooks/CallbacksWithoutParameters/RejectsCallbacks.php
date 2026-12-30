@@ -1,11 +1,11 @@
 <?php // A callback that needs more than the hook passes, or cannot be called, is reported
 
-// requires a param on a hook without args
+// requires two params on a hook without args
 do_action( 'np_invalid_one' );
 
-function np_invalid_one( int $a ): void {}
+function np_invalid_one( int $a, int $b ): void {}
 
-add_action( 'np_invalid_one', 'np_invalid_one' ); // error: InvalidScalarArgument "Argument 2 of add_action expects callable[impure](string), but callable[impure](int):void provided"
+add_action( 'np_invalid_one', 'np_invalid_one' ); // error: InvalidArgument "Argument 2 of add_action expects callable[impure](mixed), but callable[impure](int, int):void provided"
 
 // requires more params than it gets
 /** @param string $content The content. */

@@ -15,12 +15,6 @@ final class HookRegistry
     /** Stands for every variable part of a name, as `{$id}` and `{$post->ID}` are the same for a lookup. */
     private const VARIABLE = '{$abc}';
 
-    /** The hook of the core for a change of the post status. Its form also fits "woocommerce_add_to_cart". */
-    private const TRANSITION = '{$old_status}_to_{$new_status}';
-
-    /** The post statuses of the core. "new" is another one, but only the old one of a transition. */
-    private const CORE_STATUSES = 'publish|future|draft|pending|private|trash|auto-draft|inherit|request-pending|request-confirmed|request-failed|request-completed';
-
     /** @var array<string, Hook> by name or pattern */
     private static array $hooks = [];
 
@@ -51,10 +45,7 @@ final class HookRegistry
      */
     public static function find(string $hook_name, HookKind $kind): ?Hook
     {
-        // only its statuses tell a transition: a dynamic name with the variables of the core can be another hook.
-        $hook = $hook_name === self::TRANSITION ? null : self::$hooks[$hook_name] ?? null;
-
-        return $hook ?? self::findPattern($hook_name, $kind);
+        return self::$hooks[$hook_name] ?? self::findPattern($hook_name, $kind);
     }
 
     /**
@@ -116,12 +107,12 @@ final class HookRegistry
      * @param array<int<0, max>, Union> $types
      * @param bool $has_unknown_args whether there may be other arguments than $types
      * @param bool $passes_references whether a callback can take some argument by reference
-     * @param bool $passes_nothing whether it is scheduled without any argument
      */
-    public static function register(string $hook_name, ?HookKind $kind, array $types, bool $is_deprecated, bool $has_unknown_args = false, bool $passes_references = false, bool $passes_nothing = false): void
+    public static function register(string $hook_name, ?HookKind $kind, array $types, bool $is_deprecated, bool $has_unknown_args = false, bool $passes_references = false): void
     {
-        // patterns like "{$group}/{$event}" or "{$__CLASS__}_init" match unrelated hooks.
-        if (str_contains($hook_name, '{$__') || preg_match('/\w/', HookName::replaceVariables($hook_name, '')) !== 1) {
+        // patterns like "{$group}/{$event}" or "{$__CLASS__}_init" match unrelated hooks, and the one of the core for a
+        // change of the post status matches "woocommerce_add_to_cart".
+        if (str_contains($hook_name, '{$__') || $hook_name === '{$old_status}_to_{$new_status}' || preg_match('/\w/', HookName::replaceVariables($hook_name, '')) !== 1) {
             $types = [];
             $is_deprecated = false;
             $has_unknown_args = true;
@@ -134,7 +125,7 @@ final class HookRegistry
 
         // calls to "_deprecated_hook" say nothing else about the hook.
         if ($known !== null && $kind === null) {
-            self::$hooks[$hook_name] = new Hook($known->kind, $known->types, $known->isDeprecated || $is_deprecated, $known->minimumInvokeArgs, $known->passesReferences, $known->passesNothing);
+            self::$hooks[$hook_name] = new Hook($known->kind, $known->types, $known->isDeprecated || $is_deprecated, $known->minimumInvokeArgs, $known->passesReferences);
 
             return;
         }
@@ -171,7 +162,6 @@ final class HookRegistry
             // if it's deprecated anywhere, keep it deprecated.
             $is_deprecated = $known->isDeprecated || $is_deprecated;
             $passes_references = $known->passesReferences || $passes_references;
-            $passes_nothing = $known->passesNothing || $passes_nothing;
         }
 
         // if there are keys missing, e.g. due to an invalid docblock, we need to set them to mixed.
@@ -180,7 +170,7 @@ final class HookRegistry
             ksort($types);
         }
 
-        self::$hooks[$hook_name] = new Hook($kind, array_values($types), $is_deprecated, $minimum_invoke_args, $passes_references, $passes_nothing);
+        self::$hooks[$hook_name] = new Hook($kind, array_values($types), $is_deprecated, $minimum_invoke_args, $passes_references);
     }
 
     /**
@@ -270,10 +260,7 @@ final class HookRegistry
 
         $names = $regexps = [];
         foreach ($patterns as $hook_name => $pattern) {
-            $is_transition = $hook_name === self::TRANSITION;
-            if (! $is_transition) {
-                $names[$pattern] ??= $hook_name;
-            }
+            $names[$pattern] ??= $hook_name;
 
             // fully dynamic hooks like {$tag} cannot be used here, as they would match all hooks
             // same for {$tag}_{$hello}.
@@ -282,12 +269,12 @@ final class HookRegistry
             }
 
             $literal_parts = array_map(static fn(string $part): string => preg_quote($part, '/'), explode(self::VARIABLE, $pattern));
-            $sure_match = $is_transition
-                ? '/^(?:new|' . self::CORE_STATUSES . ')_to_(?:' . self::CORE_STATUSES . ')$/'
+            $regexps[$hook_name] = [
                 // dot for dynamic hook names, e.g. load-edit.php
                 // may contain a variable if the hook name is dynamic too.
-                : '/^' . implode('({\$)?[\w:>.[\]\'$\/@-]+}?', $literal_parts) . '$/';
-            $regexps[$hook_name] = [ $sure_match, '/^' . implode('.*', $literal_parts) . '$/s' ];
+                '/^' . implode('({\$)?[\w:>.[\]\'$\/@-]+}?', $literal_parts) . '$/',
+                '/^' . implode('.*', $literal_parts) . '$/s',
+            ];
         }
 
         return [ 'names' => $names, 'regexps' => $regexps ];

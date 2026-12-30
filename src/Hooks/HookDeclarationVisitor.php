@@ -170,8 +170,6 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         $is_deprecated = str_contains($function, '_deprecated');
         $types = $kind === null ? [] : $this->getArgumentTypes($node, $args_position, $name_param === 'hook');
         $has_unknown_args = $types === null;
-        // WP-Cron and Action Scheduler call do_action_ref_array(), which passes nothing for an empty array.
-        $passes_nothing = $kind !== null && $name_param === 'hook' && $types === [];
         if ($kind !== null && $doc !== null) {
             // quick and dirty.
             $is_deprecated = $is_deprecated || preg_match('/\* *@deprecated/', $doc->getText()) === 1;
@@ -180,7 +178,7 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
             $types = array_pad($doc_types, count($types ?? []), Type::getMixed());
         }
 
-        HookRegistry::register($hook_name, $kind, $types ?? [], $is_deprecated, $has_unknown_args, self::passesReferences($node, $args_position, $kind), $passes_nothing);
+        HookRegistry::register($hook_name, $kind, $types ?? [], $is_deprecated, $has_unknown_args, self::passesReferences($node, $args_position, $kind));
 
         return null;
     }
@@ -218,12 +216,8 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         }
 
         $args = CallArgument::find($call->args, $args_position, 'args');
-        if ($args === null && $is_cron) {
-            return [];
-        }
-
-        // an action without arguments passes an empty string, but not an empty array of them.
-        if (! $args instanceof Array_ || (! $is_cron && $args->items === [])) {
+        // an action without arguments passes an empty string, but not an empty array of them, as WP-Cron does.
+        if (! $args instanceof Array_ || $args->items === []) {
             return null;
         }
 
