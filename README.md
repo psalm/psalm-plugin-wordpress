@@ -49,6 +49,7 @@ composer require --working-dir=tools/psalm "psalm/plugin-wordpress:^4.0@beta"
 
 Version 4.0 is in beta. Without `:^4.0@beta`, Composer installs the stable [3.4](https://github.com/psalm/psalm-plugin-wordpress/tree/3.4.2), which this README doesn't describe.
 
+<!-- @todo-by https://github.com/vimeo/psalm/pull/18449 replace this psalm.xml with "psalm --init", once a plugin can add these settings there -->
 Save this as `psalm.xml`. [`errorLevel`](https://psalm.dev/docs/running_psalm/error_levels/) 1 is the strictest, 8 the most lenient:
 
 ```xml

@@ -1,0 +1,35 @@
+name: todo-by
+
+# Fails once the issue or pull request of a `@todo-by <URL>` comment is closed, so the workaround gets removed.
+# Not on pull requests: they would fail for a reason that has nothing to do with them.
+# https://github.com/alies-dev/todo-by
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  todo-by:
+    name: Check todo-by tags
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check todo-by tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TODOBY_VERSION: v0.6.0
+          TODOBY_SHA256: bd9cd3e526cca970361e52ad4919ce6a585d4bc5c1adc373e09166b0133bd2ba
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSfL -o /tmp/todo-by.tar.xz \
+            "https://github.com/alies-dev/todo-by/releases/download/${TODOBY_VERSION}/todo-by-cli-x86_64-unknown-linux-musl.tar.xz"
+          echo "${TODOBY_SHA256}  /tmp/todo-by.tar.xz" | sha256sum -c -
+          tar -xJf /tmp/todo-by.tar.xz -C /tmp
+          /tmp/todo-by-cli-x86_64-unknown-linux-musl/todo-by --online
