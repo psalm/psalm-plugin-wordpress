@@ -11,6 +11,7 @@ use Psalm\WordPressPlugin\Handler\IncludeHandler;
 use Psalm\WordPressPlugin\Handler\ListPluckHandler;
 use Psalm\WordPressPlugin\Handler\ParseArgsHandler;
 use Psalm\WordPressPlugin\Handler\ParseUrlHandler;
+use Psalm\WordPressPlugin\Handler\RestRouteHandler;
 use Psalm\WordPressPlugin\Handler\ShortcodeTaintHandler;
 use Psalm\WordPressPlugin\Handler\StubDocblockHandler;
 use Psalm\WordPressPlugin\Handler\WpdbHandler;
@@ -26,6 +27,7 @@ final class Plugin implements PluginEntryPointInterface
         HookCollector::class,
         IncludeHandler::class,
         ParseUrlHandler::class,
+        RestRouteHandler::class,
     ];
 
     /** They complete the default stubs, and could contradict the ones of the user. */
