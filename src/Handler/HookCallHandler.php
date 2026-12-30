@@ -215,7 +215,8 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
             return null;
         }
 
-        if (! $is_invocation && $hook->isDeprecated && $code_location) {
+        // a plugin asks has_action() or has_filter() whether somebody still uses the hook, to warn then.
+        if (! $is_invocation && $hook->isDeprecated && $code_location && ! in_array($event->getFunctionId(), [ 'has_action', 'has_filter' ], true)) {
             self::report($statements_source, new DeprecatedHook('Hook "' . $hook_name . '" is deprecated', $code_location));
         }
 

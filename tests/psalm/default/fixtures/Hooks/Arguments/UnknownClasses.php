@@ -37,6 +37,19 @@ final class Login {
 	}
 }
 
+final class StaticLogin {
+	public static function hooks(): void {
+		add_action( 'unknown_classes_login', [ __CLASS__, 'documented' ], 10, 2 );
+		add_action( 'unknown_classes_login', [ __CLASS__, 'wrong_id' ], 10, 2 ); // error: InvalidScalarArgument "Argument 2 of add_action expects callable[impure](int, mixed), but callable[impure](string, Hooks\Arguments\UnknownClasses\WP_User):void provided"
+	}
+
+	/** @param WP_User $user */ // error: UndefinedDocblockClass "Docblock-defined class, interface or enum named Hooks\Arguments\UnknownClasses\WP_User does not exist"
+	public static function documented( int $id, $user ): void {}
+
+	/** @param WP_User $user */ // error: UndefinedDocblockClass "Docblock-defined class, interface or enum named Hooks\Arguments\UnknownClasses\WP_User does not exist"
+	public static function wrong_id( string $id, $user ): void {}
+}
+
 // a broken "@return" does not let a filter with a string go without its value
 /** @param string $label The label. */
 $label = apply_filters( 'unknown_classes_label', 'a' );

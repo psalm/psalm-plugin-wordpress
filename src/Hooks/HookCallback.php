@@ -9,6 +9,7 @@ use PhpParser\Node\Expr\Closure;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
+use PhpParser\Node\Scalar\MagicConst;
 use PhpParser\Node\Scalar\String_;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\StatementsSource;
@@ -39,12 +40,19 @@ final class HookCallback
             }
 
             [ $object, $method ] = $callback->items;
-            $atomic = self::getSingleAtomic($get_type($object->value));
-            if (! ($atomic instanceof TNamedObject || $atomic instanceof TLiteralString) || ! $method->value instanceof String_) {
+            // Psalm infers only "string" for __CLASS__.
+            if ($object->value instanceof MagicConst\Class_) {
+                $class = $source->getFQCLN();
+            } else {
+                $atomic = self::getSingleAtomic($get_type($object->value));
+                $class = $atomic instanceof TNamedObject || $atomic instanceof TLiteralString ? $atomic->value : null;
+            }
+
+            if ($class === null || ! $method->value instanceof String_) {
                 return null;
             }
 
-            $function_id = $atomic->value . '::' . $method->value->value;
+            $function_id = $class . '::' . $method->value->value;
         } else {
             $atomic = self::getSingleAtomic($get_type($callback));
             $function_id = match (true) {
