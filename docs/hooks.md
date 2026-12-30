@@ -13,7 +13,7 @@ add_action( 'save_post', 'shop_update_index', 10, 2 );
 function shop_update_index( int $post_id, WP_Post $post ): void {}
 ```
 
-* The hook has the right kind (action or filter) and its name is no [typo](#unknown-hooks), also in `remove_action()`, `has_filter()` and similar functions. If not, Psalm reports [`HookNotFound`](issues.md#hooknotfound).
+* The hook has the right kind (action or filter) and its name is no [typo](#unknown-hooks), also in `remove_action()`, `has_filter()` and similar functions. If not, Psalm reports [`HookNotFound`](issues/HookNotFound.md).
 * The callback accepts the arguments of the hook. It may ignore all of them.
 * The callback of a filter returns the type of the filtered value.
 * `do_action()` and `apply_filters()` pass the documented types.

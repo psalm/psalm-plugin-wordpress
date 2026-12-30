@@ -7,7 +7,6 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use Psalm\WordPressPlugin\Plugin;
 
 /**
  * What a fixture cannot test: it needs a config or a command line of its own.
@@ -15,27 +14,7 @@ use Psalm\WordPressPlugin\Plugin;
 #[CoversNothing]
 final class PsalmProcessTest extends TestCase
 {
-    private string $dir;
-
-    protected function setUp(): void
-    {
-        $this->dir = sys_get_temp_dir() . '/psalm-wp-' . bin2hex(random_bytes(6));
-        mkdir($this->dir . '/src', 0777, true);
-        mkdir($this->dir . '/vendor');
-    }
-
-    protected function tearDown(): void
-    {
-        $files = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator($this->dir, \FilesystemIterator::SKIP_DOTS),
-            \RecursiveIteratorIterator::CHILD_FIRST,
-        );
-        foreach ($files as $file) {
-            $file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
-        }
-
-        rmdir($this->dir);
-    }
+    use RunsPsalm;
 
     #[Test]
     public function same_issues_with_any_number_of_threads(): void
@@ -252,60 +231,15 @@ final class PsalmProcessTest extends TestCase
         self::assertArrayHasKey('PsalmWordPress\Plugin', require $this->dir . '/vendor/composer/autoload_classmap.php');
     }
 
-    private function write(string $name, string $code): void
-    {
-        file_put_contents("$this->dir/$name", $code);
-    }
-
     /**
-     * Analyzes the src directory with the plugin.
-     *
+     * @param int|string|null ...$options the parameters of getPsalmIssues()
      * @return list<string> the issues as "file: type: message", sorted
      */
-    private function runPsalm(
-        int $threads,
-        ?string $stubFile = null,
-        string $pluginConfig = '',
-        ?string $plugins = null,
-        string $attributes = '',
-    ): array {
-        $stubs = $stubFile === null ? '' : "<stubs><file name=\"$stubFile\" /></stubs>";
-        $plugins ??= sprintf('<pluginClass class="%s">%s</pluginClass>', Plugin::class, $pluginConfig);
-        if (!is_file("$this->dir/src/empty.php")) {
-            $this->write('src/empty.php', "<?php\n");
-        }
-
-        $this->write('psalm.xml', <<<EOD
-            <?xml version="1.0"?>
-            <psalm xmlns="https://getpsalm.org/schema/config" resolveFromConfigFile="false" $attributes>
-                <projectFiles>
-                    <directory name="$this->dir/src" />
-                </projectFiles>
-                $stubs
-                <plugins>
-                    $plugins
-                </plugins>
-            </psalm>
-            EOD);
-
-        $root = dirname(__DIR__);
-        $process = proc_open(
-            [PHP_BINARY, $root . '/vendor/bin/psalm', '-c', $this->dir . '/psalm.xml', '--no-cache', '--no-progress', '--output-format=json', '--threads=' . $threads],
-            [1 => ['pipe', 'w'], 2 => ['file', $this->dir . '/stderr', 'w']],
-            $pipes,
-            $root,
-        );
-        self::assertIsResource($process);
-        $output = (string) stream_get_contents($pipes[1]);
-        fclose($pipes[1]);
-        proc_close($process);
-
-        $issues = json_decode($output, true);
-        self::assertIsArray($issues, $output . file_get_contents($this->dir . '/stderr'));
-
+    private function runPsalm(int|string|null ...$options): array
+    {
         $lines = array_map(
-            static fn(array $issue): string => basename($issue['file_name']) . ': ' . $issue['type'] . ': ' . $issue['message'],
-            $issues,
+            static fn(array $issue): string => "$issue[file]: $issue[type]: $issue[message]",
+            $this->getPsalmIssues(...$options),
         );
         sort($lines);
 

@@ -89,4 +89,5 @@ support for old WordPress versions makes the code complex, only recent ones matt
   changes for plugin users.
 - Body: the symptom as a short WordPress example with the reported issue, the cause in a sentence, the new behavior,
   known limits, `Fixes #123`. No test plan, no process history.
+- `docs/` is also a site, built by Jekyll. A link to a file outside of it must be a full URL, and `{{` breaks the page.
 - Change the README only for user-visible behavior, without dashes as punctuation.
