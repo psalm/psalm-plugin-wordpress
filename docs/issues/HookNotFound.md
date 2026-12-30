@@ -3,7 +3,7 @@
 There are two reasons for this issue:
 
 * Psalm doesn't know the hook, but knows one with almost the same name. This is probably a typo. WordPress accepts any name without an error, so your function just never runs.
-* You used `add_filter()` for an action, or `add_action()` for a filter. WordPress still runs your function, but the code misleads its readers, and Psalm can't check the function.
+* You used `add_filter()` for an action, or `add_action()` for a filter. WordPress still runs your function, but the code misleads its readers, and Psalm can't check whether the parameters of the function fit the hook.
 
 Psalm also checks the name in `remove_action()`, `has_filter()` and similar functions.
 
@@ -38,15 +38,15 @@ function shop_add_products( WP_Query $query ): void {
 
 ## When it is not a mistake
 
-The hook exists, but Psalm doesn't see the code that fires it. If that code is in another plugin, [add the hooks of that plugin](../hooks.md#add-the-hooks-of-another-plugin). Psalm then checks your function too.
+The hook exists, but Psalm doesn't see the code that fires it. If that code is in another plugin, [add the hooks of that plugin](../hooks.md#add-the-hooks-of-another-plugin). Psalm then also checks the parameters of your function.
 
 If you can't add the hook, silence the issue. Here other plugins fire `shop_purge_cache`, and Psalm takes it for a typo of `shop_purged_cache`:
 
 ```php
 /** @psalm-suppress HookNotFound */
-add_action( 'shop_purge_cache', 'shop_purge_cache' );
+add_action( 'shop_purge_cache', 'shop_delete_products_cache' );
 
-function shop_purge_cache(): void {
+function shop_delete_products_cache(): void {
     delete_transient( 'shop_products' );
     do_action( 'shop_purged_cache' );
 }

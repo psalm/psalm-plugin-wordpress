@@ -45,4 +45,4 @@ This is an error only at [error level](https://psalm.dev/docs/running_psalm/erro
 </issueHandlers>
 ```
 
-Psalm doesn't report a function that your project declares itself.
+If your project defines a function with the same name, in a file that Psalm scans, calls of it are not reported.

@@ -1,8 +1,8 @@
 # HookInvalidArgs
 
-The callback is a function of PHP itself that takes no arguments, but WordPress calls it with one. Since PHP 8 this is a fatal error (`ArgumentCountError`). Before, PHP only showed a warning and didn't run the function.
+The callback is a function that is built into PHP and takes no arguments, but WordPress calls it with one. Since PHP 8 this is a fatal error (`ArgumentCountError`). Before, PHP only showed a warning and didn't run the function.
 
-The argument is an empty string. WordPress passes it when an action has no arguments, such as `do_action( 'shutdown' )`. Functions that are written in PHP, such as your own, ignore it.
+The argument is an empty string. WordPress passes it when an action has no arguments, such as `do_action( 'shutdown' )`. Your own functions without parameters ignore it.
 
 ## Example
 
@@ -23,4 +23,13 @@ add_action( 'shutdown', 'session_write_close', 10, 0 );
 
 ## When it is not a mistake
 
-The call without `0` is never right, so correct it. If you have to leave it for later, you can [silence the issue](index.md#silence-an-issue).
+The action is a cron event without arguments. WordPress then calls the function without an argument, so the code works. Adding `10, 0` is still the best way to satisfy Psalm, and changes nothing else. You can also silence the issue:
+
+```php
+wp_schedule_event( time(), 'daily', 'shop_free_memory' );
+
+/** @psalm-suppress HookInvalidArgs */
+add_action( 'shop_free_memory', 'gc_collect_cycles' );
+```
+
+There are [more ways to silence an issue](index.md#silence-an-issue), for example for a whole directory.

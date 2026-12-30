@@ -1,4 +1,4 @@
-# Psalm plugin for WordPress
+# WordPress plugin for Psalm
 
 [Psalm](https://psalm.dev/) finds bugs and vulnerabilities in PHP code without running it. This plugin teaches it WordPress. To install it, follow the [README on GitHub](https://github.com/psalm/psalm-plugin-wordpress#installation).
 

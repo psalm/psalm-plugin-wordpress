@@ -1,5 +1,5 @@
 # GitHub Pages builds this directory with Jekyll: https://psalm.github.io/psalm-plugin-wordpress/
-title: Psalm plugin for WordPress
+title: psalm-plugin-wordpress
 description: Types, hooks and taint analysis of WordPress for Psalm
 remote_theme: just-the-docs/just-the-docs@v0.12.0
 permalink: pretty # Psalm links to /issues/HookNotFound/
