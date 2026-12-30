@@ -30,7 +30,7 @@ A directory or the whole project, in `psalm.xml`. Only the issues of this plugin
             <directory name="integrations" />
         </errorLevel>
     </PluginIssue>
-    <InvalidGlobal errorLevel="suppress" />
+    <MissingOverrideAttribute errorLevel="suppress" />
 </issueHandlers>
 ```
 
@@ -47,8 +47,6 @@ The baseline also hides `Tainted*` issues. To see those you haven't fixed yet, d
 | [`TaintedSql`](https://psalm.dev/docs/running_psalm/issues/TaintedSql/) | User input is in a query. Pass it as a value to `$wpdb->prepare()`. |
 | [`UndefinedFunction`](https://psalm.dev/docs/running_psalm/issues/UndefinedFunction/), [`UndefinedConstant`](https://psalm.dev/docs/running_psalm/issues/UndefinedConstant/) | For your own code, set [`allFunctionsGlobal` and `allConstantsGlobal`](../configuration.md#plugins-without-composer-autoloading). See also [constants from `wp-config.php`](../configuration.md#constants-from-wp-configphp) and [WooCommerce and ACF](../configuration.md#woocommerce-and-advanced-custom-fields). |
 | [`UndefinedClass`](https://psalm.dev/docs/running_psalm/issues/UndefinedClass/) | For a class of another plugin, install its [types](../configuration.md#woocommerce-and-advanced-custom-fields) or add its code to [`<extraFiles>`](https://psalm.dev/docs/running_psalm/configuration/#extrafiles). |
-| [`UndefinedGlobalVariable`](https://psalm.dev/docs/running_psalm/issues/UndefinedGlobalVariable/) in a template | Declare the variable with `/** @var string $title */` at the top of the file, or as a [global](../configuration.md#globals). |
-| [`InvalidGlobal`](https://psalm.dev/docs/running_psalm/issues/InvalidGlobal/) in a template | `global $post;` is outside of a function. [Suppress it](#silence-an-issue) for the directory with your templates. |
 | [`UndefinedPropertyFetch`](https://psalm.dev/docs/running_psalm/issues/UndefinedPropertyFetch/) of `WP_Error` | A function such as `get_term()` can return an error. Check `$term instanceof WP_Term` first. |
 | [`UnresolvableInclude`](https://psalm.dev/docs/running_psalm/issues/UnresolvableInclude/) | The path has a variable or the result of a function. A literal path after a constant, such as `MY_PLUGIN_DIR . 'inc/admin.php'`, is not reported. Psalm follows the file only with `__DIR__ . '/inc/admin.php'`. |
 | [`MissingOverrideAttribute`](https://psalm.dev/docs/running_psalm/issues/MissingOverrideAttribute/) | Add `#[\Override]` to the method, or set `ensureOverrideAttribute="false"` in `psalm.xml`. |
