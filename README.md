@@ -1,9 +1,15 @@
-# WordPress plugin for Psalm
+<p align="center">
+  <a href="https://psalm.dev"><img src="https://raw.githubusercontent.com/psalm/psalm.dev/master/assets/images/logo.svg" alt="Psalm" height="64" align="middle"></a>
+  &nbsp;&nbsp;&nbsp;
+  <a href="https://wordpress.org"><picture><source media="(prefers-color-scheme: dark)" srcset="https://s.w.org/style/images/about/WordPress-logotype-wmark-white.png"><img src="https://s.w.org/style/images/about/WordPress-logotype-wmark.png" alt="WordPress" height="96" align="middle"></picture></a>
+</p>
+
+<h1 align="center">WordPress plugin for Psalm</h1>
 
 <p align="center">
-	<a href="https://packagist.org/packages/psalm/plugin-wordpress"><img alt="Latest version" src="https://img.shields.io/packagist/v/psalm/plugin-wordpress.svg"></a>
-	<a href="https://shepherd.dev/github/psalm/psalm-plugin-wordpress"><img alt="Type coverage" src="https://shepherd.dev/github/psalm/psalm-plugin-wordpress/coverage.svg"></a>
-	<a href="https://github.com/psalm/psalm-plugin-wordpress/actions/workflows/ci.yml?query=branch%3Amaster"><img alt="CI status" src="https://github.com/psalm/psalm-plugin-wordpress/actions/workflows/ci.yml/badge.svg?branch=master"></a>
+  <a href="https://packagist.org/packages/psalm/plugin-wordpress"><img src="https://img.shields.io/packagist/v/psalm/plugin-wordpress.svg" alt="Packagist version"></a>
+  <a href="https://shepherd.dev/github/psalm/psalm-plugin-wordpress"><img src="https://shepherd.dev/github/psalm/psalm-plugin-wordpress/coverage.svg" alt="Type coverage"></a>
+  <a href="https://github.com/psalm/psalm-plugin-wordpress/actions/workflows/ci.yml?query=branch%3Amaster"><img src="https://github.com/psalm/psalm-plugin-wordpress/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI"></a>
 </p>
 
 [Psalm](https://psalm.dev/) finds bugs and vulnerabilities in PHP code without running it. This plugin teaches Psalm the types and hooks of WordPress, and where user input is dangerous. You see mistakes like these before the code runs on a site:
@@ -124,3 +130,5 @@ You can run Psalm next to both. Neither reports the three problems above (checke
 * [Issues](docs/issues.md): what an issue means, how to fix or silence it
 
 To contribute, start with [tests/README.md](tests/README.md). Created by Joe Hoyle, maintained in the [Psalm organisation](https://github.com/psalm).
+
+This project is not affiliated with or endorsed by the WordPress Foundation. WordPress is a trademark of the WordPress Foundation.
