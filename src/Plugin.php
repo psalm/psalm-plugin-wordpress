@@ -11,6 +11,7 @@ use Psalm\WordPressPlugin\Handler\IncludeHandler;
 use Psalm\WordPressPlugin\Handler\ListPluckHandler;
 use Psalm\WordPressPlugin\Handler\ParseArgsHandler;
 use Psalm\WordPressPlugin\Handler\ParseUrlHandler;
+use Psalm\WordPressPlugin\Handler\PolyfillHandler;
 use Psalm\WordPressPlugin\Handler\PrivateFunctionHandler;
 use Psalm\WordPressPlugin\Handler\RestRouteHandler;
 use Psalm\WordPressPlugin\Handler\ShortcodeTaintHandler;
@@ -35,6 +36,7 @@ final class Plugin implements PluginEntryPointInterface
     private const DEFAULT_STUBS_HANDLERS = [
         ListPluckHandler::class,
         ParseArgsHandler::class,
+        PolyfillHandler::class,
         PrivateFunctionHandler::class,
         ShortcodeTaintHandler::class,
         StubDocblockHandler::class,

@@ -18,7 +18,7 @@ function shop_update_index( int $post_id, WP_Post $post ): void {}
 * The callback of a filter returns the type of the filtered value.
 * `do_action()` and `apply_filters()` pass the documented types.
 
-`apply_filters()` returns the documented type.
+`apply_filters()` returns the documented type. Another plugin can return anything, so a check such as `is_array()` on the value is fine: Psalm reports it as an error only at error levels 1 and 2, for example as `RedundantConditionGivenDocblockType`.
 
 ## Unknown hooks
 
