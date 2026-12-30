@@ -39,7 +39,7 @@ Psalm reports the callback in `add_shortcode()`, not the `return`, so a `@psalm-
 | `esc_url()` | the same, `TaintedUrlScheme`, `TaintedHtmlAttribute`, `TaintedHeader` |
 | `sanitize_text_field()` | `TaintedHtml`, `TaintedHeader` |
 | `shortcode_atts()` | `TaintedExtract` |
-| `$wpdb->prepare()` | `TaintedSql` of the values, but not of the query |
+| `$wpdb->prepare()` | `TaintedSql` of the values. User input in the query string itself is still reported. |
 | `esc_sql()` | `TaintedSql` |
 
 `sanitize_text_field()` keeps quotes, so a value in HTML still needs `esc_html()` or `esc_attr()`. `wp_unslash()` and `$wpdb->esc_like()` make nothing safe.
@@ -52,7 +52,7 @@ Psalm doesn't report these dangerous cases:
 
 * `esc_sql()` without quotes around the value, and `$wpdb->prepare()` with a placeholder such as `%1$s` without quotes
 * the result of `wp_kses()`, `wp_kses_post()` or `$content` in a quoted HTML attribute such as `title="..."`
-* user input that goes into or through another WordPress function, such as `wp_redirect()` or `apply_filters()`
+* user input that goes into or through most other WordPress functions, such as `wp_redirect()` or `apply_filters()`: `echo add_query_arg( 'a', $_GET['x'] )` and `echo apply_filters( 'x', $_GET['y'] )` are not reported, `echo wp_unslash( $_GET['x'] )` and `echo trim( $_GET['y'] )` are
 * `$request['id']`, `get_body()`, `get_file_params()` and `get_headers()` of a REST request
 * values from the database, such as `get_option()`, and `get_query_var()`
 * queries on a `$wpdb` without a type, such as an untyped parameter

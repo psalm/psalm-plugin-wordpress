@@ -1,65 +1,104 @@
 # WordPress plugin for Psalm
 
-[![Packagist](https://img.shields.io/packagist/v/psalm/plugin-wordpress.svg)](https://packagist.org/packages/psalm/plugin-wordpress)
-[![Packagist](https://img.shields.io/packagist/dt/psalm/plugin-wordpress.svg)](https://packagist.org/packages/psalm/plugin-wordpress)
+<p align="center">
+	<a href="https://packagist.org/packages/psalm/plugin-wordpress"><img alt="Latest version" src="https://img.shields.io/packagist/v/psalm/plugin-wordpress.svg"></a>
+	<a href="https://shepherd.dev/github/psalm/psalm-plugin-wordpress"><img alt="Type coverage" src="https://shepherd.dev/github/psalm/psalm-plugin-wordpress/coverage.svg"></a>
+	<a href="https://github.com/psalm/psalm-plugin-wordpress/actions/workflows/ci.yml?query=branch%3Amaster"><img alt="CI status" src="https://github.com/psalm/psalm-plugin-wordpress/actions/workflows/ci.yml/badge.svg?branch=master"></a>
+</p>
 
-[Psalm](https://psalm.dev/) finds bugs and vulnerabilities in PHP code without running it. This plugin adds the types of WordPress and WP-CLI, checks WordPress hooks, and tells Psalm where user input is dangerous. It supports WordPress 6.9 and 7.
+[Psalm](https://psalm.dev/) finds bugs and vulnerabilities in PHP code without running it. This plugin teaches Psalm the types and hooks of WordPress, and where user input is dangerous. You see mistakes like these before the code runs on a site:
 
 ```php
 // HookNotFound: Hook "save_posts" not found. Did you mean "save_post"?
 add_action( 'save_posts', 'wp_cache_flush' );
 
-function acme_find_posts( WP_REST_Request $request ): array {
-	global $wpdb;
-	$author = $request->get_param( 'author' );
+// TaintedHtml: Detected tainted HTML (CWE-79)
+add_shortcode( 'price', 'acme_price' );
 
-	// TaintedSql: Detected tainted SQL (CWE-89)
-	return $wpdb->get_results( "SELECT * FROM $wpdb->posts WHERE post_author = $author" );
+function acme_price( array $atts ): string {
+	return '<span>' . $atts['currency'] . '</span>';
 }
+
+// MissingPermissionCallback: The REST endpoint has no "permission_callback", so WordPress does not check who calls it.
+register_rest_route( 'acme/v1', '/orders', array(
+	'methods'  => 'DELETE',
+	'callback' => 'acme_delete_orders',
+) );
 ```
+
+`TaintedHtml` is an XSS vulnerability: the author of a post chooses `currency`, and the shortcode doesn't escape it.
 
 ## Installation
 
+The plugin installs Psalm 7, which needs PHP 8.2 or newer to run, but no WordPress installation. Your plugin or theme can still support [older versions of PHP and WordPress](docs/configuration.md#php-version). Install Psalm [in its own directory](docs/configuration.md#psalm-in-its-own-directory) if:
+
+* you use PHPUnit 10 or older
+* your tests also run on PHP before 8.2
+* Composer reports a conflict
+
+Otherwise, run these commands in the directory of your plugin or theme. If it has no `composer.json`, Composer creates one:
+
 ```shell
-composer require --dev -W psalm/plugin-wordpress
-./vendor/bin/psalm --init . 4 # only if you have no psalm.xml yet
+composer require --dev "psalm/plugin-wordpress:^4.0@beta"
+./vendor/bin/psalm --init . 4
 ./vendor/bin/psalm-plugin enable psalm/plugin-wordpress
 ./vendor/bin/psalm
 ```
 
-* While 4.0 is in beta, install `psalm/plugin-wordpress:^4.0@beta`.
-* If you use `humanmade/psalm-plugin-wordpress`, follow [UPGRADING.md](UPGRADING.md) instead.
-* `. 4` analyzes the whole directory with [error level](https://psalm.dev/docs/running_psalm/error_levels/) 4. Level 1 is the strictest, 8 the most lenient.
-* If Psalm doesn't find the functions or constants of your own code, see [Plugins without Composer autoloading](docs/configuration.md#plugins-without-composer-autoloading).
+Version 4.0 is in beta. Without `:^4.0@beta`, Composer installs the stable [3.4](https://github.com/psalm/psalm-plugin-wordpress/tree/3.4.2), which this README doesn't describe.
 
-In an existing project, fix the `Tainted*` issues first, they can be vulnerabilities. Then run `./vendor/bin/psalm --set-baseline` to accept the rest, and Psalm reports only new issues.
+* `--init . 4` creates `psalm.xml` for the whole directory except `vendor`, with [error level](https://psalm.dev/docs/running_psalm/error_levels/) 4. Level 1 is the strictest, 8 the most lenient. Skip this command if you have a `psalm.xml`.
+* To leave out more directories, such as `node_modules`, add them next to `vendor` in `psalm.xml`. If they don't exist in CI, write `<ignoreFiles allowMissingFiles="true">`.
+* If Psalm reports your own functions or constants as undefined, see [Plugins without Composer autoloading](docs/configuration.md#plugins-without-composer-autoloading).
+* To upgrade from `humanmade/psalm-plugin-wordpress`, follow [UPGRADING.md](UPGRADING.md) instead.
 
-A minimal `psalm.xml`:
+## Existing code
 
-```xml
-<?xml version="1.0"?>
-<psalm errorLevel="4" xmlns="https://getpsalm.org/schema/config">
-	<projectFiles>
-		<directory name="." />
-		<ignoreFiles>
-			<directory name="vendor" />
-		</ignoreFiles>
-	</projectFiles>
-	<plugins>
-		<pluginClass class="Psalm\WordPressPlugin\Plugin" />
-	</plugins>
-</psalm>
+Expect hundreds of issues in the first run on an old plugin. You can also [start with fewer](docs/configuration.md#fewer-issues), for example if you already use PHPStan. Fix the `Tainted*` issues first: they can be vulnerabilities, and the baseline would hide them. To list them, run `./vendor/bin/psalm | grep Tainted`. Then accept the rest as the baseline:
+
+```shell
+./vendor/bin/psalm --set-baseline
 ```
+
+Commit `psalm.xml` and the new `psalm-baseline.xml`. From now on, Psalm reports only new issues. After you fix an old one, run `./vendor/bin/psalm --update-baseline`. Until then, Psalm reports `UnusedBaselineEntry` and fails with exit code 2, also in CI.
+
+## Continuous integration
+
+For GitHub Actions, save this as `.github/workflows/psalm.yml` and replace `main` with your default branch. If Psalm finds errors, the job fails and the diff of the pull request shows them. For Psalm in its own directory, GitHub code scanning, GitLab and other systems, see [docs/ci.md](docs/ci.md).
+
+```yaml
+name: Psalm
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  psalm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+      - run: composer install --no-interaction
+      - run: ./vendor/bin/psalm --output-format=github
+```
+
+## PHPStan and PHP_CodeSniffer
+
+You can install and run Psalm next to both. Neither reports the three problems above (checked with PHPStan 2 on level 9, phpstan-wordpress 2.0 and WordPress Coding Standards 3.4).
+
+* PHPStan with [phpstan-wordpress](https://github.com/szepeviktor/phpstan-wordpress) also checks types and hook callbacks. Psalm adds taint analysis, which [PHPStan doesn't have](https://github.com/phpstan/phpstan/issues/8038), and reports typos in hook names and missing permission callbacks.
+* The [WordPress Coding Standards](https://github.com/WordPress/WordPress-Coding-Standards) check whether a value is escaped where it is printed. Psalm follows the value through your functions. It doesn't follow values that are read from the database, such as with `get_option()`, or passed through most WordPress functions, such as `apply_filters()` ([all limits](docs/taint-analysis.md#limits)). It doesn't check nonces or code style either, so keep using the standards.
 
 ## Documentation
 
-* [Configuration](docs/configuration.md): options, WordPress versions, WooCommerce and ACF, globals, constants, tests
+* [Configuration](docs/configuration.md): options, versions, WooCommerce and ACF, globals, constants, tests
 * [Hooks](docs/hooks.md): what is checked, and how to add your own hooks and those of other plugins
 * [Taint analysis](docs/taint-analysis.md): XSS and SQL injection
 * [Issues](docs/issues.md): what an issue means, how to fix or silence it
 
-## Contributing
-
-[tests/README.md](tests/README.md) explains the tests.
-
-Created by @joehoyle, maintained by the Psalm community.
+To contribute, start with [tests/README.md](tests/README.md). Created by Joe Hoyle, maintained in the [Psalm organisation](https://github.com/psalm).

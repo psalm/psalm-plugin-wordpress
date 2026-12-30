@@ -13,11 +13,15 @@ Options of the plugin go into its `<pluginClass>` element in `psalm.xml`:
 
 | Option | Default | Effect |
 | --- | --- | --- |
-| `useDefaultStubs` | `true` | `false` removes the types of WordPress, WP-CLI and the packages below, the types of globals, and the WordPress part of the [taint analysis](taint-analysis.md). Load your own [stubs](https://psalm.dev/docs/running_psalm/configuration/#stubs) instead. While it is `true`, they can add functions, but not change those of WordPress. |
+| `useDefaultStubs` | `true` | `false` removes the types of WordPress, WP-CLI and the packages below, the types of globals, and the WordPress part of the [taint analysis](taint-analysis.md). Load your own [stubs](https://psalm.dev/docs/running_psalm/configuration/#stubs) instead. With `true`, your own stubs can add functions, but can't change those of WordPress. |
 | `useDefaultHooks` | `true` | `false` removes the hooks of WordPress. |
 | `requireAllParams` | `false` | `true` reports `TooFewArguments` if `do_action()` or `apply_filters()` passes fewer arguments than the hook has. |
 | `reportAllUnknownHooks` | `false` | `true` reports every [unknown hook](hooks.md#unknown-hooks), not only likely typos. |
 | `hooks` | none | Hooks of other plugins, see [Hooks](hooks.md#add-the-hooks-of-another-plugin). |
+
+## PHP version
+
+Psalm takes the lowest PHP version that `require.php` in your `composer.json` allows, such as 7.4 for `>=7.4`, and reports newer syntax. To set another version, use [`phpVersion`](https://psalm.dev/docs/running_psalm/configuration/#phpversion) in `psalm.xml`.
 
 ## WordPress version
 
@@ -27,7 +31,43 @@ Composer installs the types of the newest WordPress 7. To check your code agains
 composer require --dev php-stubs/wordpress-stubs:~6.9.1
 ```
 
-This doesn't change the list of hooks. Versions before 6.9 aren't supported.
+This doesn't change the list of hooks.
+
+6.9 is the oldest version you can choose. You can still analyze a plugin that supports older ones, but Psalm then doesn't notice calls of functions that are missing in those versions.
+
+## Psalm in its own directory
+
+Psalm can't be installed next to PHPUnit 10 or older. It also makes `composer install` fail on PHP before 8.2, for example in a CI job that runs your tests on PHP 7.4. In these cases, or if Composer reports another conflict, give Psalm its own `composer.json`. Run this in the directory of your plugin or theme:
+
+```shell
+mkdir -p tools/psalm
+composer require --working-dir=tools/psalm "psalm/plugin-wordpress:^4.0@beta"
+./tools/psalm/vendor/bin/psalm --init . 4
+./tools/psalm/vendor/bin/psalm-plugin enable psalm/plugin-wordpress
+```
+
+In `psalm.xml`, replace the `<ignoreFiles>` inside `<projectFiles>`:
+
+```xml
+<ignoreFiles allowMissingFiles="true">
+	<directory name="vendor" />
+	<directory name="tools" />
+</ignoreFiles>
+```
+
+Add `tools/psalm/vendor` to `.gitignore`, and commit `composer.json` and `composer.lock` of `tools/psalm`.
+
+If your plugin has a `composer.json`, install its dependencies too, because Psalm needs their types. Then run `./tools/psalm/vendor/bin/psalm`. Use this path wherever the documentation says `./vendor/bin/psalm`, and add `--working-dir=tools/psalm` where it installs types with `composer require`. For CI, see [the changed steps](ci.md#psalm-in-its-own-directory).
+
+## Fewer issues
+
+To see mainly the [issues about WordPress](issues.md) and the [taint analysis](taint-analysis.md), for example because PHPStan already checks your types, change two attributes of `<psalm>` in `psalm.xml`. `psalm --init . 4` sets them to `4` and `true`:
+
+```xml
+<psalm errorLevel="8" findUnusedCode="false" xmlns="https://getpsalm.org/schema/config">
+```
+
+Most of the other issues that remain are about functions, classes and constants that Psalm can't find, and `MissingOverrideAttribute`. [Issues](issues.md#common-issues-of-psalm) says how to solve them.
 
 ## WooCommerce and Advanced Custom Fields
 
