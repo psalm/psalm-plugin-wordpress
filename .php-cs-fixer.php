@@ -24,14 +24,13 @@ return (new Config())
     ->setFinder(
         (new Finder())
             ->in([
-                __DIR__ . '/Handler',
+                __DIR__ . '/src',
                 __DIR__ . '/stubs',
                 __DIR__ . '/tests',
             ])
             ->name('*.php')
-            ->exclude(['vendor', 'wordpress', 'psalm'])
+            ->exclude('psalm')
             ->append([
-                __DIR__ . '/Plugin.php',
                 __FILE__,
             ]),
     )

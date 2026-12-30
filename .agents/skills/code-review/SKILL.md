@@ -27,5 +27,4 @@ description: Use when reviewing a pull request or diff of psalm-plugin-wordpress
 
 - Code style.
 - What CI reports.
-- The `// phpcs:` lines in stubs.
 - A missed finding that the PR names as a limit.
