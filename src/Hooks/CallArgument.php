@@ -15,9 +15,15 @@ use Psalm\Context;
 use Psalm\Internal\Analyzer\Statements\Expression\ExpressionIdentifier;
 use Psalm\Internal\Analyzer\Statements\Expression\Fetch\ConstFetchAnalyzer;
 use Psalm\Internal\Analyzer\Statements\Expression\SimpleTypeInferer;
+use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\StatementsSource;
 use Psalm\Type\Union;
 
+/**
+ * An argument of a call.
+ *
+ * @internal
+ */
 final class CallArgument
 {
     /**
@@ -35,6 +41,9 @@ final class CallArgument
         return null;
     }
 
+    /**
+     * The type of an argument that Psalm did not analyze yet, as in a params provider.
+     */
     public static function getType(Expr $parser_param, ?Context $context, StatementsSource $statements_source): ?Union
     {
         // the context has the value before the assignment.
@@ -42,7 +51,7 @@ final class CallArgument
             return null;
         }
 
-        if (isset($statements_source->node_data)) {
+        if ($statements_source instanceof StatementsAnalyzer) {
             $mode_type = SimpleTypeInferer::infer(
                 $statements_source->getCodebase(),
                 $statements_source->node_data,
@@ -68,7 +77,7 @@ final class CallArgument
             $statements_source,
         );
 
-        if (! $extended_var_id) {
+        if ($extended_var_id === null) {
             return null;
         }
 

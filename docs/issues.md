@@ -1,13 +1,13 @@
 # Issues
 
-The first three issues come from this plugin. Psalm reports them at every error level.
+The first four issues come from this plugin. Psalm reports them at every error level.
 
 ## HookNotFound
 
-The hook doesn't exist, or is of the other kind (action or filter).
+The name looks like a typo of a known hook, or the hook is of the other kind (action or filter). [Other unknown hooks](hooks.md#unknown-hooks) are reported only with `reportAllUnknownHooks`.
 
 ```php
-// HookNotFound: Hook "save_posts" not found
+// HookNotFound: Hook "save_posts" not found. Did you mean "save_post"?
 add_action( 'save_posts', 'wp_cache_flush' );
 
 // HookNotFound: Hook "the_content" is a filter not an action
@@ -49,6 +49,27 @@ add_action( 'shop_paid', 'wp_cache_flush' );
 // No issue
 add_action( 'shop_order_paid', 'wp_cache_flush' );
 ```
+
+## MissingPermissionCallback
+
+A REST route has no `permission_callback`. WordPress then calls it without checking who asks, and shows a notice only in debug mode.
+
+```php
+// MissingPermissionCallback: The REST endpoint has no "permission_callback", so WordPress does not check who calls it. Pass a callback that checks the permission, or "__return_true" if it is public on purpose
+register_rest_route( 'shop/v1', '/orders', array(
+	'methods'  => 'DELETE',
+	'callback' => 'shop_delete_orders',
+) );
+
+// No issue
+register_rest_route( 'shop/v1', '/orders', array(
+	'methods'             => 'DELETE',
+	'callback'            => 'shop_delete_orders',
+	'permission_callback' => fn(): bool => current_user_can( 'manage_options' ),
+) );
+```
+
+Psalm checks only options that are written as an array in the call.
 
 ## Silence an issue
 

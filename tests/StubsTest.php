@@ -10,10 +10,13 @@ use PHPUnit\Framework\TestCase;
 use Psalm\Config;
 use Psalm\Plugin\RegistrationInterface;
 use Psalm\WordPressPlugin\Handler\StubDocblockHandler;
+use Psalm\WordPressPlugin\PackageDirectory;
 use Psalm\WordPressPlugin\Plugin;
+use Psalm\WordPressPlugin\Stubs;
 
-#[CoversClass(Plugin::class)]
-final class PackageLookupTest extends TestCase
+#[CoversClass(Stubs::class)]
+#[CoversClass(PackageDirectory::class)]
+final class StubsTest extends TestCase
 {
     private string $otherVendor;
 
@@ -27,15 +30,31 @@ final class PackageLookupTest extends TestCase
 
     protected function tearDown(): void
     {
-        array_map(unlink(...), [...glob($this->otherVendor . '/*.php'), $this->otherVendor . '/composer/installed.php']);
+        array_map(unlink(...), [...glob($this->otherVendor . '/*.php'), ...glob($this->otherVendor . '/composer/*.php')]);
         rmdir($this->otherVendor . '/composer');
         rmdir($this->otherVendor);
     }
 
     #[Test]
+    public function finds_the_files_from_any_working_directory(): void
+    {
+        $cwd = (string) getcwd();
+        chdir(sys_get_temp_dir());
+
+        try {
+            $files = [...Stubs::getVendorFiles(), ...Stubs::getOwnFiles()];
+
+            self::assertNotEmpty($files);
+            self::assertSame($files, array_values(array_filter($files, is_file(...))));
+        } finally {
+            chdir($cwd);
+        }
+    }
+
+    #[Test]
     public function uses_the_packages_installed_with_the_plugin(): void
     {
-        $stubFiles = $this->registerStubs(array_fill_keys([
+        $files = $this->getVendorFilesWith(array_fill_keys([
             'psalm/plugin-wordpress',
             'php-stubs/wordpress-stubs',
             'php-stubs/wordpress-globals',
@@ -45,9 +64,9 @@ final class PackageLookupTest extends TestCase
             'php-stubs/acf-pro-stubs',
         ], $this->otherVendor));
 
-        self::assertNotEmpty($stubFiles);
+        self::assertNotEmpty($files);
         self::assertSame([], array_filter(
-            $stubFiles,
+            $files,
             static fn(string $file): bool => ! str_starts_with($file, dirname(__DIR__)),
         ));
     }
@@ -63,37 +82,29 @@ final class PackageLookupTest extends TestCase
             touch($this->otherVendor . '/' . $name);
         }
 
-        $previous = StubDocblockHandler::$stubFiles;
-        try {
-            $stubFiles = $this->registerStubs([
-                $pluginName => dirname(__DIR__),
-                'php-stubs/wordpress-stubs' => $vendor . 'wordpress-stubs',
-                'php-stubs/wordpress-globals' => $vendor . 'wordpress-globals',
-                'php-stubs/wp-cli-stubs' => $vendor . 'wp-cli-stubs',
-                'php-stubs/woocommerce-stubs' => $this->otherVendor,
-                'php-stubs/acf-pro-stubs' => $this->otherVendor,
-            ]);
-            $silenced = StubDocblockHandler::$stubFiles;
-        } finally {
-            StubDocblockHandler::$stubFiles = $previous;
-        }
+        $files = $this->getVendorFilesWith([
+            $pluginName => dirname(__DIR__),
+            'php-stubs/wordpress-stubs' => $vendor . 'wordpress-stubs',
+            'php-stubs/wordpress-globals' => $vendor . 'wordpress-globals',
+            'php-stubs/wp-cli-stubs' => $vendor . 'wp-cli-stubs',
+            'php-stubs/woocommerce-stubs' => $this->otherVendor,
+            'php-stubs/acf-pro-stubs' => $this->otherVendor,
+        ]);
 
         $directory = realpath($this->otherVendor) . DIRECTORY_SEPARATOR;
-        $expected = array_map(static fn(string $name): string => $directory . $name, $names);
-        self::assertEqualsCanonicalizing($expected, array_values(array_filter(
-            $stubFiles,
-            static fn(string $file): bool => str_starts_with($file, $directory),
-        )));
-        self::assertSame([], array_diff($expected, array_keys($silenced)));
+        self::assertEqualsCanonicalizing(
+            array_map(static fn(string $name): string => $directory . $name, $names),
+            array_values(array_filter($files, static fn(string $file): bool => str_starts_with($file, $directory))),
+        );
     }
 
     /**
-     * Runs the plugin with one more Composer installation in the process.
+     * The stub files that the plugin loads, and whose docblock issues it drops, with one more Composer installation in the process.
      *
      * @param array<string, string> $packages install paths by package name
-     * @return list<string> the registered stub files
+     * @return list<string>
      */
-    private function registerStubs(array $packages): array
+    private function getVendorFilesWith(array $packages): array
     {
         $installed = [
             'root' => ['name' => 'other/project'],
@@ -104,28 +115,16 @@ final class PackageLookupTest extends TestCase
         ];
         file_put_contents($this->otherVendor . '/composer/installed.php', '<?php return ' . var_export($installed, true) . ';');
 
-        $registration = new class implements RegistrationInterface {
-            /** @var list<string> */
-            public array $stubFiles = [];
-
-            public function addStubFile(string $file_name): void
-            {
-                $this->stubFiles[] = $file_name;
-            }
-
-            public function registerHooksFromClass(string $handler): void {}
-        };
-
         // Prepended, as the autoloader of a Psalm installed outside of the project is.
         $loader = new ClassLoader($this->otherVendor);
         $loader->register(true);
 
         try {
-            (new Plugin())($registration, new \SimpleXMLElement('<pluginClass><useDefaultHooks value="false" /></pluginClass>'));
+            (new Plugin())($this->createStub(RegistrationInterface::class), new \SimpleXMLElement('<pluginClass><useDefaultHooks value="false" /></pluginClass>'));
+
+            return array_keys(StubDocblockHandler::$stubFiles);
         } finally {
             $loader->unregister();
         }
-
-        return $registration->stubFiles;
     }
 }

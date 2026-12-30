@@ -55,14 +55,28 @@ final class PsalmProcessTest extends TestCase
             add_action( 'order_e2e_typo', function (): void {}, 10, 0 );
             EOD);
 
+        // only the worker that analyzes this file knows "order_e2e_paid", so it is no suggestion.
+        $this->write('src/a_resolved_by_analysis.php', <<<'EOD'
+            <?php
+            $hook = 'order_e2e_' . 'paid';
+            do_action( $hook );
+            add_action( 'order_e2e_piad', function (): void {}, 10, 0 );
+            EOD);
+
+        $this->write('src/a_similar.php', "<?php\nadd_action( 'order_e2e_refudned', function (): void {}, 10, 0 );\n");
+        $this->write('src/b_similar.php', "<?php\ndo_action( 'order_e2e_refunded' );\n");
+
         $expected = [
+            'a_resolved_by_analysis.php: HookNotFound: Hook "order_e2e_piad" not found',
+            'a_similar.php: HookNotFound: Hook "order_e2e_refudned" not found. Did you mean "order_e2e_refunded"?',
             'a_undeclared.php: HookNotFound: Hook "order_e2e_typo" not found',
             'a_undeclared.php: HookNotFound: Hook "order_e2e_vendor" not found',
         ];
         $hook_issues = static fn(array $issues): array => array_values(array_filter($issues, static fn(string $issue): bool => str_contains($issue, ': Hook')));
 
-        self::assertSame($expected, $hook_issues($this->runPsalm(1)));
-        self::assertSame($expected, $hook_issues($this->runPsalm(3)));
+        $option = '<reportAllUnknownHooks value="true" />';
+        self::assertSame($expected, $hook_issues($this->runPsalm(1, pluginConfig: $option)));
+        self::assertSame($expected, $hook_issues($this->runPsalm(3, pluginConfig: $option)));
     }
 
     #[Test]
@@ -116,10 +130,10 @@ final class PsalmProcessTest extends TestCase
     #[Test]
     public function class_name_before_4_0_still_loads_the_plugin(): void
     {
-        $this->write('src/hook.php', "<?php\nadd_action( 'no_such_hook', function (): void {} );\n");
+        $this->write('src/hook.php', "<?php\nadd_action( 'save_pots', function (): void {} );\n");
 
         self::assertSame(
-            ['hook.php: HookNotFound: Hook "no_such_hook" not found'],
+            ['hook.php: HookNotFound: Hook "save_pots" not found. Did you mean "save_post"?'],
             $this->runPsalm(1, plugins: '<pluginClass class="PsalmWordPress\Plugin" />'),
         );
     }
@@ -140,7 +154,7 @@ final class PsalmProcessTest extends TestCase
     /** @return iterable<string, array{string}> */
     public static function provideEntriesWithBothNames(): iterable
     {
-        $old = '<pluginClass class="PsalmWordPress\Plugin"><useDefaultStubs value="false" /><useDefaultHooks value="false" /></pluginClass>';
+        $old = '<pluginClass class="PsalmWordPress\Plugin"><useDefaultStubs value="false" /><useDefaultHooks value="false" /><reportAllUnknownHooks value="true" /></pluginClass>';
         $new = '<pluginClass class="Psalm\WordPressPlugin\Plugin" />';
 
         yield 'options first' => [$old . $new];

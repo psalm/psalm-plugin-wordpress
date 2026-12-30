@@ -6,7 +6,7 @@
 [Psalm](https://psalm.dev/) finds bugs and vulnerabilities in PHP code without running it. This plugin adds the types of WordPress and WP-CLI, checks WordPress hooks, and tells Psalm where user input is dangerous. It supports WordPress 6.9 and 7.
 
 ```php
-// HookNotFound: Hook "save_posts" not found
+// HookNotFound: Hook "save_posts" not found. Did you mean "save_post"?
 add_action( 'save_posts', 'wp_cache_flush' );
 
 function acme_find_posts( WP_REST_Request $request ): array {

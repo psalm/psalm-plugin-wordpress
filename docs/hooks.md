@@ -12,12 +12,16 @@ add_action( 'save_post', 'shop_update_index', 10, 2 );
 function shop_update_index( int $post_id, WP_Post $post ): void {}
 ```
 
-* The hook exists and has the right kind (action or filter), also in `remove_action()`, `has_filter()` and similar functions. If not, Psalm reports [`HookNotFound`](issues.md#hooknotfound).
+* The hook has the right kind (action or filter) and its name is no [typo](#unknown-hooks), also in `remove_action()`, `has_filter()` and similar functions. If not, Psalm reports [`HookNotFound`](issues.md#hooknotfound).
 * The callback accepts the arguments of the hook. It may ignore all of them.
 * The callback of a filter returns the type of the filtered value.
 * `do_action()` and `apply_filters()` pass the documented types.
 
 `apply_filters()` returns the documented type.
+
+## Unknown hooks
+
+Most unknown hooks belong to a plugin that isn't installed, so Psalm reports a name only if it looks like a typo of a known hook, such as `save_pots` or `save-post` for `save_post`. To report every unknown hook, set [`reportAllUnknownHooks`](configuration.md) to `true`.
 
 ## Where hooks come from
 
@@ -76,7 +80,7 @@ Then add the directory to `psalm.xml`:
 </pluginClass>
 ```
 
-Psalm reads `actions.json`, `filters.json` and `hooks.json` in a directory. `recursive="true"` also includes its direct subdirectories, but not deeper ones. Paths are relative to `psalm.xml`.
+Psalm reads `actions.json`, `filters.json` and `hooks.json` in a directory. `recursive="true"` also includes all directories below. Paths are relative to `psalm.xml`.
 
 The generator leaves out hooks without a docblock, and Psalm can't match names like `'order_status_' . $status` in the generated files. Write these by hand into `hooks/acme-shop/hooks.json`, with `{$name}` for the variable part:
 

@@ -1,6 +1,5 @@
 /docs export-ignore
 /UPGRADING.md export-ignore
-/psalm-baseline.xml export-ignore
 /.editorconfig export-ignore
 /.gitattributes export-ignore
 /.github export-ignore

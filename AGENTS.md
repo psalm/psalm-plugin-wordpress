@@ -21,12 +21,13 @@ there. Don't hide a problem with a suppression or a baseline entry.
 
 - A stub annotation comes before a hook, a hook before a rewrite. Delete an override when php-stubs is the same or
   better (#95, #101).
-- `src/Handler/` holds the classes that Psalm calls, one per topic, registered in `Plugin::__invoke()`. `src/Hooks/` is
-  what they know about WordPress hooks. `Plugin.php` only registers: put no other logic there.
-- `registerHooksFromClass()` does not autoload: it throws "Plugins must be loaded before registration". Load the class
-  first, unless it is used before.
-- Stubs of one topic get their own file in `stubs/`. Whatever depends on the default stubs must be off when
-  `useDefaultStubs` is `false`.
+- `src/Handler/` holds the classes that Psalm calls, one per topic. `src/Hooks/` is what they know about WordPress
+  hooks. `Plugin.php` only wires them together: put no other logic there.
+- Whatever depends on the default stubs must be off when `useDefaultStubs` is `false`: such a handler belongs in
+  `Plugin::DEFAULT_STUBS_HANDLERS`, any other in `Plugin::HANDLERS`.
+- Stubs of one topic get their own file in `stubs/`, listed in `Stubs::getOwnFiles()`.
+- Only `Plugin`, the options in `psalm.xml` and the names of the issues are public. A new class is `@internal`.
+- `compat/` has the class name that `psalm.xml` files from before 4.0 use. Nothing else belongs there.
 - Composer ships the repository. A new development file needs an `export-ignore` line in `.gitattributes`.
 
 ## Psalm traps
@@ -36,7 +37,7 @@ there. Don't hide a problem with a suppression or a baseline entry.
   result (#95, #101, #102, #103). Start from the upstream docblock of the newest stubs and change only what is wrong.
   Other methods of a redeclared class stay.
 - Psalm ignores an inline `@var` inside `define()`: the constant gets the type inferred from the value, which is `mixed`
-  for the `$x = ...` form of `stubs/globals.php`. Use `/** @var bool */ const NAME = true;` (#91). A constant that a
+  for the `$x = ...` form of `stubs/constants.php`. Use `/** @var bool */ const NAME = true;` (#91). A constant that a
   site configures needs a general type, or correct conditions on it are reported.
 - `@property` tags of a stub class seal it, so undocumented magic properties are reported. `@psalm-no-seal-properties`
   reopens it (#92: plugins add `$wpdb->my_table`).

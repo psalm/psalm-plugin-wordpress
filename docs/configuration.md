@@ -16,6 +16,7 @@ Options of the plugin go into its `<pluginClass>` element in `psalm.xml`:
 | `useDefaultStubs` | `true` | `false` removes the types of WordPress, WP-CLI and the packages below, the types of globals, and the WordPress part of the [taint analysis](taint-analysis.md). Load your own [stubs](https://psalm.dev/docs/running_psalm/configuration/#stubs) instead. While it is `true`, they can add functions, but not change those of WordPress. |
 | `useDefaultHooks` | `true` | `false` removes the hooks of WordPress. |
 | `requireAllParams` | `false` | `true` reports `TooFewArguments` if `do_action()` or `apply_filters()` passes fewer arguments than the hook has. |
+| `reportAllUnknownHooks` | `false` | `true` reports every [unknown hook](hooks.md#unknown-hooks), not only likely typos. |
 | `hooks` | none | Hooks of other plugins, see [Hooks](hooks.md#add-the-hooks-of-another-plugin). |
 
 ## WordPress version

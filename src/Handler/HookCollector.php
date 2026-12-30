@@ -12,6 +12,8 @@ use Psalm\WordPressPlugin\Hooks\HookRegistry;
 /**
  * Registers the hooks the project declares before the analysis workers are forked: the result must not depend on the
  * order of the files or on the number of threads.
+ *
+ * @internal
  */
 final class HookCollector implements AfterCodebasePopulatedInterface
 {
@@ -23,25 +25,20 @@ final class HookCollector implements AfterCodebasePopulatedInterface
     {
         $codebase = $event->getCodebase();
         foreach (self::getFiles($codebase) as $file_path) {
-            $visitor = new HookDeclarationVisitor($codebase);
             try {
                 if (preg_match(self::DECLARATION_PATTERN, $codebase->getFileContents($file_path)) !== 1) {
                     continue;
                 }
 
                 $traverser = new NodeTraverser();
-                $traverser->addVisitor($visitor);
+                $traverser->addVisitor(new HookDeclarationVisitor($codebase));
                 $traverser->traverse($codebase->getStatementsForFile($file_path));
             } catch (\Exception $e) {
-                // best effort, e.g. the file is gone: register the hooks found before the failure.
+                // best effort, e.g. the file is gone: the hooks found before the failure stay registered.
             }
-
-            foreach ($visitor->hooks as $hook) {
-                HookRegistry::register($hook['name'], $hook['types'], $hook['hook_type'], $hook['deprecated'], $hook['has_unknown_args']);
-            }
-
-            HookRegistry::$guesses += $visitor->guesses;
         }
+
+        HookRegistry::indexNames();
     }
 
     /**
@@ -67,7 +64,7 @@ final class HookCollector implements AfterCodebasePopulatedInterface
         }
 
         $files = array_filter(array_unique($files), static fn(string $file_path): bool => ! $codebase->scanner->isStubFile($file_path));
-        // registerHook() merges the types in the order of the calls
+        // the registry merges the types in the order of the calls
         sort($files);
 
         return $files;
