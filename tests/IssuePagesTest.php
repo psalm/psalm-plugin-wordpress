@@ -41,10 +41,11 @@ final class IssuePagesTest extends TestCase
         $expected = [];
         foreach ([...self::getIssuesWithPage(), 'index'] as $page) {
             $issues_of_blocks = [];
-            preg_match_all('/```php\n(.*?)```/s', self::read($page), $blocks, PREG_OFFSET_CAPTURE);
+            $text = self::read($page);
+            preg_match_all('/```php\n(.*?)```/s', $text, $blocks, PREG_OFFSET_CAPTURE);
             foreach ($blocks[1] as [$code, $offset]) {
                 // the empty lines keep the line numbers of the page
-                $line = substr_count(self::read($page), "\n", 0, $offset);
+                $line = substr_count($text, "\n", 0, $offset);
                 $code = '<?php' . str_repeat("\n", $line) . $code;
                 $file = "$page.md-$line.php";
                 $this->write("src/$file", $code);
@@ -70,25 +71,33 @@ final class IssuePagesTest extends TestCase
     }
 
     /**
-     * Reads the comments "// Issue: message", which belong to the first line of code after them.
+     * Reads the comments "// Issue: message", which belong to the first line of code after them. Other comments right
+     * after one continue its message.
      *
      * @return list<string>
      */
     private static function getExpectedIssues(string $file, string $code): array
     {
         $issues = [];
-        $comment = '';
-        foreach (\PhpToken::tokenize($code) as $token) {
-            if ($token->is(T_COMMENT)) {
-                $comment .= substr($token->text, 2);
-            } elseif (! $token->isIgnorable()) {
-                if (preg_match('/^ [A-Z]\w+: /', $comment) === 1) {
-                    $issues[] = "$file:$token->line$comment";
+        $pending = [];
+        foreach (explode("\n", $code) as $i => $line) {
+            $line = trim($line);
+            if (preg_match('~^// [A-Z]\w+: ~', $line) === 1) {
+                $pending[$i + 1] = substr($line, 3);
+            } elseif (str_starts_with($line, '//')) {
+                if ($pending !== []) {
+                    $pending[array_key_last($pending)] .= substr($line, 2);
+                }
+            } elseif (preg_match('~^(/?\*|$)~', $line) !== 1) {
+                foreach ($pending as $issue) {
+                    $issues[] = "$file:" . ($i + 1) . " $issue";
                 }
 
-                $comment = '';
+                $pending = [];
             }
         }
+
+        self::assertSame([], $pending, "$file:" . array_key_first($pending) . ' expects an issue, but there is no code after it');
 
         return $issues;
     }
@@ -107,6 +116,6 @@ final class IssuePagesTest extends TestCase
 
     private static function read(string $page): string
     {
-        return (string) file_get_contents(self::DIRECTORY . $page . '.md');
+        return str_replace("\r\n", "\n", (string) file_get_contents(self::DIRECTORY . $page . '.md'));
     }
 }
