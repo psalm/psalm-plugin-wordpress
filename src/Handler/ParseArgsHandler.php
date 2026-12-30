@@ -14,6 +14,8 @@ use Psalm\Type\Union;
 
 /**
  * Types `wp_parse_args( $args, $defaults )` of arrays as `array_merge( $defaults, $args )`, which it calls
+ *
+ * @internal
  */
 final class ParseArgsHandler implements FunctionReturnTypeProviderInterface
 {

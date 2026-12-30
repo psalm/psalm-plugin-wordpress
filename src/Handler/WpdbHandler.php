@@ -8,6 +8,11 @@ use Psalm\Plugin\EventHandler\Event\AfterClassLikeVisitEvent;
 use Psalm\Plugin\EventHandler\Event\AfterMethodCallAnalysisEvent;
 use Psalm\Type\TaintKind;
 
+/**
+ * What stubs can't say about wpdb: a query changes its state and is a sink of SQL, prepare() makes an unpacked array safe.
+ *
+ * @internal
+ */
 final class WpdbHandler implements AfterClassLikeVisitInterface, AfterMethodCallAnalysisInterface
 {
     private const SQL_METHODS = [ 'query', 'get_results', 'get_row', 'get_var', 'get_col' ];
