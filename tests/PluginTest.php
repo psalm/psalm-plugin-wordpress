@@ -12,6 +12,7 @@ use Psalm\Internal\Provider\FileProvider;
 use Psalm\Internal\Provider\Providers;
 use Psalm\Plugin\RegistrationInterface;
 use Psalm\WordPressPlugin\Handler\HookCallHandler;
+use Psalm\WordPressPlugin\Hooks\HookKind;
 use Psalm\WordPressPlugin\Hooks\HookRegistry;
 use Psalm\WordPressPlugin\Plugin;
 
@@ -55,13 +56,14 @@ final class PluginTest extends TestCase
 
         (new Plugin())($registration, new \SimpleXMLElement('<pluginClass><requireAllParams value="true" /></pluginClass>'));
         self::assertTrue(HookCallHandler::$requireAllParams);
-        self::assertArrayHasKey('init', HookRegistry::$hooks);
+        self::assertNotNull(HookRegistry::find('init', HookKind::Action));
 
         (new Plugin())($registration, new \SimpleXMLElement(
             '<pluginClass><useDefaultStubs value="false" /><useDefaultHooks value="false" /></pluginClass>',
         ));
         self::assertFalse(HookCallHandler::$requireAllParams);
-        self::assertSame([], HookRegistry::$hooks);
+        self::assertNull(HookRegistry::find('init', HookKind::Action));
+        self::assertNull(HookRegistry::find('the_content', HookKind::Filter));
     }
 
     #[Test]
@@ -116,7 +118,7 @@ final class PluginTest extends TestCase
             ]}}]}
             EOD));
 
-        self::assertSame(['mixed', 'mixed', 'int'], array_map(strval(...), HookRegistry::$hooks['acme_paid']['types']));
+        self::assertSame(['mixed', 'mixed', 'int'], array_map(strval(...), HookRegistry::find('acme_paid', HookKind::Action)?->types ?? []));
     }
 
     /**
@@ -170,7 +172,7 @@ final class PluginTest extends TestCase
 
             self::assertNotEmpty($registration->stubFiles);
             self::assertSame($registration->stubFiles, array_values(array_filter($registration->stubFiles, 'is_file')));
-            self::assertArrayHasKey('init', HookRegistry::$hooks);
+            self::assertNotNull(HookRegistry::find('init', HookKind::Action));
         } finally {
             chdir($cwd);
         }

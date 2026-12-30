@@ -39,8 +39,7 @@ final class Plugin implements PluginEntryPointInterface
             return;
         }
 
-        HookRegistry::$hooks = [];
-        HookRegistry::$guesses = [];
+        HookRegistry::reset();
 
         // Psalm takes only loaded classes
         foreach ([ HookCallHandler::class, ParseUrlHandler::class, HookCollector::class ] as $handler) {

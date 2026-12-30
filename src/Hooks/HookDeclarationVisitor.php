@@ -23,36 +23,35 @@ use Psalm\Exception\TypeParseTreeException;
 use Psalm\Type;
 use Psalm\Type\Union;
 
+/**
+ * Registers the hooks that the calls in a file declare.
+ *
+ * @internal
+ */
 final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
 {
     /**
-     * The hook type, the position and the name of the param with the hook name, and the position of the param "args" with
+     * The kind of the hook, the position and the name of the param with the hook name, and the position of the param "args" with
      * the arguments of the hook.
      */
     private const DECLARATIONS = [
-        'apply_filters' => [ 'filter', 0, 'hook_name', null ],
-        'apply_filters_ref_array' => [ 'filter', 0, 'hook_name', 1 ],
-        'apply_filters_deprecated' => [ 'filter', 0, 'hook_name', 1 ],
-        'do_action' => [ 'action', 0, 'hook_name', null ],
-        'do_action_ref_array' => [ 'action', 0, 'hook_name', 1 ],
-        'do_action_deprecated' => [ 'action', 0, 'hook_name', 1 ],
-        'wp_schedule_event' => [ 'action', 2, 'hook', 3 ],
-        'wp_schedule_single_event' => [ 'action', 1, 'hook', 2 ],
+        'apply_filters' => [ HookKind::Filter, 0, 'hook_name', null ],
+        'apply_filters_ref_array' => [ HookKind::Filter, 0, 'hook_name', 1 ],
+        'apply_filters_deprecated' => [ HookKind::Filter, 0, 'hook_name', 1 ],
+        'do_action' => [ HookKind::Action, 0, 'hook_name', null ],
+        'do_action_ref_array' => [ HookKind::Action, 0, 'hook_name', 1 ],
+        'do_action_deprecated' => [ HookKind::Action, 0, 'hook_name', 1 ],
+        'wp_schedule_event' => [ HookKind::Action, 2, 'hook', 3 ],
+        'wp_schedule_single_event' => [ HookKind::Action, 1, 'hook', 2 ],
         // WooCommerce action scheduler.
-        'as_schedule_recurring_action' => [ 'action', 2, 'hook', 3 ],
-        'as_schedule_cron_action' => [ 'action', 2, 'hook', 3 ],
-        'as_schedule_single_action' => [ 'action', 1, 'hook', 2 ],
-        'as_enqueue_async_action' => [ 'action', 0, 'hook', 1 ],
+        'as_schedule_recurring_action' => [ HookKind::Action, 2, 'hook', 3 ],
+        'as_schedule_cron_action' => [ HookKind::Action, 2, 'hook', 3 ],
+        'as_schedule_single_action' => [ HookKind::Action, 1, 'hook', 2 ],
+        'as_enqueue_async_action' => [ HookKind::Action, 0, 'hook', 1 ],
     ];
 
     /** @var ?PhpParser\Comment\Doc */
     protected $last_doc = null;
-
-    /** @var list<array{name: string, hook_type: ''|'action'|'filter', types: list<Union>, deprecated: bool, has_unknown_args: bool}> */
-    public $hooks = [];
-
-    /** @var array<string, true> */
-    public array $guesses = [];
 
     /** @var array<string, string> the last literal assigned to a variable, in any scope */
     private array $literals = [];
@@ -74,13 +73,12 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
 
     private function getHookName(PhpParser\Node\Expr $name): ?string
     {
-        // hooks of other files are matched by value, so a constant has to be resolved to its value
-        return HookName::getLiteral(
+        return HookName::readBeforeAnalysis(
             $this->codebase,
             $name,
             $this->useNamespace === '' ? null : $this->useNamespace,
             $this->class_names === [] ? null : end($this->class_names),
-        ) ?? HookName::getPattern($name);
+        );
     }
 
     #[\Override]
@@ -192,13 +190,13 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         }
 
         $function = (string) $node->name;
-        // there are custom implementations of "deprecated_hook", e.g. for "wcs". They say nothing about the hook type.
-        $declaration = self::DECLARATIONS[ $function ] ?? (str_ends_with($function, '_deprecated_hook') ? [ '', 0, 'hook', null ] : null);
+        // there are custom implementations of "deprecated_hook", e.g. for "wcs". They say nothing about the kind.
+        $declaration = self::DECLARATIONS[ $function ] ?? (str_ends_with($function, '_deprecated_hook') ? [ null, 0, 'hook', null ] : null);
         if ($declaration === null) {
             return null;
         }
 
-        [ $hook_type, $name_position, $name_param, $args_position ] = $declaration;
+        [ $kind, $name_position, $name_param, $args_position ] = $declaration;
         $doc = $this->last_doc;
         $this->last_doc = null;
 
@@ -206,17 +204,17 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         $name = CallArgument::find($node->args, $name_position, $name_param);
         $hook_name = $name === null ? null : $this->getHookName($name);
         if (! $hook_name) {
-            if ($hook_type !== '' && $name instanceof Variable && is_string($name->name) && isset($this->literals[ $name->name ])) {
-                $this->guesses[ $this->literals[ $name->name ] ] = true;
+            if ($kind !== null && $name instanceof Variable && is_string($name->name) && isset($this->literals[ $name->name ])) {
+                HookRegistry::addGuess($this->literals[ $name->name ]);
             }
 
             return null;
         }
 
         $is_deprecated = str_contains($function, '_deprecated');
-        $types = $hook_type === '' ? [] : $this->getArgumentTypes($node, $args_position, $name_param === 'hook');
+        $types = $kind === null ? [] : $this->getArgumentTypes($node, $args_position, $name_param === 'hook');
         $has_unknown_args = $types === null;
-        if ($hook_type !== '' && $doc !== null) {
+        if ($kind !== null && $doc !== null) {
             // quick and dirty.
             $is_deprecated = $is_deprecated || preg_match('/\* *@deprecated/', $doc->getText()) === 1;
 
@@ -226,15 +224,7 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
             }
         }
 
-        // cannot assign to hooks directly, as this would mean we overwrite if this hook exists multiple times in this file
-        // all type handling logic is better handled in a single place later where hooks get registered.
-        $this->hooks[] = [
-            'name' => $hook_name,
-            'hook_type' => $hook_type,
-            'types' => $types ?? [],
-            'deprecated' => $is_deprecated,
-            'has_unknown_args' => $has_unknown_args,
-        ];
+        HookRegistry::register($hook_name, $kind, $types ?? [], $is_deprecated, $has_unknown_args);
 
         return null;
     }
