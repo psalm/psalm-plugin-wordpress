@@ -1,6 +1,6 @@
 # Issues
 
-The first four issues come from this plugin. Psalm reports them at every error level.
+The first five issues come from this plugin. Psalm reports them at every error level, except `PrivateWordPressFunction`.
 
 ## HookNotFound
 
@@ -70,6 +70,23 @@ register_rest_route( 'shop/v1', '/orders', array(
 ```
 
 Psalm checks only options that are written as an array in the call.
+
+## PrivateWordPressFunction
+
+WordPress marks the function with `@access private`, so only WordPress itself should call it, and any release can change or remove it. Many of these functions have no public replacement, so this is an error only at error level 1.
+
+```php
+// PrivateWordPressFunction: The function _get_cron_array() is private to WordPress and may change without notice
+$events = _get_cron_array();
+```
+
+To get an error at every level, add this to `<issueHandlers>` in `psalm.xml`:
+
+```xml
+<PluginIssue name="PrivateWordPressFunction" errorLevel="error" />
+```
+
+Functions that your project declares itself, in a file that Psalm scans, are not reported.
 
 ## Silence an issue
 

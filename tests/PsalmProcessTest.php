@@ -112,12 +112,15 @@ final class PsalmProcessTest extends TestCase
             function wp_list_pluck($input_list, $field, $index_key = null) {}
             /** @return int */
             function add_action($hook_name, $callback, $priority = 10, $accepted_args = 1) {}
+            /** @return list<string> */
+            function _get_cron_array() {}
             EOD);
         $this->write('src/custom_stubs.php', <<<'EOD'
             <?php
             echo strlen( wp_parse_args( [ 'title' => 1 ] )['title'] );
             echo implode( ',', wp_list_pluck( [ [ 'id' => [] ] ], 'id' ) );
             echo dechex( add_action( 'init', static fn() => 1 ) );
+            echo implode( ',', _get_cron_array() );
             EOD);
 
         self::assertSame([], $this->runPsalm(
@@ -125,6 +128,18 @@ final class PsalmProcessTest extends TestCase
             stubFile: $this->dir . '/custom_stubs.php',
             pluginConfig: '<useDefaultStubs value="false" />',
         ));
+    }
+
+    #[Test]
+    public function private_function_is_an_error_only_on_error_level_1(): void
+    {
+        $this->write('src/cron.php', "<?php\n_get_cron_array();\n");
+
+        self::assertSame(
+            ['cron.php: PrivateWordPressFunction: The function _get_cron_array() is private to WordPress and may change without notice'],
+            $this->runPsalm(1, errorLevel: 1),
+        );
+        self::assertSame([], $this->runPsalm(1, errorLevel: 2));
     }
 
     #[Test]
@@ -190,6 +205,7 @@ final class PsalmProcessTest extends TestCase
         ?string $stubFile = null,
         string $pluginConfig = '',
         ?string $plugins = null,
+        int $errorLevel = 1,
     ): array {
         $stubs = $stubFile === null ? '' : "<stubs><file name=\"$stubFile\" /></stubs>";
         $plugins ??= sprintf('<pluginClass class="%s">%s</pluginClass>', Plugin::class, $pluginConfig);
@@ -199,7 +215,7 @@ final class PsalmProcessTest extends TestCase
 
         $this->write('psalm.xml', <<<EOD
             <?xml version="1.0"?>
-            <psalm xmlns="https://getpsalm.org/schema/config" resolveFromConfigFile="false">
+            <psalm xmlns="https://getpsalm.org/schema/config" resolveFromConfigFile="false" errorLevel="$errorLevel">
                 <projectFiles>
                     <directory name="$this->dir/src" />
                 </projectFiles>
