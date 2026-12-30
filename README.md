@@ -137,7 +137,7 @@ You can run Psalm next to both. Neither reports the three problems above (checke
 * [Configuration](docs/configuration.md): options, versions, WooCommerce and ACF, globals, constants, tests
 * [Hooks](docs/hooks.md): what is checked, and how to add your own hooks and those of other plugins
 * [Taint analysis](docs/taint-analysis.md): XSS and SQL injection
-* [Issues](docs/issues.md): what an issue means, how to fix or silence it
+* [Issues](docs/issues/index.md): what an issue means, how to fix or silence it
 
 To contribute, start with [tests/README.md](tests/README.md). Created by Joe Hoyle, maintained in the [Psalm organisation](https://github.com/psalm).
 
