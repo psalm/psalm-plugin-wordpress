@@ -10,6 +10,19 @@ final class Widget extends \WP_Widget {
 	}
 }
 
+// a subclass without its own types takes the added keys of its parent
+final class CustomUpgrader extends \Plugin_Upgrader {
+	/** @param string $package */
+	#[\Override]
+	public function install( $package, $args = [] ) {
+		return parent::install( $package, $args );
+	}
+}
+
+function custom_install( CustomUpgrader $upgrader ): void {
+	$upgrader->install( 'plugin.zip', [ 'overwrite_package' => true ] );
+}
+
 function install( \Plugin_Upgrader $upgrader ): void {
 	$upgrader->install( 'plugin.zip', [ 'clear_update_cache' => true, 'overwrite_package' => true ] );
 	$upgrader->install( 'plugin.zip', [ 'overwrite_package' => true, 'overwrite_packge' => true ] ); // error: InvalidArgument "extra key 'overwrite_packge'"
