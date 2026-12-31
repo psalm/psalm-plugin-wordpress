@@ -3,14 +3,15 @@
 namespace Psalm\WordPressPlugin\Handler;
 
 use PhpParser\Node;
-use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\ArrayDimFetch;
 use PhpParser\Node\Expr\CallLike;
 use PhpParser\Node\Expr\FuncCall;
+use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Name;
+use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Function_;
 use PhpParser\NodeFinder;
-use PhpParser\PrettyPrinter\Standard;
 use Psalm\Codebase;
 use Psalm\Issue\TaintedInput;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
@@ -115,7 +116,6 @@ final class TaintSinkHandler implements AfterCodebasePopulatedInterface, BeforeA
         }
 
         $finder = new NodeFinder();
-        $printer = new Standard();
         $labels = array_column($issue->journey, 'label');
         $position = $issue->code_location->raw_file_start;
         $statements = $codebase->getStatementsForFile($file_path);
@@ -123,8 +123,16 @@ final class TaintSinkHandler implements AfterCodebasePopulatedInterface, BeforeA
         $function = $finder->findFirst($statements, static fn(Node $node): bool => ($node instanceof Function_ || $node instanceof ClassMethod)
             && $node->getStartFilePos() < $position && $node->getEndFilePos() > $position);
 
-        $is_input = static fn(Node $node): bool => $node instanceof Expr
-            && in_array(strtr($printer->prettyPrintExpr($node), '"', "'"), $labels, true);
+        $is_input = static fn(Node $node): bool => match (true) {
+            $node instanceof Variable => is_string($node->name) && in_array('$' . $node->name, array_slice($labels, 1), true),
+            // not every `$_GET['nonce']`, only the key that goes to the sink
+            $node instanceof ArrayDimFetch => $node->var instanceof Variable && is_string($node->var->name) && in_array(
+                '$' . $node->var->name . ($node->dim instanceof String_ ? "['{$node->dim->value}']" : ''),
+                $labels,
+                true,
+            ),
+            default => false,
+        };
 
         return $finder->findFirst($function ?? $statements, static fn(Node $node): bool => $node instanceof CallLike
             && $node->getStartFilePos() < $position

@@ -51,16 +51,24 @@ function other_spelling(): void {
     }
 }
 
-function later_request(): void {
+function closure_after_the_check(): void {
     /** @var string $url */
     $url = $_GET['url'];
     if ( wp_http_validate_url( $url ) === false ) {
         return;
     }
 
-    add_action( 'shutdown', function () use ( $url ): void {
-        wp_remote_get( $url );
-    } );
+    $log = static function ( string $message ): void {
+        error_log( $message );
+    };
+    $log( 'request' );
+    wp_remote_get( $url );
+}
+
+function any_key( string $key ): void {
+    if ( isset( $_GET[ $key ] ) && is_string( $_GET[ $key ] ) && is_own_url( $_GET[ $key ] ) ) {
+        wp_redirect( $_GET[ $key ] );
+    }
 }
 
 function not_checked(): void {
@@ -68,5 +76,15 @@ function not_checked(): void {
     $to = $_GET['to'];
     if ( ! empty( $to ) && current_user_can( 'read' ) ) {
         wp_redirect( $to ); // error: TaintedRedirect
+    }
+}
+
+function only_the_nonce_is_checked(): void {
+    if ( ! isset( $_GET['nonce'], $_GET['to'] ) || ! is_string( $_GET['nonce'] ) || ! is_string( $_GET['to'] ) ) {
+        return;
+    }
+
+    if ( wp_verify_nonce( $_GET['nonce'], 'redirect' ) !== false ) {
+        wp_redirect( $_GET['to'] ); // error: TaintedRedirect
     }
 }
