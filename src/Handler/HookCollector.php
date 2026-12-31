@@ -23,6 +23,9 @@ final class HookCollector implements AfterCodebasePopulatedInterface
     #[\Override]
     public static function afterCodebasePopulated(AfterCodebasePopulatedEvent $event): void
     {
+        // a long-running Psalm collects again after a change, which can remove a notice.
+        HookRegistry::clearDeprecationNotices();
+
         $codebase = $event->getCodebase();
         foreach (self::getFiles($codebase) as $file_path) {
             try {

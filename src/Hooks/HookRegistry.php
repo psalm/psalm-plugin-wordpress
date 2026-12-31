@@ -21,6 +21,9 @@ final class HookRegistry
     /** @var array<string, true> */
     private static array $guesses = [];
 
+    /** @var array<string, true> by name, with VARIABLE for each variable part */
+    private static array $notices = [];
+
     /**
      * The patterns among the names of the hooks: `names` finds one by its spelling with VARIABLE, `regexps` has the one of
      * a sure and the one of a possible match. Null if a pattern was added since the last lookup.
@@ -36,6 +39,7 @@ final class HookRegistry
     {
         self::$hooks = [];
         self::$guesses = [];
+        self::$notices = [];
         self::$patterns = null;
         self::$index = [];
     }
@@ -59,6 +63,24 @@ final class HookRegistry
     public static function addGuess(string $hook_name): void
     {
         self::$guesses[$hook_name] = true;
+    }
+
+    /**
+     * Whether the project itself tells the users of the hook that it is deprecated.
+     */
+    public static function hasDeprecationNotice(string $hook_name): bool
+    {
+        return isset(self::$notices[HookName::replaceVariables($hook_name, self::VARIABLE)]);
+    }
+
+    public static function addDeprecationNotice(string $hook_name): void
+    {
+        self::$notices[HookName::replaceVariables($hook_name, self::VARIABLE)] = true;
+    }
+
+    public static function clearDeprecationNotices(): void
+    {
+        self::$notices = [];
     }
 
     /**

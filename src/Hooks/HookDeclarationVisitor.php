@@ -168,6 +168,10 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         }
 
         $is_deprecated = str_contains($function, '_deprecated');
+        if ($is_deprecated) {
+            HookRegistry::addDeprecationNotice($hook_name);
+        }
+
         $types = $kind === null ? [] : $this->getArgumentTypes($node, $args_position, $name_param === 'hook');
         $has_unknown_args = $types === null;
         if ($kind !== null && $doc !== null) {
