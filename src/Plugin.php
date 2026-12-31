@@ -9,6 +9,7 @@ use Psalm\WordPressPlugin\Handler\HookCallHandler;
 use Psalm\WordPressPlugin\Handler\HookCollector;
 use Psalm\WordPressPlugin\Handler\IncludeHandler;
 use Psalm\WordPressPlugin\Handler\ListPluckHandler;
+use Psalm\WordPressPlugin\Handler\ListTableItemHandler;
 use Psalm\WordPressPlugin\Handler\ParseArgsHandler;
 use Psalm\WordPressPlugin\Handler\ParseUrlHandler;
 use Psalm\WordPressPlugin\Handler\PolyfillHandler;
@@ -37,6 +38,7 @@ final class Plugin implements PluginEntryPointInterface
     /** They complete the default stubs, and could contradict the ones of the user. */
     private const DEFAULT_STUBS_HANDLERS = [
         ListPluckHandler::class,
+        ListTableItemHandler::class,
         ParseArgsHandler::class,
         PolyfillHandler::class,
         PrivateFunctionHandler::class,

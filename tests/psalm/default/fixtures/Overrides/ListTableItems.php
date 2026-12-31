@@ -50,6 +50,26 @@ final class Untyped extends \WP_List_Table {
 	}
 }
 
+// without a docblock type, a child keeps the array|object of WordPress
+final class UntypedTypeSwitch extends \WP_List_Table {
+	#[\Override]
+	protected function column_default( $item, $column_name ): string {
+		switch ( gettype( $item ) ) {
+			case 'array':
+				return $column_name;
+			case 'object':
+				return '';
+		}
+	}
+}
+
+final class UntypedObjectCheck extends \WP_List_Table {
+	#[\Override]
+	protected function column_default( $item, $column_name ): string {
+		return is_object( $item ) || count( $item ) === 0 ? '' : $column_name;
+	}
+}
+
 // a native type on $item is a fatal error in PHP
 final class NativeItem extends \WP_List_Table {
 	#[\Override]
