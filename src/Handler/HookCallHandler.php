@@ -61,6 +61,8 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
         'widget_form_callback',
         'widget_update_callback',
         'wp_redirect',
+        'wp_sitemaps_stylesheet_index_url',
+        'wp_sitemaps_stylesheet_url',
         'wpmu_welcome_user_notification',
     ];
 
@@ -180,8 +182,8 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
 
         $name = CallArgument::find($event->getCallArgs(), 0, 'hook_name');
         $hook_name = $name === null ? null : HookName::read($name, $event->getContext(), $event->getStatementsSource());
-        $hook = $hook_name === null ? null : HookRegistry::find($hook_name, HookKind::Filter);
         // an action has the same name, or only a call to "_deprecated_hook" names the hook: its types say nothing here.
+        $hook = $hook_name === null ? null : HookRegistry::find($hook_name, HookKind::Filter);
         if ($hook === null || $hook->kind !== HookKind::Filter) {
             return null;
         }
