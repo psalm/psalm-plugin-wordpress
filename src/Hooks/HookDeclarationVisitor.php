@@ -216,12 +216,8 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         }
 
         $args = CallArgument::find($call->args, $args_position, 'args');
-        if ($args === null && $is_cron) {
-            return [];
-        }
-
-        // an action without arguments passes an empty string, but not an empty array of them.
-        if (! $args instanceof Array_ || (! $is_cron && $args->items === [])) {
+        // an action without arguments passes an empty string, but not an empty array of them, as WP-Cron does.
+        if (! $args instanceof Array_ || $args->items === []) {
             return null;
         }
 

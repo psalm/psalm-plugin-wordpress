@@ -23,4 +23,4 @@ add_action( 'shutdown', 'session_write_close', 10, 0 );
 
 ## When it is not a mistake
 
-If only WP-Cron fires the action, and the event has no arguments, WordPress passes nothing and the code works. Add `10, 0` anyway: it satisfies Psalm and changes nothing else. You can also [silence the issue](index.md#silence-an-issue).
+If only WP-Cron fires the action, and the event has no arguments, WordPress passes nothing and the code works. Psalm doesn't report this when it sees the call that schedules the event, such as `wp_schedule_event()`. When it doesn't see that call, add `10, 0`: it satisfies Psalm and changes nothing else. You can also [silence the issue](index.md#silence-an-issue).

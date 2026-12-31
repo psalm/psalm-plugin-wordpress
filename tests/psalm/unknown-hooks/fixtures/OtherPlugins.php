@@ -9,4 +9,5 @@ remove_action( 'woocommerce_before_main_content', 'other_plugins_wrapper' );
 has_filter( 'wpseo_title' );
 did_action( 'elementor/loaded' );
 
-add_filter( 'save_post', fn( int $id ): int => $id ); // error: HookNotFound "is an action not a filter"
+add_filter( 'save_post', fn( int $id ): int => $id );
+did_filter( 'save_post' ); // error: HookNotFound "is an action not a filter"
