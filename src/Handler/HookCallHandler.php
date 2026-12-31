@@ -101,7 +101,7 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
             return;
         }
 
-        if ($hook->isDeprecated && ! $is_deprecated) {
+        if ($hook->isDeprecated && ! $is_deprecated && ! HookRegistry::hasDeprecationNotice($hook_name)) {
             [ $kind_name, $suggestion ] = $kind === HookKind::Filter ? [ 'filter', 'apply_filters_deprecated' ] : [ 'action', 'do_action_deprecated' ];
             self::report($statements_source, new DeprecatedHook(
                 'Hook "' . $hook_name . '" is deprecated. If you still need this, check if there is a replacement for it. Otherwise, if this is a 3rd party ' . $kind_name . ', you can remove it. If it is your own/custom, please use "' . $suggestion . '" here instead and add an "@deprecated new" comment in the phpdoc',
