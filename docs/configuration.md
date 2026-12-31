@@ -53,6 +53,30 @@ To see mainly the [issues about WordPress](issues/index.md) and the [taint analy
 
 Most of the other issues that remain are about functions, classes and constants of other plugins that Psalm can't find. [Issues](issues/index.md#common-issues-of-psalm) says how to solve them.
 
+### `false` and `null` of PHP functions
+
+Some PHP functions return `false` or `null` when they fail, and Psalm expects your code to handle it:
+
+```php
+/** @return string */
+function shop_box() {
+    ob_start();
+    echo 'Shop';
+    return ob_get_clean(); // FalsableReturnStatement
+}
+```
+
+Here it can't fail, because `ob_start()` comes first, so a cast is enough: `return (string) ob_get_clean();`. Where the function can fail, check for `false` or `null` instead.
+
+`errorLevel="8"` already hides such issues. To hide them at a stricter level, add this to `<psalm>` in `psalm.xml`:
+
+```xml
+ignoreInternalFunctionFalseReturn="true"
+ignoreInternalFunctionNullReturn="true"
+```
+
+This also hides real bugs: `file_get_contents()` returns `false` if it can't read the file, `strtotime()` if it doesn't understand the date, and `preg_replace()` with the `u` modifier returns `null` for invalid UTF-8. Psalm still reports the `false` of `strpos()`, and of WordPress functions such as `get_permalink()`.
+
 ## WooCommerce and Advanced Custom Fields
 
 Install the types in the version you use. The plugin loads them by itself:
