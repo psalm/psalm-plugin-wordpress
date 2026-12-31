@@ -30,6 +30,9 @@ final class HookRegistry
     /** @var array<string, array<string, true>> $kinds before the analysis */
     private static array $collectedKinds = [];
 
+    /** @var array<string, true> the names in calls to "_deprecated_hook", which can come before the declarations */
+    private static array $deprecatedNames = [];
+
     /** @var array<string, true> by name, with VARIABLE for each variable part */
     private static array $notices = [];
 
@@ -51,6 +54,7 @@ final class HookRegistry
         self::$guesses = [];
         self::$kinds = [];
         self::$collectedKinds = [];
+        self::$deprecatedNames = [];
         self::$notices = [];
         self::$patterns = null;
         self::$index = [];
@@ -188,6 +192,9 @@ final class HookRegistry
 
         if ($kind !== null) {
             self::$kinds[$kind->name][$hook_name] = true;
+            $is_deprecated = $is_deprecated || isset(self::$deprecatedNames[$hook_name]);
+        } elseif ($is_deprecated) {
+            self::$deprecatedNames[$hook_name] = true;
         }
 
         $known = self::$hooks[$hook_name] ?? null;
