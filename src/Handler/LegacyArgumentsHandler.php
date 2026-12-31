@@ -71,7 +71,7 @@ final class LegacyArgumentsHandler implements AfterEveryFunctionCallAnalysisInte
         $has_old_args = isset($params['deprecated']) && ! $old_args?->isAlwaysFalsy();
         foreach ($args->getAtomicTypes() as $atomic) {
             // get_terms( [ 'taxonomy' => ... ], $args ): WordPress reads the keys of the first array as taxonomies
-            $is_mix = $atomic instanceof TKeyedArray && ! $atomic->is_list && $old_args?->isAlwaysTruthy();
+            $is_mix = $takes_taxonomy && $atomic instanceof TKeyedArray && ! $atomic->is_list && $old_args?->isAlwaysTruthy();
             if (! $atomic instanceof TString && ! $is_mix) {
                 return;
             }

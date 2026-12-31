@@ -99,7 +99,7 @@ There are [more ways to silence an issue](index.md#silence-an-issue), for exampl
 
 Psalm doesn't report:
 
-* a hook that WordPress deprecated without naming a replacement, such as `delete_blog`
+* most hooks that WordPress deprecated without naming a replacement, such as `delete_blog`
 * a hook of WordPress in a file that names the replacement or has the version of the deprecation in quotes, even if that code is about something else. Comments don't count.
 * `remove_action()`, `remove_filter()`, `remove_all_actions()` and `remove_all_filters()`: they remove the callback of somebody else, who chose the hook
 * `has_action()` and `has_filter()`: they only ask whether the hook is still used

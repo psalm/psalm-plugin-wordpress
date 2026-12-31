@@ -83,6 +83,14 @@ final class HookRegistry
     }
 
     /**
+     * Whether an action and a filter have exactly this name.
+     */
+    public static function hasCollision(string $hook_name): bool
+    {
+        return self::wasCollectedAs($hook_name, HookKind::Action) && self::wasCollectedAs($hook_name, HookKind::Filter);
+    }
+
+    /**
      * Whether the hook can be of this kind, even if find() knows it only as one of the other kind.
      */
     public static function hasKind(string $hook_name, HookKind $kind): bool

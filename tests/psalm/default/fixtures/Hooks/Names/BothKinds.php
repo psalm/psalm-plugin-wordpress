@@ -13,9 +13,8 @@ do_action( 'both_kinds_panels', 'form' ); // error: HookNameCollision "Hook "bot
 
 // the other order
 do_action( 'both_kinds_tabs', 'form' ); // error: HookNameCollision "Hook "both_kinds_tabs" is also a filter"
-/** @psalm-suppress MixedAssignment */
 $tabs = apply_filters( 'both_kinds_tabs', array( 'setup', 'fields' ) ); // error: HookNameCollision "Hook "both_kinds_tabs" is also an action, and WordPress runs the callbacks of both. Use another name"
-assertType( 'mixed', $tabs );
+assertType( "list{'setup', 'fields'}", $tabs );
 
 // only a filter in WordPress
 do_action( 'wp_audio_extensions' ); // error: HookNameCollision "Hook "wp_audio_extensions" is also a filter, and WordPress runs the callbacks of both. Use another name"

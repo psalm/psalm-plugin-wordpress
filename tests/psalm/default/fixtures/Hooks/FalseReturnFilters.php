@@ -14,6 +14,8 @@ add_filter( 'widget_form_callback', '__return_false' );
 add_filter( 'widget_update_callback', '__return_false' );
 add_filter( 'wp_redirect', '__return_false' );
 add_filter( 'wpmu_welcome_user_notification', '__return_false' );
+add_filter( 'wp_sitemaps_stylesheet_index_url', '__return_false' );
+add_filter( 'wp_sitemaps_stylesheet_url', '__return_false' );
 // the previous value does not matter
 add_filter( 'wp_redirect', '__return_false', 10, 0 );
 // only the return type is wider: the callback still gets a string

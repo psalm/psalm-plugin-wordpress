@@ -18,6 +18,8 @@ do_action( 'shop_panels', 'form' );
 
 `add_action( 'shop_panels', 'shop_log' )` now puts `null` in the cache, unless `shop_log()` returns the panels.
 
+Psalm doesn't check the arguments and callbacks of such a hook, as it can't tell the two apart.
+
 Give each hook its own name:
 
 ```php

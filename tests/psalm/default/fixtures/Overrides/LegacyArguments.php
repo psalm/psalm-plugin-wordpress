@@ -23,6 +23,8 @@ function other_calls( string $taxonomy, int $id, $either, array $args ): void {
 	get_terms( "child_of=$id" ); // error: LegacyArguments "Pass the arguments of get_terms() as an array"
 	get_terms( deprecated: [ 'hide_empty' => false ], args: 'category' ); // error: LegacyArguments "Pass the taxonomy of get_terms()"
 	get_terms( [ 'taxonomy' => 'category' ], [ 'hide_empty' => false ] ); // error: LegacyArguments "Pass the taxonomy of get_terms()"
+	wp_list_comments( [ 'style' => 'ol' ], get_comments( [ 'post_id' => 1 ] ) );
+	wp_list_comments( [ 'style' => 'ol' ], [ new \WP_Comment( new \stdClass() ) ] );
 	get_users( $either );
 	get_users( '' );
 	get_users( ...[ 'role=editor' ] );
