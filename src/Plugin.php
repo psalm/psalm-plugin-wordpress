@@ -14,6 +14,7 @@ use Psalm\WordPressPlugin\Handler\ParseArgsHandler;
 use Psalm\WordPressPlugin\Handler\ParseUrlHandler;
 use Psalm\WordPressPlugin\Handler\PolyfillHandler;
 use Psalm\WordPressPlugin\Handler\PrivateFunctionHandler;
+use Psalm\WordPressPlugin\Handler\QueryStringHandler;
 use Psalm\WordPressPlugin\Handler\RestRouteHandler;
 use Psalm\WordPressPlugin\Handler\ShortcodeTaintHandler;
 use Psalm\WordPressPlugin\Handler\StubDocblockHandler;
@@ -42,6 +43,7 @@ final class Plugin implements PluginEntryPointInterface
         ParseArgsHandler::class,
         PolyfillHandler::class,
         PrivateFunctionHandler::class,
+        QueryStringHandler::class,
         ShortcodeTaintHandler::class,
         StubDocblockHandler::class,
         WpdbHandler::class,
