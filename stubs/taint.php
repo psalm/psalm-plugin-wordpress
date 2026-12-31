@@ -119,10 +119,10 @@ function shortcode_atts($pairs, $atts, $shortcode = '') {}
 function wp_unslash($value) {}
 
 /**
- * @param scalar|array<scalar> $data
- * @return string|array<string>
+ * @param scalar|string[] $data
+ * @return string|string[]
  * @phpstan-template TKey of array-key
- * @phpstan-param scalar|array<TKey, scalar> $data
+ * @phpstan-param scalar|array<TKey, string> $data
  * @phpstan-return ( $data is scalar ? string : array<TKey, string> )
  * @psalm-taint-escape sql
  * @psalm-taint-specialize
