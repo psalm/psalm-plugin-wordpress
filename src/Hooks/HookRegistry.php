@@ -21,6 +21,12 @@ final class HookRegistry
     /** @var array<string, true> */
     private static array $guesses = [];
 
+    /** @var array<string, array<string, true>> the names of the hooks by the name of a kind, as one name can have both */
+    private static array $kinds = [];
+
+    /** @var array<string, array<string, true>> $kinds before the analysis */
+    private static array $collectedKinds = [];
+
     /** @var array<string, true> by name, with VARIABLE for each variable part */
     private static array $notices = [];
 
@@ -39,6 +45,8 @@ final class HookRegistry
     {
         self::$hooks = [];
         self::$guesses = [];
+        self::$kinds = [];
+        self::$collectedKinds = [];
         self::$notices = [];
         self::$patterns = null;
         self::$index = [];
@@ -66,6 +74,34 @@ final class HookRegistry
     }
 
     /**
+     * Whether the project or WordPress has a hook of this kind with exactly this name. Like findSimilar(), it doesn't
+     * know the hooks that only a worker of the analysis found.
+     */
+    public static function wasCollectedAs(string $hook_name, HookKind $kind): bool
+    {
+        return isset(self::$collectedKinds[$kind->name][$hook_name]);
+    }
+
+    /**
+     * Whether the hook can be of this kind, even if find() knows it only as one of the other kind.
+     */
+    public static function hasKind(string $hook_name, HookKind $kind): bool
+    {
+        if (isset(self::$kinds[$kind->name][$hook_name]) || self::isGuess($hook_name)) {
+            return true;
+        }
+
+        self::$patterns ??= self::getPatterns();
+        foreach (self::$patterns['regexps'] as $pattern => [, $possible_match]) {
+            if (isset(self::$kinds[$kind->name][$pattern]) && preg_match($possible_match, $hook_name) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Whether the project itself tells the users of the hook that it is deprecated.
      */
     public static function hasDeprecationNotice(string $hook_name): bool
@@ -79,11 +115,12 @@ final class HookRegistry
     }
 
     /**
-     * Makes the hooks known by now the ones that findSimilar() suggests. A worker of the analysis registers more, but
+     * Makes the hooks known by now the ones that findSimilar() and wasCollectedAs() use. A worker of the analysis registers more, but
      * the others don't know them.
      */
     public static function indexNames(): void
     {
+        self::$collectedKinds = self::$kinds;
         self::$index = [];
         foreach (self::$hooks as $hook_name => $hook) {
             if ($hook->kind === null || $hook->isDeprecated) {
@@ -134,6 +171,10 @@ final class HookRegistry
             $types = [];
             $is_deprecated = false;
             $has_unknown_args = true;
+        }
+
+        if ($kind !== null) {
+            self::$kinds[$kind->name][$hook_name] = true;
         }
 
         $known = self::$hooks[$hook_name] ?? null;

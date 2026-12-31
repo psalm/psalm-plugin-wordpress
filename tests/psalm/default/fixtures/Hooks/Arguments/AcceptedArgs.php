@@ -76,3 +76,6 @@ $label = apply_filters( 'accepted_args_label', 'a' );
 
 // a filter needs its value
 add_filter( 'accepted_args_label', fn( string $label ): string => $label, 10, 0 ); // error: InvalidArgument "Argument 2 of add_filter expects callable[impure]():string, but Closure[pure](string):string provided", InvalidArgument "Argument 4 of add_filter expects int<1, max>, but 0 provided"
+
+// a filter of "bool|string[]" can replace the value without reading it
+add_filter( 'allowed_block_types_all', '__return_true', 10, 0 );

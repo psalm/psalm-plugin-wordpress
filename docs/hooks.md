@@ -13,7 +13,7 @@ add_action( 'save_post', 'shop_update_index', 10, 2 );
 function shop_update_index( int $post_id, WP_Post $post ): void {}
 ```
 
-* The name of the hook is no [typo](#unknown-hooks), and `do_action()`, `apply_filters()`, `did_action()` and `did_filter()` use a hook of their kind. If not, Psalm reports [`HookNotFound`](issues/HookNotFound.md). `add_action()`, `has_filter()` and similar functions work with both kinds, as in WordPress.
+* The name of the hook is no [typo](#unknown-hooks), and `did_action()` and `did_filter()` use a hook of their kind. If not, Psalm reports [`HookNotFound`](issues/HookNotFound.md). `add_action()`, `has_filter()` and similar functions work with both kinds, as in WordPress.
 * The callback accepts the arguments of the hook. A function or method of your own may ignore any of them, also if `accepted_args` counts them. `accepted_args` may be higher than their number. `do_action()` without arguments passes an empty string, so the callback may require one parameter. Psalm doesn't check its type.
 * The callback of a filter returns the type of the filtered value. It may also return `false` for a few filters of WordPress that take it to turn something off, such as `redirect_canonical` or `big_image_size_threshold`.
 * `do_action()` and `apply_filters()` pass the documented types.
