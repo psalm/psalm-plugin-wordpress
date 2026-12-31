@@ -5,50 +5,66 @@ namespace MagicProperties\Dynamic;
 use function Psalm\Testing\assertType;
 
 // a common way to build a tree of terms
-function tree( \WP_Term $term, \WP_Term $child ): mixed {
+function tree( \WP_Term $term, \WP_Term $child ): void {
 	$term->children = array( $child );
-
-	return $term->children;
+	$term->extra[] = $child; // error: MixedArrayAssignment
 }
 
-function flag( \WP_Query $query ): mixed {
+function flag( \WP_Query $query ): void {
 	$query->is_offline = true;
+}
 
-	return $query->is_offline;
+function read_elsewhere( \WP_Term $term, \WP_Query $query ): mixed {
+	return array( $term->children, $query->is_offline );
+}
+
+// the assigned type is known, also after a check for the property
+function guarded_term( \WP_Term $term, \WP_Term $child ): void {
+	if ( isset( $term->children ) ) {
+		$term->children = array( $child );
+		$children = $term->children;
+		assertType( 'list{\WP_Term}', $children );
+	}
+}
+
+function guarded_query( \WP_Query $query ): void {
+	if ( property_exists( $query, 'is_offline' ) ) {
+		$query->is_offline = true;
+		$offline = $query->is_offline;
+		assertType( 'true', $offline );
+	}
+}
+
+// no __set() is made up
+function has_setter( \WP_Query $query ): bool {
+	return method_exists( $query, '__set' );
 }
 
 // the documented properties and the methods stay checked
 function documented( \WP_Term $term, \WP_Query $query ): void {
 	$term_id = $term->term_id;
-	$found = $query->found_posts;
+	$count = $query->post_count;
+	$data = $term->data;
 	assertType( 'int', $term_id );
-	assertType( 'int<0, max>', $found );
+	assertType( 'object', $data );
+	assertType( 'int', $count );
 
 	$term->term_id = 'x'; // error: InvalidPropertyAssignmentValue "term_id"
-	$query->found_posts = array(); // error: InvalidPropertyAssignmentValue "found_posts"
+	$query->post_count = array(); // error: InvalidPropertyAssignmentValue "post_count"
 	$term->to_aray(); // error: UndefinedMethod "WP_Term::to_aray"
 }
 
-// WP_Query has no __set() in WordPress, so a child may declare its own, which overrides nothing
-final class TypedName extends \WP_Query {
-	/** @param mixed $value */
-	public function __set( string $name, $value ) {}
+// a child allows them too, and may declare a __set() of its own
+class Book_Query extends \WP_Query {
+	public function mark(): void {
+		$this->is_offline = true;
+	}
 }
 
-final class UntypedParams extends \WP_Query {
-	/**
-	 * @param string $key
-	 * @param mixed $value
-	 */
-	public function __set( $key, $value ): void {}
-}
-
-final class TypedParams extends \WP_Query {
+final class Recorded_Query extends Book_Query {
 	public function __set( string $name, mixed $value ): void {}
 }
 
-function child_with_set( TypedParams $query ): mixed {
+function flag_child( Book_Query $query ): void {
 	$query->is_offline = true;
-
-	return $query->is_offline;
 }
