@@ -28,3 +28,7 @@ $json = $_POST['data'];
 /** @var array{url: string} $data */
 $data = json_decode( $json, true );
 wp_remote_get( $data['url'] ); // error: TaintedSSRF
+
+/** @var string $cart */
+$cart = $_COOKIE['cart'];
+maybe_unserialize( $cart ); // error: TaintedUnserialize

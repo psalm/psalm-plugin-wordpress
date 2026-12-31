@@ -31,19 +31,11 @@ final class TaintSinkHandler implements AfterCodebasePopulatedInterface, BeforeA
         'wp_remote_request' => TaintKind::INPUT_SSRF,
     ];
 
-    /** Psalm does not see that these make the input safe, so a file with one of them gets no report of the kind. */
-    private const CHECKS = [
-        TaintKind::INPUT_FILE => '/\bvalidate_file\b/i',
-        TaintKind::INPUT_INCLUDE => '/\bvalidate_file\b/i',
-        TaintKind::INPUT_REDIRECT => '/\bwp_validate_redirect\b/i',
-        TaintKind::INPUT_SSRF => '/\b(wp_http_validate_url|reject_unsafe_urls)\b/i',
-    ];
-
     /** The input is still a whole URL or path after them. */
-    private const TRANSPARENT = [
-        'base64_decode', 'esc_url', 'json_decode', 'rawurldecode', 'sanitize_text_field', 'stripslashes', 'trim', 'urldecode',
-        'wp_unslash',
-    ];
+    private const TRANSPARENT = 'base64_decode|esc_url|json_decode|rawurldecode|sanitize_text_field|stripslashes|trim|urldecode|wp_unslash';
+
+    /** Other calls with the input that do not check what it holds. */
+    private const NO_CHECK = 'array|elseif|empty|foreach|if|is_array|is_string|isset|return|while';
 
     #[\Override]
     public static function afterCodebasePopulated(AfterCodebasePopulatedEvent $event): void
@@ -61,39 +53,72 @@ final class TaintSinkHandler implements AfterCodebasePopulatedInterface, BeforeA
     public static function beforeAddIssue(BeforeAddIssueEvent $event): ?bool
     {
         $issue = $event->getIssue();
-        if (! $issue instanceof TaintedInput || $issue->journey === []) {
+        if (
+            ! $issue instanceof TaintedInput
+            // the path ends with the parameter of the sink, which the journey does not have
+            || preg_match('/ -> (\w+)#1\b[^>]*$/', $issue->journey_text, $matches) !== 1
+            || ! isset(self::SINKS[$matches[1]])
+        ) {
             return null;
         }
 
-        $label = $issue->journey[array_key_last($issue->journey)]['label'];
-        $taint = str_starts_with($label, 'call to ') ? self::SINKS[substr($label, strlen('call to '))] ?? null : null;
-        if ($taint === null) {
-            return null;
-        }
-
-        $is_checked = isset(self::CHECKS[$taint])
-            && preg_match(self::CHECKS[$taint], $event->getCodebase()->getFileContents($issue->getFilePath())) === 1;
-
-        return ! $is_checked && self::isDirect($issue) ? null : false;
+        return self::isDirect($issue, $matches[1])
+            && ! self::mayBeChecked($issue, $event->getCodebase()->getFileContents($issue->getFilePath()))
+                ? null
+                : false;
     }
 
-    private static function isDirect(TaintedInput $issue): bool
+    private static function isDirect(TaintedInput $issue, string $sink): bool
     {
-        // not $_SERVER: an attacker can hardly choose the REQUEST_URI or the referrer that a site redirects to
-        if (preg_match('/^\$_(GET|POST|REQUEST|COOKIE)\b/', $issue->journey[0]['label'] ?? '') !== 1) {
+        $labels = array_column($issue->journey, 'label');
+        // $_SERVER is user input too, but a redirect to the REQUEST_URI or the referrer is common and rarely dangerous
+        if (
+            preg_match('/^\$_(GET|POST|REQUEST|COOKIE)\b/', $labels[0] ?? '') !== 1
+            || end($labels) !== 'call to ' . $sink
+        ) {
             return false;
         }
 
-        foreach ($issue->journey as [ 'location' => $location, 'label' => $label ]) {
+        foreach ($issue->journey as [ 'location' => $location, 'label' => $label, 'entry_path_type' => $path_type ]) {
             if (
-                $location === null // a property
+                $location === null
                 || $label === 'concat'
-                || (str_contains($label, '#') && ! in_array(strstr($label, '#', true), self::TRANSPARENT, true)) // a parameter
+                || str_contains($path_type, 'property')
+                || preg_match('/^(?!(' . self::TRANSPARENT . ')#).*#/', $label) === 1 // a parameter
             ) {
                 return false;
             }
         }
 
         return true;
+    }
+
+    /**
+     * Psalm does not know which functions check a URL or a path. So any other call with the input counts as a check, if it
+     * is in the same function before the sink: `in_array( $url, $urls, true )`, `wp_http_validate_url( $url )`.
+     */
+    private static function mayBeChecked(TaintedInput $issue, string $contents): bool
+    {
+        if (str_contains($contents, 'reject_unsafe_urls')) {
+            return true;
+        }
+
+        $code = substr($contents, 0, $issue->code_location->raw_file_start);
+        $code = substr($code, (int) strrpos($code, 'function '));
+
+        $variables = [];
+        foreach ($issue->journey as [ 'label' => $label ]) {
+            if (preg_match('/^\$(?!_[A-Z]+$)/', $label) === 1) {
+                $variables[] = preg_quote($label, '/');
+            }
+        }
+
+        $transparent = '(?:' . self::TRANSPARENT . ')\s*\(';
+        $no_check = '(?:' . self::TRANSPARENT . '|' . self::NO_CHECK . '|' . implode('|', array_keys(self::SINKS)) . ')\s*\(';
+
+        return preg_match(
+            '/\b(?!' . $no_check . ')\w+\s*\((?:' . $transparent . '|\(\w+\)|[^;{}()])*(?:' . implode('|', $variables) . ')(?!\w)/',
+            $code,
+        ) === 1;
     }
 }
