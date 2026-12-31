@@ -120,6 +120,13 @@ final class HookRegistry
         }
 
         $known = self::$hooks[$hook_name] ?? null;
+        // a hook of the project with the name of a deprecated one of WordPress, but of the other kind
+        if ($known?->kind !== null && $kind !== null && $known->kind !== $kind && DeprecatedCoreHooks::getReplacement($hook_name) !== null) {
+            $known = null;
+            $types = [];
+            $has_unknown_args = true;
+        }
+
         if ($known === null && str_contains($hook_name, '{$')) {
             self::$patterns = null;
         }
