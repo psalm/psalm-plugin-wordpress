@@ -5,6 +5,7 @@ namespace Psalm\WordPressPlugin\Handler;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
 use Psalm\Type;
+use Psalm\Type\Atomic\TTemplateParam;
 
 /**
  * Adds the types that WordPress casts or parses itself to the parameters of the stubs. A stub would have to repeat the
@@ -83,19 +84,37 @@ final class ParameterTypeHandler implements AfterCodebasePopulatedInterface
         $functions = $event->getCodebase()->functions->getAllStubbedFunctions();
 
         foreach (self::ADDED_TYPES as $name => $types) {
+            $function = $functions[$name] ?? null;
+            if ($function === null) {
+                continue;
+            }
+
             foreach ($types as $position => $type) {
-                $param = $functions[$name]->params[$position] ?? null;
+                $param = $function->params[$position] ?? null;
                 // without a type it takes everything, and a native type decides itself what it takes
                 if ($param === null || $param->type === null || $param->signature_type !== null) {
                     continue;
                 }
 
+                // A conditional return type reads the argument as a template of the parameter, so the types go to its
+                // bound. Beside the template they would break the condition.
+                $atomics = $param->type->getAtomicTypes();
+                $template = count($atomics) === 1 ? reset($atomics) : null;
+                $old = $template instanceof TTemplateParam ? $template->as : $param->type;
+
                 // Type::combineUnionTypes() could simplify the types that are there.
                 // Psalm reports a mismatch with a type that is not from a docblock as another issue.
-                $param->type = $param->type->setTypes([
-                    ...$param->type->getAtomicTypes(),
+                $new = $old->setTypes([
+                    ...$old->getAtomicTypes(),
                     ...Type::parseString($type)->setFromDocblock()->getAtomicTypes(),
                 ]);
+
+                if ($template instanceof TTemplateParam && $function->template_types !== null) {
+                    $function->template_types[$template->param_name][$template->defining_class] = $new;
+                    $new = $param->type->setTypes([$template->replaceAs($new)]);
+                }
+
+                $param->type = $new;
             }
         }
     }

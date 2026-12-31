@@ -46,21 +46,30 @@ final class QueryStringHandler implements FunctionReturnTypeProviderInterface
         }
 
         $types = $event->getStatementsSource()->getNodeTypeProvider();
-        $type = isset($params['deprecated']) ? $types->getType($params['deprecated']) : null;
-        // WordPress ignores an empty `$deprecated`
-        $old_form = isset($params['deprecated']) && !$type?->isAlwaysFalsy();
-        if (!$old_form) {
-            $type = isset($params['args']) ? $types->getType($params['args']) : null;
+        $old_args = isset($params['deprecated']) ? $types->getType($params['deprecated']) : null;
+        // WordPress ignores an empty `$deprecated`, and reads `$args` then
+        $old_form = isset($params['deprecated']) && !$old_args?->isAlwaysFalsy();
+
+        $read = $old_form ? [$old_args] : [];
+        if (!$old_form || !$old_args?->isAlwaysTruthy()) {
+            $args = isset($params['args']) ? $types->getType($params['args']) : null;
+            // the stubs know what an array of arguments returns
+            if (!$old_form && !$args?->hasString()) {
+                return null;
+            }
+
+            $read[] = $args;
         }
 
-        // the stubs know what an array of arguments returns
-        if ($type === null || (!$old_form && !$type->hasString())) {
-            return null;
-        }
+        foreach ($read as $type) {
+            if ($type === null) {
+                return null;
+            }
 
-        foreach ($type->getAtomicTypes() as $atomic) {
-            if (!self::keepsDefault($atomic)) {
-                return Type::getMixed();
+            foreach ($type->getAtomicTypes() as $atomic) {
+                if (!self::keepsDefault($atomic)) {
+                    return Type::getMixed();
+                }
             }
         }
 
@@ -69,12 +78,15 @@ final class QueryStringHandler implements FunctionReturnTypeProviderInterface
 
     private static function keepsDefault(Atomic $args): bool
     {
-        return match (true) {
-            $args instanceof TLiteralString => preg_match('/\b(count|fields)\b/', $args->value) === 0,
-            $args instanceof TKeyedArray => $args->fallback_params === null
-                && !isset($args->properties['fields'])
-                && !isset($args->properties['count']),
-            default => $args instanceof TArray && $args->isEmptyArray(),
-        };
+        if ($args instanceof TLiteralString) {
+            // as wp_parse_args() reads a query string
+            parse_str($args->value, $keys);
+        } elseif ($args instanceof TKeyedArray && $args->fallback_params === null) {
+            $keys = $args->properties;
+        } else {
+            return $args instanceof TArray && $args->isEmptyArray();
+        }
+
+        return !isset($keys['fields']) && !isset($keys['count']);
     }
 }
