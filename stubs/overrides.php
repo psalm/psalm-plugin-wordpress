@@ -19,6 +19,21 @@ final class WP_Post
 /** @psalm-no-seal-properties */
 class WP_User {}
 
+// WordPress allows dynamic properties on these two as well
+
+/** @psalm-no-seal-properties */
+final class WP_Term
+{
+    public function __set($key, $value) {}
+}
+
+/** @psalm-no-seal-properties */
+class WP_Query
+{
+    // private, as WP_Query has no __set() in WordPress: the __set() of a child overrides nothing
+    private function __set($key, $value) {}
+}
+
 /**
  * @return array{
  *   path: string,
