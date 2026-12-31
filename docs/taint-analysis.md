@@ -29,6 +29,7 @@ Psalm reports the callback in `add_shortcode()`, not the `return`, so a `@psalm-
 
 * the return value of a shortcode callback
 * the query of `$wpdb->query()`, `get_results()`, `get_row()`, `get_var()` and `get_col()`
+* the first argument of `wp_remote_get()`, `wp_remote_post()`, `wp_remote_head()`, `wp_remote_request()`, `wp_redirect()`, `maybe_unserialize()`, `wp_delete_file()` and `load_template()`, [if it is user input as a whole](#urls-files-and-serialized-data)
 * PHP itself: `echo`, `include`, `header()`, `file_get_contents()`, `unserialize()` and [more](https://psalm.dev/docs/security_analysis/)
 
 ## What makes a value safe
@@ -45,6 +46,23 @@ Psalm reports the callback in `add_shortcode()`, not the `return`, so a `@psalm-
 `sanitize_text_field()` keeps quotes, so a value in HTML still needs `esc_html()` or `esc_attr()`. `wp_unslash()` and `$wpdb->esc_like()` make nothing safe.
 
 For your own functions, see [Psalm's documentation](https://psalm.dev/docs/security_analysis/#your-own-escaping-functions).
+
+## URLs, files and serialized data
+
+```php
+wp_redirect( wp_unslash( $_GET['to'] ) ); // TaintedRedirect
+wp_remote_get( $_POST['url'] ); // TaintedSSRF
+```
+
+Use `wp_safe_redirect()` and `wp_safe_remote_get()`, which check the URL. For a file of the uploads directory, use `wp_delete_file_from_directory()`. Store data of the user as JSON instead of serializing it.
+
+Psalm reports these functions only for `$_GET`, `$_POST`, `$_REQUEST` and `$_COOKIE`, and only when the value is the whole argument. It doesn't report
+
+* a part of the argument, as in `wp_remote_get( $api . '/orders/' . $_GET['id'] )`, which is usually safe
+* a value that comes from a parameter or a property of your code
+* any `wp_redirect()` in a file that uses `wp_validate_redirect()`. The same goes for the requests and `wp_http_validate_url()` or `reject_unsafe_urls`, and for `wp_delete_file()` and `load_template()` and `validate_file()`.
+
+PHP functions have none of these limits: `file_get_contents( $api . $_GET['path'] )` is reported.
 
 ## False reports of helper functions
 
@@ -77,7 +95,8 @@ Psalm doesn't report these dangerous cases:
 
 * `esc_sql()` without quotes around the value, and `$wpdb->prepare()` with a placeholder such as `%1$s` without quotes
 * the result of `wp_kses()`, `wp_kses_post()` or `$content` in a quoted HTML attribute such as `title="..."`
-* user input that goes into or through most other WordPress functions, such as `wp_redirect()` or `apply_filters()`: `echo add_query_arg( 'a', $_GET['x'] )` and `echo apply_filters( 'x', $_GET['y'] )` are not reported, `echo wp_unslash( $_GET['x'] )` and `echo trim( $_GET['y'] )` are
+* user input that goes into or through most other WordPress functions, such as `esc_url_raw()` or `apply_filters()`: `echo add_query_arg( 'a', $_GET['x'] )` and `echo apply_filters( 'x', $_GET['y'] )` are not reported, `echo wp_unslash( $_GET['x'] )` and `echo trim( $_GET['y'] )` are
+* most WordPress functions that read or write files, such as `unzip_file()`, `wp_mkdir_p()` and the methods of `$wp_filesystem`
 * `$request['id']`, `get_body()`, `get_file_params()` and `get_headers()` of a REST request
 * values from the database, such as `get_option()`, and `get_query_var()`
 * queries on a `$wpdb` without a type, such as an untyped parameter

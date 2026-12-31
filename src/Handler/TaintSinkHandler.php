@@ -2,89 +2,98 @@
 
 namespace Psalm\WordPressPlugin\Handler;
 
+use Psalm\Issue\TaintedInput;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
+use Psalm\Plugin\EventHandler\BeforeAddIssueInterface;
 use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
+use Psalm\Plugin\EventHandler\Event\BeforeAddIssueEvent;
 use Psalm\Type\TaintKind;
 
-/** @internal */
-final class TaintSinkHandler implements AfterCodebasePopulatedInterface
+/**
+ * Reports user input that is the first argument of a dangerous WordPress function.
+ *
+ * Only as a whole, and not through a parameter or a property: in real plugins almost every other flow into these
+ * functions is wrong. The input is the ID in `$this->api_url . '/orders/' . $id`, or Psalm mixes the calls of a helper
+ * or the objects of a class.
+ *
+ * @internal
+ */
+final class TaintSinkHandler implements AfterCodebasePopulatedInterface, BeforeAddIssueInterface
 {
-    private const FUNCTIONS = [
-        'wp_remote_request' => [ TaintKind::INPUT_SSRF ],
-        'wp_remote_get' => [ TaintKind::INPUT_SSRF ],
-        'wp_remote_post' => [ TaintKind::INPUT_SSRF ],
-        'wp_remote_head' => [ TaintKind::INPUT_SSRF ],
-        'wp_redirect' => [ TaintKind::INPUT_REDIRECT ],
-        'maybe_unserialize' => [ TaintKind::INPUT_UNSERIALIZE ],
-        'load_template' => [ TaintKind::INPUT_INCLUDE ],
-        'wp_delete_file' => [ TaintKind::INPUT_FILE ],
-        'wp_mkdir_p' => [ TaintKind::INPUT_FILE ],
-        'unzip_file' => [ TaintKind::INPUT_FILE, TaintKind::INPUT_FILE ],
-        'copy_dir' => [ TaintKind::INPUT_FILE, TaintKind::INPUT_FILE ],
-        'move_dir' => [ TaintKind::INPUT_FILE, TaintKind::INPUT_FILE ],
-        'insert_with_markers' => [ TaintKind::INPUT_FILE ],
-        'wp_json_file_decode' => [ TaintKind::INPUT_FILE ],
-        'get_file_data' => [ TaintKind::INPUT_FILE ],
-        'get_plugin_data' => [ TaintKind::INPUT_FILE ],
-        'wp_get_image_editor' => [ TaintKind::INPUT_FILE ],
-        'list_files' => [ TaintKind::INPUT_FILE ],
+    private const SINKS = [
+        'load_template' => TaintKind::INPUT_INCLUDE,
+        'maybe_unserialize' => TaintKind::INPUT_UNSERIALIZE,
+        'wp_delete_file' => TaintKind::INPUT_FILE,
+        'wp_redirect' => TaintKind::INPUT_REDIRECT,
+        'wp_remote_get' => TaintKind::INPUT_SSRF,
+        'wp_remote_head' => TaintKind::INPUT_SSRF,
+        'wp_remote_post' => TaintKind::INPUT_SSRF,
+        'wp_remote_request' => TaintKind::INPUT_SSRF,
     ];
 
-    private const METHODS = [
-        'wp_http' => [
-            'request' => [ TaintKind::INPUT_SSRF ],
-            'get' => [ TaintKind::INPUT_SSRF ],
-            'post' => [ TaintKind::INPUT_SSRF ],
-            'head' => [ TaintKind::INPUT_SSRF ],
-        ],
-        'wp_filesystem_base' => self::FILESYSTEM,
-        'wp_filesystem_direct' => self::FILESYSTEM,
+    /** Psalm does not see that these make the input safe, so a file with one of them gets no report of the kind. */
+    private const CHECKS = [
+        TaintKind::INPUT_FILE => '/\bvalidate_file\b/i',
+        TaintKind::INPUT_INCLUDE => '/\bvalidate_file\b/i',
+        TaintKind::INPUT_REDIRECT => '/\bwp_validate_redirect\b/i',
+        TaintKind::INPUT_SSRF => '/\b(wp_http_validate_url|reject_unsafe_urls)\b/i',
     ];
 
-    private const FILESYSTEM = [
-        'get_contents' => [ TaintKind::INPUT_FILE ],
-        'get_contents_array' => [ TaintKind::INPUT_FILE ],
-        'put_contents' => [ TaintKind::INPUT_FILE ],
-        'copy' => [ TaintKind::INPUT_FILE, TaintKind::INPUT_FILE ],
-        'move' => [ TaintKind::INPUT_FILE, TaintKind::INPUT_FILE ],
-        'delete' => [ TaintKind::INPUT_FILE ],
-        'rmdir' => [ TaintKind::INPUT_FILE ],
-        'mkdir' => [ TaintKind::INPUT_FILE ],
-        'touch' => [ TaintKind::INPUT_FILE ],
-        'chmod' => [ TaintKind::INPUT_FILE ],
-        'dirlist' => [ TaintKind::INPUT_FILE ],
+    /** The input is still a whole URL or path after them. */
+    private const TRANSPARENT = [
+        'base64_decode', 'esc_url', 'json_decode', 'rawurldecode', 'sanitize_text_field', 'stripslashes', 'trim', 'urldecode',
+        'wp_unslash',
     ];
 
     #[\Override]
     public static function afterCodebasePopulated(AfterCodebasePopulatedEvent $event): void
     {
-        $codebase = $event->getCodebase();
-
-        $functions = $codebase->functions->getAllStubbedFunctions();
-        foreach (self::FUNCTIONS as $name => $sinks) {
-            if (isset($functions[$name])) {
-                self::mark($functions[$name]->params, $sinks);
-            }
-        }
-
-        foreach (self::METHODS as $class => $methods) {
-            if ($codebase->classlike_storage_provider->has($class)) {
-                $storage = $codebase->classlike_storage_provider->get($class);
-                foreach ($methods as $name => $sinks) {
-                    if (isset($storage->methods[$name])) {
-                        self::mark($storage->methods[$name]->params, $sinks);
-                    }
-                }
+        // not in stubs/taint.php: a declaration there would replace the types of wordpress-stubs, which are long
+        $functions = $event->getCodebase()->functions->getAllStubbedFunctions();
+        foreach (array_intersect_key($functions, self::SINKS) as $name => $storage) {
+            if (isset($storage->params[0])) {
+                $storage->params[0]->sinks |= self::SINKS[$name];
             }
         }
     }
 
-    private static function mark(array $params, array $sinks): void
+    #[\Override]
+    public static function beforeAddIssue(BeforeAddIssueEvent $event): ?bool
     {
-        foreach ($sinks as $i => $taints) {
-            if (isset($params[$i])) {
-                $params[$i]->sinks |= $taints;
+        $issue = $event->getIssue();
+        if (! $issue instanceof TaintedInput || $issue->journey === []) {
+            return null;
+        }
+
+        $label = $issue->journey[array_key_last($issue->journey)]['label'];
+        $taint = str_starts_with($label, 'call to ') ? self::SINKS[substr($label, strlen('call to '))] ?? null : null;
+        if ($taint === null) {
+            return null;
+        }
+
+        $is_checked = isset(self::CHECKS[$taint])
+            && preg_match(self::CHECKS[$taint], $event->getCodebase()->getFileContents($issue->getFilePath())) === 1;
+
+        return ! $is_checked && self::isDirect($issue) ? null : false;
+    }
+
+    private static function isDirect(TaintedInput $issue): bool
+    {
+        // not $_SERVER: an attacker can hardly choose the REQUEST_URI or the referrer that a site redirects to
+        if (preg_match('/^\$_(GET|POST|REQUEST|COOKIE)\b/', $issue->journey[0]['label'] ?? '') !== 1) {
+            return false;
+        }
+
+        foreach ($issue->journey as [ 'location' => $location, 'label' => $label ]) {
+            if (
+                $location === null // a property
+                || $label === 'concat'
+                || (str_contains($label, '#') && ! in_array(strstr($label, '#', true), self::TRANSPARENT, true)) // a parameter
+            ) {
+                return false;
             }
         }
+
+        return true;
     }
 }
