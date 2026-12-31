@@ -40,7 +40,7 @@ This doesn't change the list of hooks.
 The [README](https://github.com/psalm/psalm-plugin-wordpress#installation) installs Psalm in `tools/psalm`. If your project has PHPUnit 11 or newer, or no PHPUnit, you can add it to your own `composer.json` instead:
 
 ```shell
-composer require --dev "psalm/plugin-wordpress:^4.0@beta"
+composer require --dev psalm/plugin-wordpress
 ```
 
 Write `./vendor/bin/psalm` where the documentation says `./tools/psalm/vendor/bin/psalm`, `--dev` where it says `--working-dir=tools/psalm`, and remove `composer install --no-interaction --working-dir=tools/psalm` from the CI workflow.
