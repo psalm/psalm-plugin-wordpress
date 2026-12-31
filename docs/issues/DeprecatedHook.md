@@ -66,14 +66,9 @@ Psalm also reports `do_action()` and `apply_filters()` with a deprecated hook, b
 do_action( 'shop_clear_cache', 'products' );
 ```
 
-If the hook is yours, fire it with `do_action_deprecated()`, which takes the arguments as an array, and the new one next to it:
+If the hook is yours, fire it with `do_action_deprecated()`, which takes the arguments as an array, and the new one next to it, as `shop_pay_order()` does above. For a filter, use `apply_filters_deprecated()`. If the hook is not yours, fire only its replacement.
 
-```php
-do_action_deprecated( 'shop_clear_cache', [ 'products' ], '2.0', 'shop_cache_emptied' );
-do_action( 'shop_cache_emptied', 'products' );
-```
-
-For a filter, use `apply_filters_deprecated()`. If the hook is not yours, fire only its replacement.
+Psalm doesn't report these calls if your project already gives the notice, in any file: a call of `do_action_deprecated()`, `apply_filters_deprecated()` or a function such as `_deprecated_hook()` that names the hook itself, not only through a variable. An `@deprecated` tag alone gives no notice.
 
 ## When it is not a mistake
 

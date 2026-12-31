@@ -49,38 +49,22 @@ composer require --working-dir=tools/psalm "psalm/plugin-wordpress:^4.0@beta"
 
 Version 4.0 is in beta. Without `:^4.0@beta`, Composer installs the stable [3.4](https://github.com/psalm/psalm-plugin-wordpress/tree/3.4.2), which this README doesn't describe.
 
-<!-- @todo-by https://github.com/vimeo/psalm/pull/18449 replace this psalm.xml with "psalm --init", once a plugin can add these settings there -->
-Save this as `psalm.xml`. [`errorLevel`](https://psalm.dev/docs/running_psalm/error_levels/) 1 is the strictest, 8 the most lenient:
+If your project has a `composer.json`, run `composer install`. Then create `psalm.xml`:
 
-```xml
-<?xml version="1.0"?>
-<psalm
-    errorLevel="4"
-    allFunctionsGlobal="true"
-    allConstantsGlobal="true"
-    findUnusedCode="false"
-    ensureOverrideAttribute="false"
-    strictBinaryOperands="false"
-    xmlns="https://getpsalm.org/schema/config"
->
-    <projectFiles>
-        <directory name="." />
-        <ignoreFiles allowMissingFiles="true">
-            <directory name="node_modules" />
-            <directory name="tests" />
-            <directory name="tools/psalm" />
-            <directory name="vendor" />
-        </ignoreFiles>
-    </projectFiles>
-    <plugins>
-        <pluginClass class="Psalm\WordPressPlugin\Plugin" />
-    </plugins>
-</psalm>
+```shell
+./tools/psalm/vendor/bin/psalm --init . --error-level=4
 ```
 
-WordPress code often loads its files with `require`, so `allFunctionsGlobal` and `allConstantsGlobal` make your functions and constants known in every file. The options set to `false` turn off checks that report a lot of correct WordPress code: unused code (WordPress often calls it by name), methods without `#[\Override]`, and calculations that mix types such as `int` and `float`; `findUnusedCode` is worth turning on later, as it also finds unused variables. Tests need [more setup](docs/configuration.md#tests), so ignore your other test directories too.
+[Level](https://psalm.dev/docs/running_psalm/error_levels/) 1 is the strictest, 8 the most lenient. The output has the line `Changed by psalm/plugin-wordpress`, as the plugin adds settings that fit WordPress code:
 
-Run Psalm. If your plugin has a `composer.json`, run `composer install` first:
+* WordPress code often loads its files with `require`, so `allFunctionsGlobal` and `allConstantsGlobal` make your functions and constants known in every file.
+* Three checks that report a lot of correct WordPress code are off. `findUnusedCode`: WordPress often calls code by name. It is worth turning on later, as it also finds unused variables. `ensureOverrideAttribute`: methods without `#[\Override]`. `strictBinaryOperands`: calculations that mix types such as `int` and `float`.
+* Tests need [more setup](docs/configuration.md#tests), so `tests` is in `<ignoreFiles>`. Add your other test directories.
+* Psalm doesn't report issues in bundled libraries, such as in `includes/lib/vendor` or `vendor-prefixed`, and `<extraFiles>` makes their classes and functions known. If yours are in other directories, or if `vendor` isn't from Composer, see [Bundled libraries](docs/configuration.md#bundled-libraries).
+
+If you already have a `psalm.xml`, add `<plugins><pluginClass class="Psalm\WordPressPlugin\Plugin" /></plugins>` and the settings you want to it instead.
+
+Run Psalm:
 
 ```shell
 ./tools/psalm/vendor/bin/psalm

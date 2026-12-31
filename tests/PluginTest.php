@@ -9,6 +9,7 @@ use Psalm\Config;
 use Psalm\Internal\Analyzer\ProjectAnalyzer;
 use Psalm\Internal\Provider\FileProvider;
 use Psalm\Internal\Provider\Providers;
+use Psalm\Plugin\InitConfig;
 use Psalm\Plugin\RegistrationInterface;
 use Psalm\WordPressPlugin\Handler\HookCallHandler;
 use Psalm\WordPressPlugin\Handler\StubDocblockHandler;
@@ -95,6 +96,81 @@ final class PluginTest extends TestCase
 
         self::assertNotNull(HookRegistry::find('acme_paid', HookKind::Action));
         self::assertNotNull(HookRegistry::find('init', HookKind::Action));
+    }
+
+    #[Test]
+    public function configures_a_new_psalm_xml(): void
+    {
+        self::assertXmlStringEqualsXmlString(<<<'XML'
+            <psalm
+                xmlns="https://getpsalm.org/schema/config"
+                errorLevel="4"
+                findUnusedCode="false"
+                allFunctionsGlobal="true"
+                allConstantsGlobal="true"
+                ensureOverrideAttribute="false"
+                strictBinaryOperands="false"
+            >
+                <projectFiles>
+                    <directory name="." />
+                    <ignoreFiles allowMissingFiles="true">
+                        <directory name="node_modules" />
+                        <directory name="tests" />
+                        <directory name="tools/psalm" />
+                        <directory name="vendor" />
+                        <directory name="**/vendor" />
+                        <directory name="**/vendor*prefixed" />
+                    </ignoreFiles>
+                </projectFiles>
+                <extraFiles allowMissingFiles="true">
+                    <directory name="**/vendor" />
+                    <directory name="**/vendor*prefixed" />
+                    <ignoreFiles allowMissingFiles="true">
+                        <directory name="node_modules" />
+                        <directory name="tests" />
+                        <directory name="tools/psalm" />
+                        <directory name="vendor" />
+                    </ignoreFiles>
+                </extraFiles>
+            </psalm>
+            XML, $this->configureInit('.'));
+    }
+
+    #[Test]
+    public function a_new_psalm_xml_ignores_no_wildcard_if_psalm_found_the_source(): void
+    {
+        $xml = $this->configureInit('src');
+
+        self::assertStringContainsString('<directory name="."/>', $xml);
+        self::assertStringContainsString('<directory name="tools/psalm"/>', $xml);
+        self::assertStringNotContainsString('*', $xml);
+    }
+
+    #[Test]
+    public function a_new_psalm_xml_keeps_the_extra_files_of_another_plugin(): void
+    {
+        $xml = $this->configureInit('.', '<extraFiles><directory name="stubs" /><ignoreFiles><directory name="build" /></ignoreFiles></extraFiles>');
+
+        self::assertStringContainsString('<directory name="stubs"/>', $xml);
+        self::assertStringContainsString('<directory name="build"/>', $xml);
+        self::assertSame(1, substr_count($xml, '<extraFiles'));
+        self::assertSame(2, substr_count($xml, '<ignoreFiles'));
+    }
+
+    private function configureInit(string $source, string $elements = ''): string
+    {
+        $xml = new \SimpleXMLElement(<<<XML
+            <psalm xmlns="https://getpsalm.org/schema/config" errorLevel="4" findUnusedCode="true">
+                <projectFiles>
+                    <directory name="$source" />
+                    <ignoreFiles></ignoreFiles>
+                </projectFiles>
+                $elements
+            </psalm>
+            XML);
+        (new Plugin())->configureInit(new InitConfig($xml, dirname(__DIR__)));
+
+        return (string) $xml->asXML();
     }
 
     /**

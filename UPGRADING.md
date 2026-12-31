@@ -19,11 +19,11 @@ These minimum versions have changed. If your `composer.json` lists one of these 
 
 | Package | 3.4 | 4.0 |
 | --- | --- | --- |
-| `vimeo/psalm` | 7.48 | 7.54 |
+| `vimeo/psalm` | 7.48 | 7.61 |
 | `php-stubs/wordpress-stubs` | 6.0 | 6.9.1 |
 | `php-stubs/wp-cli-stubs` | 2.7 | 2.11 |
 | `wp-hooks/wordpress-core` | 1.3 | 1.11 |
-| `psalm/psalm-plugin-api` | 0.5.8 | 0.5.10 |
+| `psalm/psalm-plugin-api` | 0.5.8 | 0.5.11 |
 
 Composer now prefers the WordPress 7 stubs. If your project runs on WordPress 6.9, pin its stubs:
 
