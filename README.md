@@ -44,10 +44,8 @@ Run this in the directory of your plugin or theme:
 
 ```shell
 mkdir -p tools/psalm
-composer require --working-dir=tools/psalm "psalm/plugin-wordpress:^4.0@beta"
+composer require --working-dir=tools/psalm psalm/plugin-wordpress
 ```
-
-Version 4.0 is in beta. Without `:^4.0@beta`, Composer installs the stable [3.4](https://github.com/psalm/psalm-plugin-wordpress/tree/3.4.2), which this README doesn't describe.
 
 If your project has a `composer.json`, run `composer install`. Then create `psalm.xml`:
 
