@@ -11,6 +11,7 @@ use Psalm\WordPressPlugin\Handler\HookCollector;
 use Psalm\WordPressPlugin\Handler\IncludeHandler;
 use Psalm\WordPressPlugin\Handler\ListPluckHandler;
 use Psalm\WordPressPlugin\Handler\ParameterNameHandler;
+use Psalm\WordPressPlugin\Handler\ParameterTypeHandler;
 use Psalm\WordPressPlugin\Handler\ParseArgsHandler;
 use Psalm\WordPressPlugin\Handler\ParseUrlHandler;
 use Psalm\WordPressPlugin\Handler\PolyfillHandler;
@@ -40,6 +41,7 @@ final class Plugin implements PluginEntryPointInterface
     private const DEFAULT_STUBS_HANDLERS = [
         DynamicPropertyHandler::class,
         ListPluckHandler::class,
+        ParameterTypeHandler::class,
         ParameterNameHandler::class,
         ParseArgsHandler::class,
         PolyfillHandler::class,

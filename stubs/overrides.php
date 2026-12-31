@@ -135,7 +135,8 @@ function wp_list_filter(array $input_list, array $args = [], string $operator = 
 
 function delete_comment_meta(int $comment_id, string $meta_key, mixed $meta_value = ''): bool {}
 
-function delete_post_meta(int $post_id, string $meta_key, mixed $meta_value = ''): bool {}
+/** @param int|numeric-string $post_id */
+function delete_post_meta($post_id, string $meta_key, mixed $meta_value = ''): bool {}
 
 function delete_term_meta(int $term_id, string $meta_key, mixed $meta_value = ''): bool {}
 
@@ -259,7 +260,7 @@ function register_deactivation_hook($file, $callback) {}
  * @param string $menu_slug
  * @param ''|callable('')|callable()|null $callback
  * @param string $icon_url
- * @param int|float|null $position
+ * @param int|float|numeric-string|null $position
  * @return string
  */
 function add_menu_page($page_title, $menu_title, $capability, $menu_slug, $callback = '', $icon_url = '', $position = null) {}
@@ -271,7 +272,7 @@ function add_menu_page($page_title, $menu_title, $capability, $menu_slug, $callb
  * @param string $capability
  * @param string $menu_slug
  * @param ''|callable('')|callable()|null $callback
- * @param int|float|null $position
+ * @param int|float|numeric-string|null $position
  * @return string|false
  */
 function add_submenu_page($parent_slug, $page_title, $menu_title, $capability, $menu_slug, $callback = '', $position = null) {}
@@ -303,6 +304,16 @@ function wp_json_encode($value, $flags = 0, $depth = 512) {}
  * @return object|null
  */
 function get_queried_object() {}
+
+/**
+ * The database returns IDs as strings. The return type depends on $post, so ParameterTypeHandler can't add the type, and a
+ * row of the posts table is not accepted: Psalm would expect false for the object of a page.
+ *
+ * @param int|numeric-string|WP_Post $post
+ * @param bool $leavename
+ * @return ($post is WP_Post ? string : string|false)
+ */
+function get_permalink($post = 0, $leavename = false) {}
 
 /**
  * The function only writes $result, which may be undefined before.
