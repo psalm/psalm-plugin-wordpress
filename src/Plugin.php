@@ -5,6 +5,7 @@ namespace Psalm\WordPressPlugin;
 use Psalm\Config;
 use Psalm\Plugin\PluginEntryPointInterface;
 use Psalm\Plugin\RegistrationInterface;
+use Psalm\WordPressPlugin\Handler\DynamicPropertyHandler;
 use Psalm\WordPressPlugin\Handler\HookCallHandler;
 use Psalm\WordPressPlugin\Handler\HookCollector;
 use Psalm\WordPressPlugin\Handler\IncludeHandler;
@@ -37,6 +38,7 @@ final class Plugin implements PluginEntryPointInterface
 
     /** They complete the default stubs, and could contradict the ones of the user. */
     private const DEFAULT_STUBS_HANDLERS = [
+        DynamicPropertyHandler::class,
         ListPluckHandler::class,
         ParameterNameHandler::class,
         ParseArgsHandler::class,
