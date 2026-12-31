@@ -68,10 +68,18 @@ Save this as `psalm.xml`. [`errorLevel`](https://psalm.dev/docs/running_psalm/er
         <ignoreFiles allowMissingFiles="true">
             <directory name="node_modules" />
             <directory name="tests" />
+            <directory name="**/vendor" />
+            <directory name="**/vendor*prefixed" />
+        </ignoreFiles>
+    </projectFiles>
+    <extraFiles allowMissingFiles="true">
+        <directory name="**/vendor" />
+        <directory name="**/vendor*prefixed" />
+        <ignoreFiles allowMissingFiles="true">
             <directory name="tools/psalm" />
             <directory name="vendor" />
         </ignoreFiles>
-    </projectFiles>
+    </extraFiles>
     <plugins>
         <pluginClass class="Psalm\WordPressPlugin\Plugin" />
     </plugins>
@@ -79,6 +87,8 @@ Save this as `psalm.xml`. [`errorLevel`](https://psalm.dev/docs/running_psalm/er
 ```
 
 WordPress code often loads its files with `require`, so `allFunctionsGlobal` and `allConstantsGlobal` make your functions and constants known in every file. The options set to `false` turn off checks that report a lot of correct WordPress code: unused code (WordPress often calls it by name), methods without `#[\Override]`, and calculations that mix types such as `int` and `float`; `findUnusedCode` is worth turning on later, as it also finds unused variables. Tests need [more setup](docs/configuration.md#tests), so ignore your other test directories too.
+
+Psalm doesn't report issues in libraries that your plugin bundles in directories such as `vendor` or `vendor-prefixed`, at any depth. `<extraFiles>` makes their classes and functions known. For libraries in other directories, see [Bundled libraries](docs/configuration.md#bundled-libraries).
 
 Run Psalm. If your plugin has a `composer.json`, run `composer install` first:
 

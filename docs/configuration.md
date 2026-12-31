@@ -63,6 +63,17 @@ composer require --working-dir=tools/psalm php-stubs/woocommerce-stubs php-stubs
 
 They contain no hooks, so [add those](hooks.md#add-the-hooks-of-another-plugin) too. Don't install the types of the plugin you are analyzing: they replace its own.
 
+## Bundled libraries
+
+The `psalm.xml` of the [README](https://github.com/psalm/psalm-plugin-wordpress#installation) doesn't check directories named `vendor`, `vendor-prefixed` or `vendor_prefixed`. If your plugin has libraries somewhere else, add their directory in two places, for example `<directory name="includes/libraries" />`:
+
+* in the `<ignoreFiles>` of `<projectFiles>`, so that Psalm doesn't report issues in the libraries
+* directly in `<extraFiles>`, not in its `<ignoreFiles>`, so that Psalm still knows their classes and functions
+
+The `<ignoreFiles>` of `<extraFiles>` leaves out Psalm's own code in `tools/psalm`, and the `vendor` directory of your project, which Psalm reads through Composer's autoloader.
+
+Psalm doesn't follow user input through bundled libraries, and [doesn't find their hooks](hooks.md#where-hooks-come-from).
+
 ## Globals
 
 `$wpdb`, `$wp_filter`, `$wp_version` and `$table_prefix` have a type. Declare other globals inside the `<psalm>` element:
