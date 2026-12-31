@@ -70,9 +70,9 @@ The `psalm.xml` of the [README](https://github.com/psalm/psalm-plugin-wordpress#
 * in the `<ignoreFiles>` of `<projectFiles>`, so that Psalm doesn't report issues in the libraries
 * directly in `<extraFiles>`, not in its `<ignoreFiles>`, so that Psalm still knows their classes and functions
 
-The `<ignoreFiles>` of `<extraFiles>` leaves out Psalm's own code in `tools/psalm`, and the `vendor` directory of your project, which Psalm reads through Composer's autoloader.
+Psalm reads the `vendor` directory in the root of your project through Composer's autoloader. If you filled it without Composer, remove `<directory name="vendor" />` from the `<ignoreFiles>` of `<extraFiles>`.
 
-Psalm doesn't follow user input through bundled libraries, and [doesn't find their hooks](hooks.md#where-hooks-come-from).
+Psalm can miss user input that goes through bundled libraries, and [doesn't find their hooks](hooks.md#where-hooks-come-from).
 
 ## Globals
 
@@ -103,7 +103,7 @@ Constants of WordPress such as `ABSPATH`, `WP_CONTENT_DIR` and `WP_DEBUG` are al
 
 ## Tests
 
-To analyze your tests, remove their directories from `<ignoreFiles>` in `psalm.xml`. For `WP_UnitTestCase`, install its types, unless the `autoloader` of your `psalm.xml` loads the test library:
+To analyze your tests, remove their directories from the `<ignoreFiles>` of `<projectFiles>` in `psalm.xml`. For `WP_UnitTestCase`, install its types, unless the `autoloader` of your `psalm.xml` loads the test library:
 
 ```shell
 composer require --working-dir=tools/psalm -W php-stubs/wordpress-tests-stubs:^7.2 yoast/phpunit-polyfills
