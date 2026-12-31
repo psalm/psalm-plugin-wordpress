@@ -16,6 +16,7 @@ use Psalm\WordPressPlugin\Handler\PrivateFunctionHandler;
 use Psalm\WordPressPlugin\Handler\RestRouteHandler;
 use Psalm\WordPressPlugin\Handler\ShortcodeTaintHandler;
 use Psalm\WordPressPlugin\Handler\StubDocblockHandler;
+use Psalm\WordPressPlugin\Handler\TaintSinkHandler;
 use Psalm\WordPressPlugin\Handler\TemplateScopeHandler;
 use Psalm\WordPressPlugin\Handler\WpdbHandler;
 use Psalm\WordPressPlugin\Handler\WpQueryHandler;
@@ -42,6 +43,7 @@ final class Plugin implements PluginEntryPointInterface
         PrivateFunctionHandler::class,
         ShortcodeTaintHandler::class,
         StubDocblockHandler::class,
+        TaintSinkHandler::class,
         WpdbHandler::class,
         WpQueryHandler::class,
     ];
