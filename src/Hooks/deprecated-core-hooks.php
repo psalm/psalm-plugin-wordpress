@@ -62,5 +62,5 @@ return [
     'wp_sitemaps_stylesheet_index_content' => ['filter', ['string'], '7.2.0', ''],
     'wp_sitemaps_stylesheet_index_url' => ['filter', ['string'], '7.2.0', ''],
     'wp_sitemaps_stylesheet_url' => ['filter', ['string'], '7.2.0', ''],
-    'wpmu_new_blog' => ['action', ['int', 'int', 'string', 'string', 'int', 'array'], '5.1.0', 'wp_initialize_site or wp_insert_site'],
+    'wpmu_new_blog' => ['action', ['int', 'int', 'string', 'string', 'int', 'array'], '5.1.0', 'wp_initialize_site'],
 ];

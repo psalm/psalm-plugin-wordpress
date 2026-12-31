@@ -61,13 +61,19 @@ final class DeprecatedCoreHooks
                 : HookName::replaceVariables($name, '\w*') . '[\'"]';
         }
 
+        // WordPress added "wp_insert_site" in the same version, and plugins such as Solr Power use it instead. It is no
+        // replacement to name: it fires before the tables of the site exist.
+        if ($hook_name === 'wpmu_new_blog') {
+            $names[] = 'wp_insert_site[\'"]';
+        }
+
         // "5.8" is the same version as "5.8.0".
         $version = str_ends_with($version, '.0') ? preg_quote(substr($version, 0, -2), '/') . '(?:\.0)?' : preg_quote($version, '/');
 
         // a comment that names the replacement, such as a to-do, does not use it
         $code = implode('', array_filter(\PhpToken::tokenize($code), static fn(\PhpToken $token): bool => ! $token->is([ T_COMMENT, T_DOC_COMMENT ])));
 
-        // with a suffix such as "5.8-alpha" too
-        return preg_match('/\b(?:' . implode('|', $names) . ')|[\'"]' . $version . '(?:-\w+)?[\'"]/', $code) === 1;
+        // with a suffix such as "5.8-alpha-1" too
+        return preg_match('/\b(?:' . implode('|', $names) . ')|[\'"]' . $version . '(?:-\w+)*[\'"]/', $code) === 1;
     }
 }

@@ -63,7 +63,7 @@ final class DeprecatedCoreHooksTest extends TestCase
         yield 'first of a list' => ['query_string', "add_filter( 'query_vars', \$callback );", true];
         yield 'second of a list' => ['query_string', "add_filter( 'request', \$callback );", true];
         yield 'none of a list' => ['query_string', "add_filter( 'requests', \$callback );", false];
-        yield 'corrected replacement' => ['wpmu_new_blog', "add_action( 'wp_insert_site', \$callback );", true];
+        yield 'other new hook of the same version' => ['wpmu_new_blog', "add_action( 'wp_insert_site', \$callback );", true];
         yield 'one of two' => ['user_confirmed_action_email_content', "add_filter( 'user_erasure_fulfillment_email_content', \$callback );", true];
         yield 'neither of two' => ['user_confirmed_action_email_content', "add_filter( 'user_erasure_fulfillment_email_headers', \$callback );", false];
 
@@ -72,6 +72,7 @@ final class DeprecatedCoreHooksTest extends TestCase
         yield 'later patch' => ['allowed_block_types', "version_compare( \$wp_version, '5.8.1', '<' )", false];
         yield 'version with a suffix' => ['allowed_block_types', "version_compare( \$wp_version, '5.8-alpha', '<' )", true];
         yield 'patch with a suffix' => ['allowed_block_types', "version_compare( \$wp_version, '5.8.0-RC1', '<' )", true];
+        yield 'version with two suffixes' => ['allowed_block_types', "version_compare( \$wp_version, '5.8-alpha-1', '<' )", true];
         yield 'number' => ['allowed_block_types', '$ratio = 5.8;', false];
         yield 'version of a patch' => ['retreive_password', "version_compare( \$wp_version, '1.5.1', '<' )", true];
         yield 'version without its patch' => ['retreive_password', "version_compare( \$wp_version, '1.5', '<' )", false];
