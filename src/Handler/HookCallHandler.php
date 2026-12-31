@@ -31,6 +31,7 @@ use Psalm\WordPressPlugin\Hooks\HookName;
 use Psalm\WordPressPlugin\Hooks\HookRegistry;
 use Psalm\WordPressPlugin\Issue\DeprecatedHook;
 use Psalm\WordPressPlugin\Issue\HookInvalidArgs;
+use Psalm\WordPressPlugin\Issue\HookNameCollision;
 use Psalm\WordPressPlugin\Issue\HookNotFound;
 
 /**
@@ -177,13 +178,9 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
         $name = CallArgument::find($event->getCallArgs(), 0, 'hook_name');
         $hook_name = $name === null ? null : HookName::read($name, $event->getContext(), $event->getStatementsSource());
         $hook = $hook_name === null ? null : HookRegistry::find($hook_name, HookKind::Filter);
-        if ($hook === null) {
+        // an action has the same name, or only a call to "_deprecated_hook" names the hook: its types say nothing here.
+        if ($hook === null || $hook->kind !== HookKind::Filter) {
             return null;
-        }
-
-        // an action has the same name, or only a call to "_deprecated_hook" names the hook.
-        if ($hook->kind !== HookKind::Filter) {
-            return Type::getNull();
         }
 
         // add_filter callback must return the same type as the first documented parameter (2nd arg).
@@ -198,6 +195,13 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
     {
         $statements_source = $event->getStatementsSource();
         $code_location = $event->getCodeLocation();
+
+        $other_kind = $kind === HookKind::Action ? HookKind::Filter : HookKind::Action;
+        // do_action_deprecated() and apply_filters_deprecated() keep an old name for others
+        if ($is_invocation && $code_location && ! str_ends_with($event->getFunctionId(), '_deprecated') && HookRegistry::wasCollectedAs($hook_name, $other_kind)) {
+            $also = $other_kind === HookKind::Action ? 'an action' : 'a filter';
+            self::report($statements_source, new HookNameCollision("Hook \"$hook_name\" is also $also, and WordPress runs the callbacks of both. Use another name", $code_location));
+        }
 
         $hook = HookRegistry::find($hook_name, $kind) ?? (HookRegistry::isGuess($hook_name) ? new Hook($kind) : null);
         if ($hook === null) {
@@ -215,7 +219,7 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
             );
             $similar_name = $collected_name === null ? null : HookRegistry::findSimilar($hook_name, $kind);
             // a dynamic name of the other kind exists too, but does not say which callbacks fit.
-            $has_other_kind = $is_alias && HookRegistry::find($hook_name, $kind === HookKind::Action ? HookKind::Filter : HookKind::Action) !== null;
+            $has_other_kind = $is_alias && HookRegistry::find($hook_name, $other_kind) !== null;
             if ($similar_name !== null || ($collected_name !== null && self::$reportAllUnknownHooks && ! $has_other_kind)) {
                 $suggestion = $similar_name === null ? '' : '. Did you mean "' . $similar_name . '"?';
                 self::report($statements_source, new HookNotFound('Hook "' . $hook_name . '" not found' . $suggestion, $code_location));
@@ -225,7 +229,8 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
         }
 
         if ($hook->kind !== $kind && ! $is_alias) {
-            if ($code_location) {
+            // WordPress counts the two kinds of a name apart, and an invocation is the proof that its kind exists.
+            if (! $is_invocation && $code_location && ! HookRegistry::hasKind($hook_name, $kind)) {
                 $mismatch = $kind === HookKind::Action ? 'a filter not an action' : 'an action not a filter';
                 self::report($statements_source, new HookNotFound('Hook "' . $hook_name . '" is ' . $mismatch, $code_location));
             }
