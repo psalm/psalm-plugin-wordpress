@@ -23,13 +23,17 @@ maybe_unserialize( $input ); // error: TaintedUnserialize
 get( $input );
 decode( $input );
 
+/** @var string $url */
+$url = $_GET['url'];
 $request = new Request();
-$request->url = $input; // error: InaccessibleProperty
+$request->url = $url; // error: InaccessibleProperty
 wp_redirect( $request->url );
 
 wp_redirect( $_SERVER['REQUEST_URI'] ?? '' );
 
+wp_redirect( status: 301, location: $url ); // error: TaintedRedirect
+
 // ways to call a function that hide the argument
-wp_redirect( ...[ $input, 301 ] );
+wp_redirect( ...[ $url, 301 ] );
 $redirect = wp_redirect( ... );
-$redirect( $input );
+$redirect( $url );

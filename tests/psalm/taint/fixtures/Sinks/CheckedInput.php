@@ -45,6 +45,24 @@ function is_own_url( string $url ): bool {
     return str_starts_with( $url, home_url( '/' ) );
 }
 
+function other_spelling(): void {
+    if ( isset( $_GET[ "to" ] ) && is_string( $_GET[ "to" ] ) && hash_equals( admin_url( 'edit.php' ), $_GET[ "to" ] ) ) {
+        wp_redirect( $_GET[ "to" ] );
+    }
+}
+
+function later_request(): void {
+    /** @var string $url */
+    $url = $_GET['url'];
+    if ( wp_http_validate_url( $url ) === false ) {
+        return;
+    }
+
+    add_action( 'shutdown', function () use ( $url ): void {
+        wp_remote_get( $url );
+    } );
+}
+
 function not_checked(): void {
     /** @var string $to */
     $to = $_GET['to'];

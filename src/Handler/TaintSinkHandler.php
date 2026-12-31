@@ -2,6 +2,16 @@
 
 namespace Psalm\WordPressPlugin\Handler;
 
+use PhpParser\Node;
+use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\CallLike;
+use PhpParser\Node\Expr\FuncCall;
+use PhpParser\Node\Name;
+use PhpParser\Node\Stmt\ClassMethod;
+use PhpParser\Node\Stmt\Function_;
+use PhpParser\NodeFinder;
+use PhpParser\PrettyPrinter\Standard;
+use Psalm\Codebase;
 use Psalm\Issue\TaintedInput;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\BeforeAddIssueInterface;
@@ -31,11 +41,11 @@ final class TaintSinkHandler implements AfterCodebasePopulatedInterface, BeforeA
         'wp_remote_request' => TaintKind::INPUT_SSRF,
     ];
 
-    /** The input is still a whole URL or path after them. */
-    private const TRANSPARENT = 'base64_decode|esc_url|json_decode|rawurldecode|sanitize_text_field|stripslashes|trim|urldecode|wp_unslash';
-
-    /** Other calls with the input that do not check what it holds. */
-    private const NO_CHECK = 'array|elseif|empty|foreach|if|is_array|is_string|isset|return|while';
+    /** The input is still a whole URL or path after them, and they check nothing. */
+    private const TRANSPARENT = [
+        'base64_decode', 'esc_url', 'json_decode', 'rawurldecode', 'sanitize_text_field', 'stripslashes', 'trim', 'urldecode',
+        'wp_unslash',
+    ];
 
     #[\Override]
     public static function afterCodebasePopulated(AfterCodebasePopulatedEvent $event): void
@@ -63,7 +73,7 @@ final class TaintSinkHandler implements AfterCodebasePopulatedInterface, BeforeA
         }
 
         return self::isDirect($issue, $matches[1])
-            && ! self::mayBeChecked($issue, $event->getCodebase()->getFileContents($issue->getFilePath()))
+            && ! self::mayBeChecked($issue, $event->getCodebase())
                 ? null
                 : false;
     }
@@ -84,7 +94,7 @@ final class TaintSinkHandler implements AfterCodebasePopulatedInterface, BeforeA
                 $location === null
                 || $label === 'concat'
                 || str_contains($path_type, 'property')
-                || preg_match('/^(?!(' . self::TRANSPARENT . ')#).*#/', $label) === 1 // a parameter
+                || (str_contains($label, '#') && ! in_array(strstr($label, '#', true), self::TRANSPARENT, true)) // a parameter
             ) {
                 return false;
             }
@@ -97,28 +107,39 @@ final class TaintSinkHandler implements AfterCodebasePopulatedInterface, BeforeA
      * Psalm does not know which functions check a URL or a path. So any other call with the input counts as a check, if it
      * is in the same function before the sink: `in_array( $url, $urls, true )`, `wp_http_validate_url( $url )`.
      */
-    private static function mayBeChecked(TaintedInput $issue, string $contents): bool
+    private static function mayBeChecked(TaintedInput $issue, Codebase $codebase): bool
     {
-        if (str_contains($contents, 'reject_unsafe_urls')) {
+        $file_path = $issue->getFilePath();
+        if (str_contains($codebase->getFileContents($file_path), 'reject_unsafe_urls')) {
             return true;
         }
 
-        $code = substr($contents, 0, $issue->code_location->raw_file_start);
-        $code = substr($code, (int) strrpos($code, 'function '));
+        $finder = new NodeFinder();
+        $printer = new Standard();
+        $labels = array_column($issue->journey, 'label');
+        $position = $issue->code_location->raw_file_start;
+        $statements = $codebase->getStatementsForFile($file_path);
 
-        $variables = [];
-        foreach ($issue->journey as [ 'label' => $label ]) {
-            if (preg_match('/^\$(?!_[A-Z]+$)/', $label) === 1) {
-                $variables[] = preg_quote($label, '/');
-            }
+        $function = $finder->findFirst($statements, static fn(Node $node): bool => ($node instanceof Function_ || $node instanceof ClassMethod)
+            && $node->getStartFilePos() < $position && $node->getEndFilePos() > $position);
+
+        $is_input = static fn(Node $node): bool => $node instanceof Expr
+            && in_array(strtr($printer->prettyPrintExpr($node), '"', "'"), $labels, true);
+
+        return $finder->findFirst($function ?? $statements, static fn(Node $node): bool => $node instanceof CallLike
+            && $node->getStartFilePos() < $position
+            && ! self::isNoCheck($node)
+            && $finder->findFirst($node->getRawArgs(), $is_input) !== null) !== null;
+    }
+
+    private static function isNoCheck(CallLike $call): bool
+    {
+        if (! $call instanceof FuncCall || ! $call->name instanceof Name) {
+            return false;
         }
 
-        $transparent = '(?:' . self::TRANSPARENT . ')\s*\(';
-        $no_check = '(?:' . self::TRANSPARENT . '|' . self::NO_CHECK . '|' . implode('|', array_keys(self::SINKS)) . ')\s*\(';
+        $name = $call->name->toLowerString();
 
-        return preg_match(
-            '/\b(?!' . $no_check . ')\w+\s*\((?:' . $transparent . '|\(\w+\)|[^;{}()])*(?:' . implode('|', $variables) . ')(?!\w)/',
-            $code,
-        ) === 1;
+        return isset(self::SINKS[$name]) || in_array($name, [ 'is_array', 'is_string', ...self::TRANSPARENT ], true);
     }
 }
