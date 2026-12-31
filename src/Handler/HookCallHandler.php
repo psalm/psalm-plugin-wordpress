@@ -208,7 +208,8 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
             return null;
         }
 
-        if ($hook->kind !== $kind && ! $is_alias) {
+        // null: only a "_deprecated_hook" call names it, so it can be of this kind.
+        if ($hook->kind !== null && $hook->kind !== $kind && ! $is_alias) {
             if ($code_location) {
                 $mismatch = $kind === HookKind::Action ? 'a filter not an action' : 'an action not a filter';
                 self::report($statements_source, new HookNotFound('Hook "' . $hook_name . '" is ' . $mismatch, $code_location));
