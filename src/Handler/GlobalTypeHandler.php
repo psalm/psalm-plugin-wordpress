@@ -25,7 +25,7 @@ final class GlobalTypeHandler implements BeforeFileAnalysisInterface, AfterState
     {
         // an included file runs in the scope of the includer, which may hold values of its own
         $source = $event->getStatementsSource();
-        if ($source->getFilePath() === $source->getRootFilePath()) {
+        if ($source->getRequireNesting() === 0) {
             $context = $event->getFileContext();
             foreach (self::$globals as $name => $_) {
                 $context->vars_in_scope[$name] = $context->vars_in_scope[$name]->setFromDocblock();
