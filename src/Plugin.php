@@ -3,7 +3,9 @@
 namespace Psalm\WordPressPlugin;
 
 use Psalm\Config;
+use Psalm\Plugin\InitConfig;
 use Psalm\Plugin\PluginEntryPointInterface;
+use Psalm\Plugin\PluginInitConfigInterface;
 use Psalm\Plugin\RegistrationInterface;
 use Psalm\WordPressPlugin\Handler\DynamicPropertyHandler;
 use Psalm\WordPressPlugin\Handler\HookCallHandler;
@@ -26,7 +28,7 @@ use Psalm\WordPressPlugin\Hooks\HookFile;
 use Psalm\WordPressPlugin\Hooks\HookRegistry;
 
 /** @api */
-final class Plugin implements PluginEntryPointInterface
+final class Plugin implements PluginEntryPointInterface, PluginInitConfigInterface
 {
     private const HANDLERS = [
         HookCallHandler::class,
@@ -90,6 +92,53 @@ final class Plugin implements PluginEntryPointInterface
         foreach ([ ...self::HANDLERS, ...($options->useDefaultStubs ? self::DEFAULT_STUBS_HANDLERS : []) ] as $handler) {
             class_exists($handler); // registration does not autoload
             $registration->registerHooksFromClass($handler);
+        }
+    }
+
+    /**
+     * The settings that fit WordPress code. README.md explains them.
+     */
+    #[\Override]
+    public function configureInit(InitConfig $init): void
+    {
+        $init->set('allFunctionsGlobal', true);
+        $init->set('allConstantsGlobal', true);
+        $init->set('findUnusedCode', false);
+        $init->set('ensureOverrideAttribute', false);
+        $init->set('strictBinaryOperands', false);
+
+        // without a directory in the command, Psalm lists src or the autoload directories
+        $sources = [];
+        foreach ($init->xml->projectFiles->directory ?? [] as $directory) {
+            $sources[] = (string) $directory['name'];
+        }
+
+        $ignored = [ 'node_modules', 'tests', 'tools/psalm', 'vendor' ];
+        $init->addProjectFiles([ '.' ]); // the main file of a plugin is in the root
+        $init->addIgnoreFiles($ignored);
+
+        // Psalm rejects all settings if a wildcard could hide a part of the directories it listed
+        if (array_diff($sources, [ '.' ]) === []) {
+            $libraries = [ '**/vendor', '**/vendor*prefixed' ];
+            $init->addIgnoreFiles($libraries);
+
+            // Psalm only reads these files, so that the code that uses them can be checked
+            $extra_files = $init->xml->extraFiles[0] ?? $init->xml->addChild('extraFiles');
+            self::addDirectories($extra_files, $libraries);
+            self::addDirectories($extra_files->ignoreFiles[0] ?? $extra_files?->addChild('ignoreFiles'), $ignored);
+        }
+    }
+
+    /**
+     * @param list<string> $directories
+     */
+    private static function addDirectories(?\SimpleXMLElement $section, array $directories): void
+    {
+        if ($section !== null) {
+            $section['allowMissingFiles'] = 'true';
+            foreach ($directories as $directory) {
+                $section->addChild('directory')?->addAttribute('name', $directory);
+            }
         }
     }
 

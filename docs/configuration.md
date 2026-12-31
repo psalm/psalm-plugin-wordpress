@@ -43,7 +43,7 @@ The [README](https://github.com/psalm/psalm-plugin-wordpress#installation) insta
 composer require --dev "psalm/plugin-wordpress:^4.0@beta"
 ```
 
-The `psalm.xml` stays the same. Write `./vendor/bin/psalm` where the documentation says `./tools/psalm/vendor/bin/psalm`, `--dev` where it says `--working-dir=tools/psalm`, and remove `composer install --no-interaction --working-dir=tools/psalm` from the CI workflow.
+Write `./vendor/bin/psalm` where the documentation says `./tools/psalm/vendor/bin/psalm`, `--dev` where it says `--working-dir=tools/psalm`, and remove `composer install --no-interaction --working-dir=tools/psalm` from the CI workflow.
 
 `composer install` then needs PHP 8.2 or newer, also in a CI job that runs your tests on an older version.
 
@@ -89,7 +89,7 @@ They contain no hooks, so [add those](hooks.md#add-the-hooks-of-another-plugin) 
 
 ## Bundled libraries
 
-The `psalm.xml` of the [README](https://github.com/psalm/psalm-plugin-wordpress#installation) doesn't check directories named `vendor`, `vendor-prefixed` or `vendor_prefixed`. If your plugin has libraries somewhere else, add their directory in two places, for example `<directory name="includes/libraries" />`:
+The `psalm.xml` of [`psalm --init .`](https://github.com/psalm/psalm-plugin-wordpress#installation) doesn't check directories named `vendor`, `vendor-prefixed` or `vendor_prefixed`. If your plugin has libraries somewhere else, add their directory in two places, for example `<directory name="includes/libraries" />`:
 
 * in the `<ignoreFiles>` of `<projectFiles>`, so that Psalm doesn't report issues in the libraries
 * directly in `<extraFiles>`, not in its `<ignoreFiles>`, so that Psalm still knows their classes and functions
