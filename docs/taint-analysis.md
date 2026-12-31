@@ -60,7 +60,8 @@ Psalm reports these functions only for `$_GET`, `$_POST`, `$_REQUEST` and `$_COO
 
 * a part of the argument, as in `wp_remote_get( $api . '/orders/' . $_GET['id'] )`, which is usually safe
 * a value that comes from a parameter or a property of your code
-* a value that your code passes to another function first, because that may be a check, as in `if ( in_array( $url, $urls, true ) )`. Functions that only clean the value, such as `sanitize_text_field()` and `wp_unslash()`, don't count.
+* a value that the same function passes to any other call first, because that may be a check, as in `if ( in_array( $url, $urls, true ) )`. Calls that only clean the value, such as `sanitize_text_field()` and `wp_unslash()`, don't count.
+* a value that is read with a variable or a number as the key, such as `$_GET[ $key ]`
 * anything in a file that sets `reject_unsafe_urls`
 
 PHP functions have none of these limits: `file_get_contents( $api . $_GET['path'] )` is reported.

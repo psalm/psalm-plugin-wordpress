@@ -71,6 +71,15 @@ function any_key( string $key ): void {
     }
 }
 
+function checked_copy(): void {
+    /** @var string $raw */
+    $raw = $_GET['url'];
+    $url = $raw;
+    if ( wp_http_validate_url( $url ) !== false ) {
+        wp_remote_get( $raw );
+    }
+}
+
 function numeric_key(): void {
     if ( isset( $_GET['0'] ) && is_string( $_GET['0'] ) && is_own_url( $_GET['0'] ) ) {
         wp_redirect( $_GET['0'] );

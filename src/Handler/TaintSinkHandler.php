@@ -48,6 +48,8 @@ final class TaintSinkHandler implements AfterCodebasePopulatedInterface, BeforeA
         'wp_unslash',
     ];
 
+    private const CHECKS = [ 'validate_file', 'wp_http_validate_url', 'wp_validate_redirect' ];
+
     #[\Override]
     public static function afterCodebasePopulated(AfterCodebasePopulatedEvent $event): void
     {
@@ -107,7 +109,8 @@ final class TaintSinkHandler implements AfterCodebasePopulatedInterface, BeforeA
 
     /**
      * Psalm does not know which functions check a URL or a path. So any other call with the input counts as a check, if it
-     * is in the same function before the sink: `in_array( $url, $urls, true )`, `wp_http_validate_url( $url )`.
+     * is in the same function before the sink: `in_array( $url, $urls, true )`. The checks of WordPress count with any
+     * argument, as it can be a copy of the input.
      */
     private static function mayBeChecked(TaintedInput $issue, Codebase $codebase): bool
     {
@@ -136,20 +139,16 @@ final class TaintSinkHandler implements AfterCodebasePopulatedInterface, BeforeA
             default => false,
         };
 
+        $no_checks = [ 'is_array', 'is_string', ...self::TRANSPARENT, ...array_keys(self::SINKS) ];
+
         return $finder->findFirst($function ?? $statements, static fn(Node $node): bool => $node instanceof CallLike
             && $node->getStartFilePos() < $position
-            && ! self::isNoCheck($node)
-            && $finder->findFirst($node->getRawArgs(), $is_input) !== null) !== null;
+            && (in_array(self::getFunctionName($node), self::CHECKS, true)
+                || (! in_array(self::getFunctionName($node), $no_checks, true) && $finder->findFirst($node->getRawArgs(), $is_input) !== null))) !== null;
     }
 
-    private static function isNoCheck(CallLike $call): bool
+    private static function getFunctionName(CallLike $call): ?string
     {
-        if (! $call instanceof FuncCall || ! $call->name instanceof Name) {
-            return false;
-        }
-
-        $name = $call->name->toLowerString();
-
-        return isset(self::SINKS[$name]) || in_array($name, [ 'is_array', 'is_string', ...self::TRANSPARENT ], true);
+        return $call instanceof FuncCall && $call->name instanceof Name ? $call->name->toLowerString() : null;
     }
 }
