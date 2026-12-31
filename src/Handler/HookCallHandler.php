@@ -47,6 +47,22 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
     /** Whether an unknown hook is reported even if its name is not similar to a known one. */
     public static bool $reportAllUnknownHooks = false;
 
+    /** Filters that WordPress lets return false to turn something off, although it documents another type. */
+    private const FALSE_RETURN_FILTERS = [
+        'admin_email_check_interval',
+        'big_image_size_threshold',
+        'block_core_navigation_render_fallback',
+        'old_slug_redirect_url',
+        'redirect_canonical',
+        'script_loader_src',
+        'style_loader_src',
+        'widget_display_callback',
+        'widget_form_callback',
+        'widget_update_callback',
+        'wp_redirect',
+        'wpmu_welcome_user_notification',
+    ];
+
     /**
      * Registers the hooks whose names only the analysis resolves, and reports deprecated ones that are still invoked.
      */
@@ -309,11 +325,15 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
             // add_filter callback must return the same type as the first documented parameter (2nd arg).
             $value_type = $hook->types[0] ?? Type::getMixed();
             $return_type = self::getExpectedType($value_type, $storage?->return_type, $codebase);
+            $may_return_false = in_array($hook_name, self::FALSE_RETURN_FILTERS, true);
+            if ($may_return_false) {
+                $return_type = Type::combineUnionTypes($return_type, Type::getFalse());
+            }
 
             // a filter of a bool can replace the value without reading it, so 0 works with "__return_true" and "__return_false", also if the value can be something else too
             // allow this for "mixed" too, since it could be bool and we don't want to force types on badly/non-documented filters
             // same for single int type, where any previously filtered in values are often irrelevant.
-            if ($value_type->hasBool() || $value_type->isMixed() || $value_type->isInt()) {
+            if ($may_return_false || $value_type->hasBool() || $value_type->isMixed() || $value_type->isInt()) {
                 $min_args = 0;
             }
         }
