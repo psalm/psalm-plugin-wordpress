@@ -33,11 +33,14 @@ function wp_get_upload_dir() {}
 
 /**
  * WordPress passes three arguments, but a callback may take fewer. Psalm accepts that only for closures, so each number
- * of parameters is a type of its own.
+ * of parameters is a type of its own. WordPress documents a null $content, but always passes a string, so a callback may
+ * require one. The `string|null` types give an untyped closure the documented type.
  *
  * @param non-empty-string $tag
  * @param (callable(array<string>, string|null, string): (scalar|null))
  *     |(callable(array<string>, string|null): (scalar|null))
+ *     |(callable(array<string>, string, string): (scalar|null))
+ *     |(callable(array<string>, string): (scalar|null))
  *     |(callable(array<string>): (scalar|null))
  *     |(callable(): (scalar|null)) $callback
  * @return void

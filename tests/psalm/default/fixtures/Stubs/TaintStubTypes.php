@@ -55,5 +55,23 @@ assertType( 'bool|int', $query );
 assertType( 'string', $escaped );
 assertType( 'array<1, string>', $escaped_list );
 
+// esc_sql() escapes every scalar, also the ones of an array
+$escaped_int = esc_sql( 5 );
+$escaped_float = esc_sql( 1.5 );
+$escaped_bool = esc_sql( true );
+$escaped_ids = esc_sql( [ 'a' => 5 ] );
+assertType( 'string', $escaped_int );
+assertType( 'string', $escaped_float );
+assertType( 'string', $escaped_bool );
+assertType( "array<'a', string>", $escaped_ids );
+esc_sql( new \stdClass() ); // error: InvalidArgument "Argument 1 of esc_sql"
+esc_sql( null ); // error: NullArgument "Argument 1 of esc_sql"
+
+// true allows an element without attributes
+$kses = wp_kses( 'a', [ 'br' => true, 'a' => [ 'href' => true ] ] );
+assertType( 'string', $kses );
+wp_kses( 'a', 'post' );
+wp_kses( 'a', [ 'br' => 5 ] ); // error: InvalidArgument "Argument 2 of wp_kses"
+
 // parameter type
 esc_html( [] ); // error: InvalidArgument "Argument 1 of esc_html expects null|scalar"
