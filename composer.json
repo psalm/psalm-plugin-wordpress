@@ -25,8 +25,8 @@
 		"php-stubs/wordpress-globals": "^0.2.0",
 		"php-stubs/wordpress-stubs": "^6.9.1 || ^7.0",
 		"php-stubs/wp-cli-stubs": "^2.11",
-		"psalm/psalm-plugin-api": "^0.5.10",
-		"vimeo/psalm": "^7.54 || dev-master",
+		"psalm/psalm-plugin-api": "^0.5.11",
+		"vimeo/psalm": "^7.61 || dev-master",
 		"wp-hooks/wordpress-core": "^1.11"
 	},
 	"require-dev": {

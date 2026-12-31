@@ -43,7 +43,7 @@ The [README](https://github.com/psalm/psalm-plugin-wordpress#installation) insta
 composer require --dev "psalm/plugin-wordpress:^4.0@beta"
 ```
 
-The `psalm.xml` stays the same. Write `./vendor/bin/psalm` where the documentation says `./tools/psalm/vendor/bin/psalm`, `--dev` where it says `--working-dir=tools/psalm`, and remove `composer install --no-interaction --working-dir=tools/psalm` from the CI workflow.
+Write `./vendor/bin/psalm` where the documentation says `./tools/psalm/vendor/bin/psalm`, `--dev` where it says `--working-dir=tools/psalm`, and remove `composer install --no-interaction --working-dir=tools/psalm` from the CI workflow.
 
 `composer install` then needs PHP 8.2 or newer, also in a CI job that runs your tests on an older version.
 
@@ -52,6 +52,30 @@ The `psalm.xml` stays the same. Write `./vendor/bin/psalm` where the documentati
 To see mainly the [issues about WordPress](issues/index.md) and the [taint analysis](taint-analysis.md), for example because PHPStan already checks your types, set `errorLevel="8"` on `<psalm>` in `psalm.xml`.
 
 Most of the other issues that remain are about functions, classes and constants of other plugins that Psalm can't find. [Issues](issues/index.md#common-issues-of-psalm) says how to solve them.
+
+### `false` and `null` of PHP functions
+
+Some PHP functions return `false` or `null` when they fail, and Psalm expects your code to handle it:
+
+```php
+/** @return string */
+function shop_box() {
+    ob_start();
+    echo 'Shop';
+    return ob_get_clean(); // FalsableReturnStatement
+}
+```
+
+Here it can't fail, because `ob_start()` comes first, so a cast is enough: `return (string) ob_get_clean();`. Where the function can fail, check for `false` or `null` instead.
+
+`errorLevel="8"` already hides such issues. To hide them at a stricter level, add this to `<psalm>` in `psalm.xml`:
+
+```xml
+ignoreInternalFunctionFalseReturn="true"
+ignoreInternalFunctionNullReturn="true"
+```
+
+This also hides real bugs: `file_get_contents()` returns `false` if it can't read the file, `strtotime()` if it doesn't understand the date, and `preg_replace()` with the `u` modifier returns `null` for invalid UTF-8. Psalm still reports the `false` of `strpos()`, and of WordPress functions such as `get_permalink()`.
 
 ## WooCommerce and Advanced Custom Fields
 
@@ -63,9 +87,20 @@ composer require --working-dir=tools/psalm php-stubs/woocommerce-stubs php-stubs
 
 They contain no hooks, so [add those](hooks.md#add-the-hooks-of-another-plugin) too. Don't install the types of the plugin you are analyzing: they replace its own.
 
+## Bundled libraries
+
+The `psalm.xml` of [`psalm --init .`](https://github.com/psalm/psalm-plugin-wordpress#installation) doesn't check directories named `vendor`, `vendor-prefixed` or `vendor_prefixed`. If your plugin has libraries somewhere else, add their directory in two places, for example `<directory name="includes/libraries" />`:
+
+* in the `<ignoreFiles>` of `<projectFiles>`, so that Psalm doesn't report issues in the libraries
+* directly in `<extraFiles>`, not in its `<ignoreFiles>`, so that Psalm still knows their classes and functions
+
+Psalm reads the `vendor` directory in the root of your project through Composer's autoloader. If you filled it without Composer, remove `<directory name="vendor" />` from the `<ignoreFiles>` of `<extraFiles>`.
+
+Psalm can miss user input that goes through bundled libraries, and [doesn't find their hooks](hooks.md#where-hooks-come-from).
+
 ## Globals
 
-`$wpdb`, `$wp_filter`, `$wp_version` and `$table_prefix` have a type. Declare other globals inside the `<psalm>` element:
+`$wpdb`, `$wp_filter`, `$wp_version` and `$table_prefix` have a type. Checks such as `isset( $wpdb )` are fine: Psalm reports them as errors only at error levels 1 and 2, for example as `RedundantConditionGivenDocblockType`. Declare other globals inside the `<psalm>` element:
 
 ```xml
 <globals>
@@ -74,7 +109,7 @@ They contain no hooks, so [add those](hooks.md#add-the-hooks-of-another-plugin) 
 </globals>
 ```
 
-This also types the variable in template files.
+This also types the variable in template files. Psalm takes a type that you declare here as sure, so add `|null` if the variable can be unset.
 
 ## Constants from `wp-config.php`
 
@@ -92,7 +127,7 @@ Constants of WordPress such as `ABSPATH`, `WP_CONTENT_DIR` and `WP_DEBUG` are al
 
 ## Tests
 
-To analyze your tests, remove their directories from `<ignoreFiles>` in `psalm.xml`. For `WP_UnitTestCase`, install its types, unless the `autoloader` of your `psalm.xml` loads the test library:
+To analyze your tests, remove their directories from the `<ignoreFiles>` of `<projectFiles>` in `psalm.xml`. For `WP_UnitTestCase`, install its types, unless the `autoloader` of your `psalm.xml` loads the test library:
 
 ```shell
 composer require --working-dir=tools/psalm -W php-stubs/wordpress-tests-stubs:^7.2 yoast/phpunit-polyfills
