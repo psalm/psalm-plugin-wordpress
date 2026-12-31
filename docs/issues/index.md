@@ -8,6 +8,7 @@ These issues come from this plugin. Psalm reports them at every error level, exc
 | [`HookInvalidArgs`](HookInvalidArgs.md) | WordPress passes an argument to a PHP function that takes none. |
 | [`HookNotFound`](HookNotFound.md) | The name of the hook has a typo, or `do_action()`, `apply_filters()`, `did_action()` or `did_filter()` uses a hook of the other kind. |
 | [`MissingPermissionCallback`](MissingPermissionCallback.md) | Everybody can call the REST route. |
+| [`PlaceholderMismatch`](PlaceholderMismatch.md) | The number of values does not fit the placeholders of `$wpdb->prepare()`, so WordPress does not run the query. |
 | [`PrivateWordPressFunction`](PrivateWordPressFunction.md) | Only WordPress itself should call the function. |
 
 All others are [issues of Psalm itself](#common-issues-of-psalm).
