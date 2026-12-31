@@ -3,7 +3,7 @@
 The end of the message says what is wrong:
 
 * `not found. Did you mean "..."?`: Psalm doesn't know the hook, but knows one with almost the same name. This is probably a typo. WordPress accepts any name without an error, so your function just never runs.
-* `is an action not a filter`, or the other way around: `do_action()`, `apply_filters()`, `did_action()` or `did_filter()` uses a hook of the other kind. `add_action()`, `add_filter()` and similar functions work with both kinds, as in WordPress.
+* `is an action not a filter`, or the other way around: `did_action()` or `did_filter()` uses a hook of the other kind, so it always returns 0. `add_action()`, `add_filter()` and similar functions work with both kinds, as in WordPress. `do_action()` and `apply_filters()` aren't reported either: they can fire a name that is also a hook of the other kind, even one of WordPress.
 * `not found` without a suggestion: Psalm doesn't know the hook, and your project [reports every unknown hook](#every-unknown-hook).
 
 Psalm checks the name also in `remove_action()`, `has_filter()` and similar functions.

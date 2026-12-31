@@ -21,6 +21,9 @@ final class HookRegistry
     /** @var array<string, true> */
     private static array $guesses = [];
 
+    /** @var array<string, array<string, true>> the names of the hooks by the name of a kind, as one name can have both */
+    private static array $kinds = [];
+
     /**
      * The patterns among the names of the hooks: `names` finds one by its spelling with VARIABLE, `regexps` has the one of
      * a sure and the one of a possible match. Null if a pattern was added since the last lookup.
@@ -36,6 +39,7 @@ final class HookRegistry
     {
         self::$hooks = [];
         self::$guesses = [];
+        self::$kinds = [];
         self::$patterns = null;
         self::$index = [];
     }
@@ -59,6 +63,25 @@ final class HookRegistry
     public static function addGuess(string $hook_name): void
     {
         self::$guesses[$hook_name] = true;
+    }
+
+    /**
+     * Whether the hook can be of this kind, even if find() knows it only as one of the other kind.
+     */
+    public static function hasKind(string $hook_name, HookKind $kind): bool
+    {
+        if (isset(self::$kinds[$kind->name][$hook_name]) || self::isGuess($hook_name)) {
+            return true;
+        }
+
+        self::$patterns ??= self::getPatterns();
+        foreach (self::$patterns['regexps'] as $pattern => [, $possible_match]) {
+            if (isset(self::$kinds[$kind->name][$pattern]) && preg_match($possible_match, $hook_name) === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -117,6 +140,10 @@ final class HookRegistry
             $types = [];
             $is_deprecated = false;
             $has_unknown_args = true;
+        }
+
+        if ($kind !== null) {
+            self::$kinds[$kind->name][$hook_name] = true;
         }
 
         $known = self::$hooks[$hook_name] ?? null;

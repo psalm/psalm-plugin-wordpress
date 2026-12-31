@@ -161,13 +161,9 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
         $name = CallArgument::find($event->getCallArgs(), 0, 'hook_name');
         $hook_name = $name === null ? null : HookName::read($name, $event->getContext(), $event->getStatementsSource());
         $hook = $hook_name === null ? null : HookRegistry::find($hook_name, HookKind::Filter);
-        if ($hook === null) {
+        // an action has the same name, or only a call to "_deprecated_hook" names the hook: its types say nothing here.
+        if ($hook === null || $hook->kind !== HookKind::Filter) {
             return null;
-        }
-
-        // an action has the same name, or only a call to "_deprecated_hook" names the hook.
-        if ($hook->kind !== HookKind::Filter) {
-            return Type::getNull();
         }
 
         // add_filter callback must return the same type as the first documented parameter (2nd arg).
@@ -209,7 +205,8 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
         }
 
         if ($hook->kind !== $kind && ! $is_alias) {
-            if ($code_location) {
+            // WordPress counts the two kinds of a name apart, and an invocation is the proof that its kind exists.
+            if (! $is_invocation && $code_location && ! HookRegistry::hasKind($hook_name, $kind)) {
                 $mismatch = $kind === HookKind::Action ? 'a filter not an action' : 'an action not a filter';
                 self::report($statements_source, new HookNotFound('Hook "' . $hook_name . '" is ' . $mismatch, $code_location));
             }
