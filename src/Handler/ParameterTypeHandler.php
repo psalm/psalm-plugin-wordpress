@@ -5,10 +5,13 @@ namespace Psalm\WordPressPlugin\Handler;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
 use Psalm\Type;
+use Psalm\Type\Atomic\TKeyedArray;
+use Psalm\Type\Union;
 
 /**
- * Adds the types that WordPress casts itself to the parameters of the stubs. A stub would have to repeat the rest of the
- * docblock, such as array shapes and conditional return types, which differs between the versions of wordpress-stubs.
+ * Adds the types that WordPress casts itself, and the array keys that it reads, to the parameters of the stubs. A stub
+ * would have to repeat the rest of the docblock, such as array shapes and conditional return types, which differs between
+ * the versions of wordpress-stubs.
  *
  * @internal
  */
@@ -23,10 +26,13 @@ final class ParameterTypeHandler implements AfterCodebasePopulatedInterface
     /** Without a site, or with 0, it is the current one. */
     private const SITE_ID = 'numeric-string|null';
 
+    /** Code passes the filter https_local_ssl_verify here, which is documented as bool|string. */
+    private const SSL_VERIFY = 'array{sslverify?: bool|string}';
+
     /** WP_Post::$post_author can be empty, which is the same as 0. */
     private const USER_ID = "numeric-string|''";
 
-    /** The types to add, by function and position of the parameter. */
+    /** The types to add, by function or method and position of the parameter. */
     private const ADDED_TYPES = [
         '_n' => [2 => 'float|numeric-string'],
         '_nx' => [2 => 'float|numeric-string'],
@@ -49,40 +55,70 @@ final class ParameterTypeHandler implements AfterCodebasePopulatedInterface
         'get_year_link' => [0 => self::NUMBER],
         'human_time_diff' => [0 => self::NUMBER, 1 => self::NUMBER],
         'number_format_i18n' => [0 => self::NUMBER],
+        'Plugin_Upgrader::install' => [1 => 'array{overwrite_package?: bool}'],
+        'register_post_type' => [1 => 'array{menu_position?: int|null}'],
         'switch_to_blog' => [0 => self::SITE_ID],
         'translate_nooped_plural' => [1 => 'float|numeric-string'],
         'update_post_meta' => [0 => self::NUMBER],
         'update_user_meta' => [0 => self::USER_ID],
         'wp_delete_post' => [0 => self::NUMBER],
+        'wp_editor' => [2 => 'array{editor_height?: int|numeric-string}'],
         'wp_get_attachment_image' => [0 => self::NUMBER],
         'wp_get_attachment_image_src' => [0 => self::NUMBER],
         'wp_get_attachment_image_url' => [0 => self::NUMBER],
         'wp_get_attachment_url' => [0 => self::NUMBER],
+        'wp_remote_get' => [1 => self::SSL_VERIFY],
+        'wp_remote_post' => [1 => self::SSL_VERIFY],
         'wp_update_nav_menu_item' => [0 => self::NUMBER, 1 => self::NUMBER],
         // the array shape of the stubs hides the documented object
         'wp_update_post' => [0 => 'WP_Post|stdClass'],
+        'WP_Widget::__construct' => [2 => 'array{customize_selective_refresh?: bool}'],
     ];
 
     #[\Override]
     public static function afterCodebasePopulated(AfterCodebasePopulatedEvent $event): void
     {
-        $functions = $event->getCodebase()->functions->getAllStubbedFunctions();
+        $codebase = $event->getCodebase();
+        $functions = $codebase->functions->getAllStubbedFunctions();
 
         foreach (self::ADDED_TYPES as $name => $types) {
+            [$class, $method] = explode('::', $name) + [1 => null];
+            $function = $method === null
+                ? $functions[$name] ?? null
+                : $codebase->classlikes->getStorageFor($class)?->methods[strtolower($method)] ?? null;
+
             foreach ($types as $position => $type) {
-                $param = $functions[$name]->params[$position] ?? null;
+                $param = $function?->params[$position] ?? null;
                 // without a type it takes everything, and a native type decides itself what it takes
                 if ($param === null || $param->type === null || $param->signature_type !== null) {
                     continue;
                 }
 
-                // Type::combineUnionTypes() could simplify the types that are there.
                 // Psalm reports a mismatch with a type that is not from a docblock as another issue.
-                $param->type = $param->type->setTypes([
-                    ...$param->type->getAtomicTypes(),
-                    ...Type::parseString($type)->setFromDocblock()->getAtomicTypes(),
-                ]);
+                $param->type = self::addTypes($param->type, Type::parseString($type)->setFromDocblock());
             }
         }
+    }
+
+    /** A type holds one array only, so the keys of an added array shape go into the shape that is there. */
+    private static function addTypes(Union $type, Union $added): Union
+    {
+        $atomics = $added->getAtomicTypes();
+        $keys = $atomics['array'] ?? null;
+        if ($keys instanceof TKeyedArray) {
+            unset($atomics['array']);
+            $shape = $type->getAtomicTypes()['array'] ?? null;
+            if ($shape instanceof TKeyedArray) {
+                $properties = $shape->properties;
+                foreach ($keys->properties as $key => $value) {
+                    $properties[$key] = Type::combineUnionTypes($properties[$key] ?? null, $value);
+                }
+
+                $atomics['array'] = $shape->setProperties($properties);
+            }
+        }
+
+        // Type::combineUnionTypes() could simplify the types that are there
+        return $type->setTypes([...$type->getAtomicTypes(), ...$atomics]);
     }
 }
