@@ -12,6 +12,7 @@ use Psalm\WordPressPlugin\Handler\GlobalTypeHandler;
 use Psalm\WordPressPlugin\Handler\HookCallHandler;
 use Psalm\WordPressPlugin\Handler\HookCollector;
 use Psalm\WordPressPlugin\Handler\IncludeHandler;
+use Psalm\WordPressPlugin\Handler\LegacyArgumentsHandler;
 use Psalm\WordPressPlugin\Handler\ListPluckHandler;
 use Psalm\WordPressPlugin\Handler\ListTableItemHandler;
 use Psalm\WordPressPlugin\Handler\ParameterNameHandler;
@@ -46,6 +47,7 @@ final class Plugin implements PluginEntryPointInterface, PluginInitConfigInterfa
     private const DEFAULT_STUBS_HANDLERS = [
         GlobalTypeHandler::class,
         DynamicPropertyHandler::class,
+        LegacyArgumentsHandler::class,
         ListPluckHandler::class,
         ListTableItemHandler::class,
         ParameterTypeHandler::class,

@@ -1,6 +1,6 @@
 # Issues
 
-These issues come from this plugin. Psalm reports them at every error level, except [`HookNameCollision`](HookNameCollision.md#error-or-info) and [`PrivateWordPressFunction`](PrivateWordPressFunction.md#error-or-info).
+These issues come from this plugin. Psalm reports them at every error level, except [`HookNameCollision`](HookNameCollision.md#error-or-info), [`LegacyArguments`](LegacyArguments.md#error-or-info) and [`PrivateWordPressFunction`](PrivateWordPressFunction.md#error-or-info).
 
 | Issue | What is wrong |
 | --- | --- |
@@ -8,6 +8,7 @@ These issues come from this plugin. Psalm reports them at every error level, exc
 | [`HookInvalidArgs`](HookInvalidArgs.md) | WordPress passes an argument to a PHP function that takes none. |
 | [`HookNameCollision`](HookNameCollision.md) | An action and a filter have the same name. |
 | [`HookNotFound`](HookNotFound.md) | The name of the hook has a typo, or `did_action()` or `did_filter()` uses a hook of the other kind. |
+| [`LegacyArguments`](LegacyArguments.md) | A string instead of an array of arguments, or `get_terms()` with the taxonomy first. |
 | [`MissingPermissionCallback`](MissingPermissionCallback.md) | Everybody can call the REST route. |
 | [`PrivateWordPressFunction`](PrivateWordPressFunction.md) | Only WordPress itself should call the function. |
 
