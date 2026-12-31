@@ -53,6 +53,8 @@ JSON
     # the report of plain psalm depends on the environment (CI, colors), this one has one line per issue
     issues=$(./tools/psalm/vendor/bin/psalm --output-format=text 2>/dev/null) || true
 
+    [[ $output == *'Changed by psalm/plugin-wordpress'* ]] && grep -q 'errorLevel="4"' psalm.xml ||
+        fail 'the plugin did not configure psalm.xml'
     # 2: Psalm found issues
     if [[ $status != 2 || $output != *HookNotFound* || $issues != *HookNotFound* || $issues == *$'\n'* ]]; then
         fail "expected exit code 2 and only HookNotFound, got exit code $status and: ${issues:-no report}"

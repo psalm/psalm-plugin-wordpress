@@ -142,7 +142,18 @@ final class PluginTest extends TestCase
         self::assertStringNotContainsString('*', $xml);
     }
 
-    private function configureInit(string $source): string
+    #[Test]
+    public function a_new_psalm_xml_keeps_the_extra_files_of_another_plugin(): void
+    {
+        $xml = $this->configureInit('.', '<extraFiles><directory name="stubs" /><ignoreFiles><directory name="build" /></ignoreFiles></extraFiles>');
+
+        self::assertStringContainsString('<directory name="stubs"/>', $xml);
+        self::assertStringContainsString('<directory name="build"/>', $xml);
+        self::assertSame(1, substr_count($xml, '<extraFiles'));
+        self::assertSame(2, substr_count($xml, '<ignoreFiles'));
+    }
+
+    private function configureInit(string $source, string $elements = ''): string
     {
         $xml = new \SimpleXMLElement(<<<XML
             <psalm xmlns="https://getpsalm.org/schema/config" errorLevel="4" findUnusedCode="true">
@@ -150,6 +161,7 @@ final class PluginTest extends TestCase
                     <directory name="$source" />
                     <ignoreFiles></ignoreFiles>
                 </projectFiles>
+                $elements
             </psalm>
             XML);
         (new Plugin())->configureInit(new InitConfig($xml, dirname(__DIR__)));

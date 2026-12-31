@@ -108,37 +108,37 @@ final class Plugin implements PluginEntryPointInterface, PluginInitConfigInterfa
         $init->set('strictBinaryOperands', false);
 
         // without a directory in the command, Psalm lists src or the autoload directories
-        $source = (string) ($init->xml->projectFiles->directory['name'] ?? '.');
+        $sources = [];
+        foreach ($init->xml->projectFiles->directory ?? [] as $directory) {
+            $sources[] = (string) $directory['name'];
+        }
+
         $ignored = [ 'node_modules', 'tests', 'tools/psalm', 'vendor' ];
         $init->addProjectFiles([ '.' ]); // the main file of a plugin is in the root
         $init->addIgnoreFiles($ignored);
 
         // Psalm rejects all settings if a wildcard could hide a part of the directories it listed
-        if ($source === '.') {
+        if (array_diff($sources, [ '.' ]) === []) {
             $libraries = [ '**/vendor', '**/vendor*prefixed' ];
             $init->addIgnoreFiles($libraries);
-            self::addExtraFiles($init->xml, $libraries, $ignored);
+
+            // Psalm only reads these files, so that the code that uses them can be checked
+            $extra_files = $init->xml->extraFiles[0] ?? $init->xml->addChild('extraFiles');
+            self::addDirectories($extra_files, $libraries);
+            self::addDirectories($extra_files->ignoreFiles[0] ?? $extra_files?->addChild('ignoreFiles'), $ignored);
         }
     }
 
     /**
-     * Psalm only reads these files, so that the code that uses them can be checked.
-     *
      * @param list<string> $directories
-     * @param list<string> $ignored
      */
-    private static function addExtraFiles(\SimpleXMLElement $xml, array $directories, array $ignored): void
+    private static function addDirectories(?\SimpleXMLElement $section, array $directories): void
     {
-        $extra_files = $xml->addChild('extraFiles');
-        $extra_files?->addAttribute('allowMissingFiles', 'true');
-        foreach ($directories as $directory) {
-            $extra_files?->addChild('directory')?->addAttribute('name', $directory);
-        }
-
-        $ignore_files = $extra_files?->addChild('ignoreFiles');
-        $ignore_files?->addAttribute('allowMissingFiles', 'true');
-        foreach ($ignored as $directory) {
-            $ignore_files?->addChild('directory')?->addAttribute('name', $directory);
+        if ($section !== null) {
+            $section['allowMissingFiles'] = 'true';
+            foreach ($directories as $directory) {
+                $section->addChild('directory')?->addAttribute('name', $directory);
+            }
         }
     }
 

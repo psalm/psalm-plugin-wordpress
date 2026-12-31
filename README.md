@@ -62,6 +62,8 @@ If your project has a `composer.json`, run `composer install`. Then create `psal
 * Tests need [more setup](docs/configuration.md#tests), so `tests` is in `<ignoreFiles>`. Add your other test directories.
 * Psalm doesn't report issues in bundled libraries, such as in `includes/lib/vendor` or `vendor-prefixed`, and `<extraFiles>` makes their classes and functions known. If yours are in other directories, or if `vendor` isn't from Composer, see [Bundled libraries](docs/configuration.md#bundled-libraries).
 
+If you already have a `psalm.xml`, add `<plugins><pluginClass class="Psalm\WordPressPlugin\Plugin" /></plugins>` and the settings you want to it instead.
+
 Run Psalm:
 
 ```shell
