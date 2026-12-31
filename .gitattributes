@@ -13,6 +13,7 @@
 /.agents export-ignore
 /.claude export-ignore
 /AGENTS.md export-ignore
+/bin export-ignore
 /CLAUDE.md export-ignore
 
 *.json text eol=lf

@@ -30,6 +30,8 @@ Most unknown hooks belong to a plugin that isn't installed, so Psalm reports a n
 * the code in `<projectFiles>`: calls such as `do_action()`, `apply_filters()` and `wp_schedule_event()`
 * the [hook files](#add-the-hooks-of-another-plugin) in `psalm.xml`
 
+This includes the hooks that WordPress deprecated, such as `allowed_block_types`: Psalm reports [`DeprecatedHook`](issues/DeprecatedHook.md) if WordPress names a replacement.
+
 Hooks of code in `<ignoreFiles>` (such as `vendor`) or `<extraFiles>` aren't found, so [add them](#add-the-hooks-of-another-plugin).
 
 ## Document your own hook

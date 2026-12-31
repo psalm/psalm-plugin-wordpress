@@ -56,4 +56,4 @@ There are [more ways to silence an issue](index.md#silence-an-issue), for exampl
 
 ## Every unknown hook
 
-With the option [`reportAllUnknownHooks`](../hooks.md#unknown-hooks), Psalm reports each hook that it doesn't know, not only likely typos. This includes hooks that WordPress deprecated, such as `allowed_block_types`. Use the replacement, here `allowed_block_types_all`.
+With the option [`reportAllUnknownHooks`](../hooks.md#unknown-hooks), Psalm reports each hook that it doesn't know, not only likely typos. It knows the hooks that WordPress deprecated, see [`DeprecatedHook`](DeprecatedHook.md).
