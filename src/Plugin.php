@@ -3,7 +3,9 @@
 namespace Psalm\WordPressPlugin;
 
 use Psalm\Config;
+use Psalm\Plugin\InitConfig;
 use Psalm\Plugin\PluginEntryPointInterface;
+use Psalm\Plugin\PluginInitConfigInterface;
 use Psalm\Plugin\RegistrationInterface;
 use Psalm\WordPressPlugin\Handler\DynamicPropertyHandler;
 use Psalm\WordPressPlugin\Handler\HookCallHandler;
@@ -25,7 +27,7 @@ use Psalm\WordPressPlugin\Hooks\HookFile;
 use Psalm\WordPressPlugin\Hooks\HookRegistry;
 
 /** @api */
-final class Plugin implements PluginEntryPointInterface
+final class Plugin implements PluginEntryPointInterface, PluginInitConfigInterface
 {
     private const HANDLERS = [
         HookCallHandler::class,
@@ -89,6 +91,23 @@ final class Plugin implements PluginEntryPointInterface
             class_exists($handler); // registration does not autoload
             $registration->registerHooksFromClass($handler);
         }
+    }
+
+    /**
+     * The settings that fit WordPress code. README.md explains them.
+     */
+    #[\Override]
+    public function configureInit(InitConfig $init): void
+    {
+        $init->set('allFunctionsGlobal', true);
+        $init->set('allConstantsGlobal', true);
+        $init->set('findUnusedCode', false);
+        $init->set('ensureOverrideAttribute', false);
+        $init->set('strictBinaryOperands', false);
+
+        // The main file of a plugin and the templates of a theme are in the root, also if there is a src directory.
+        $init->addProjectFiles([ '.' ]);
+        $init->addIgnoreFiles([ 'node_modules', 'tests', 'tools/psalm', 'vendor' ]);
     }
 
     /**

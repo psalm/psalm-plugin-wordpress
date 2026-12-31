@@ -9,6 +9,7 @@ use Psalm\Config;
 use Psalm\Internal\Analyzer\ProjectAnalyzer;
 use Psalm\Internal\Provider\FileProvider;
 use Psalm\Internal\Provider\Providers;
+use Psalm\Plugin\InitConfig;
 use Psalm\Plugin\RegistrationInterface;
 use Psalm\WordPressPlugin\Handler\HookCallHandler;
 use Psalm\WordPressPlugin\Handler\StubDocblockHandler;
@@ -91,6 +92,46 @@ final class PluginTest extends TestCase
 
         self::assertNotNull(HookRegistry::find('acme_paid', HookKind::Action));
         self::assertNotNull(HookRegistry::find('init', HookKind::Action));
+    }
+
+    #[Test]
+    public function configures_a_new_psalm_xml(): void
+    {
+        $xml = new \SimpleXMLElement(<<<'XML'
+            <psalm xmlns="https://getpsalm.org/schema/config" errorLevel="4" findUnusedCode="true">
+                <projectFiles>
+                    <directory name="src" />
+                    <ignoreFiles>
+                        <directory name="vendor" />
+                    </ignoreFiles>
+                </projectFiles>
+            </psalm>
+            XML);
+
+        (new Plugin())->configureInit(new InitConfig($xml, dirname(__DIR__)));
+
+        self::assertXmlStringEqualsXmlString(<<<'XML'
+            <psalm
+                xmlns="https://getpsalm.org/schema/config"
+                errorLevel="4"
+                findUnusedCode="false"
+                allFunctionsGlobal="true"
+                allConstantsGlobal="true"
+                ensureOverrideAttribute="false"
+                strictBinaryOperands="false"
+            >
+                <projectFiles>
+                    <directory name="src" />
+                    <ignoreFiles allowMissingFiles="true">
+                        <directory name="vendor" />
+                        <directory name="node_modules" />
+                        <directory name="tests" />
+                        <directory name="tools/psalm" />
+                    </ignoreFiles>
+                    <directory name="." />
+                </projectFiles>
+            </psalm>
+            XML, (string) $xml->asXML());
     }
 
     /**

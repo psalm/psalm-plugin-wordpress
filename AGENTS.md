@@ -113,7 +113,7 @@ Fixes #123
 ````
 
 - The example is code of a test in the PR that fails on `master`.
-- Show what a user with the `psalm.xml` of the README gets. The tests differ: error level 1 and `reportAllUnknownHooks`.
+- Show what a user with the `psalm.xml` of `psalm --init` gets. The tests differ: error level 1 and `reportAllUnknownHooks`.
 - "After" has only the lines whose result changes.
 - Several bugs: a `###` heading with its own example for each.
 - No PHP to show (docs, config, CI, refactoring): one or two sentences.

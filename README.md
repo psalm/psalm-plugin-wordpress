@@ -49,36 +49,17 @@ composer require --working-dir=tools/psalm "psalm/plugin-wordpress:^4.0@beta"
 
 Version 4.0 is in beta. Without `:^4.0@beta`, Composer installs the stable [3.4](https://github.com/psalm/psalm-plugin-wordpress/tree/3.4.2), which this README doesn't describe.
 
-<!-- @todo-by https://github.com/vimeo/psalm/pull/18449 replace this psalm.xml with "psalm --init", once a plugin can add these settings there -->
-Save this as `psalm.xml`. [`errorLevel`](https://psalm.dev/docs/running_psalm/error_levels/) 1 is the strictest, 8 the most lenient:
+Create `psalm.xml`. [`errorLevel`](https://psalm.dev/docs/running_psalm/error_levels/) 1 is the strictest, 8 the most lenient:
 
-```xml
-<?xml version="1.0"?>
-<psalm
-    errorLevel="4"
-    allFunctionsGlobal="true"
-    allConstantsGlobal="true"
-    findUnusedCode="false"
-    ensureOverrideAttribute="false"
-    strictBinaryOperands="false"
-    xmlns="https://getpsalm.org/schema/config"
->
-    <projectFiles>
-        <directory name="." />
-        <ignoreFiles allowMissingFiles="true">
-            <directory name="node_modules" />
-            <directory name="tests" />
-            <directory name="tools/psalm" />
-            <directory name="vendor" />
-        </ignoreFiles>
-    </projectFiles>
-    <plugins>
-        <pluginClass class="Psalm\WordPressPlugin\Plugin" />
-    </plugins>
-</psalm>
+```shell
+./tools/psalm/vendor/bin/psalm --init --error-level=4
 ```
 
-WordPress code often loads its files with `require`, so `allFunctionsGlobal` and `allConstantsGlobal` make your functions and constants known in every file. The options set to `false` turn off checks that report a lot of correct WordPress code: unused code (WordPress often calls it by name), methods without `#[\Override]`, and calculations that mix types such as `int` and `float`; `findUnusedCode` is worth turning on later, as it also finds unused variables. Tests need [more setup](docs/configuration.md#tests), so ignore your other test directories too.
+The plugin adds settings that fit WordPress code:
+
+* WordPress code often loads its files with `require`, so `allFunctionsGlobal` and `allConstantsGlobal` make your functions and constants known in every file.
+* The options set to `false` turn off checks that report a lot of correct WordPress code: unused code (WordPress often calls it by name), methods without `#[\Override]`, and calculations that mix types such as `int` and `float`. `findUnusedCode` is worth turning on later, as it also finds unused variables.
+* Tests need [more setup](docs/configuration.md#tests), so `tests` is in `<ignoreFiles>`. Add your other test directories.
 
 Run Psalm. If your plugin has a `composer.json`, run `composer install` first:
 

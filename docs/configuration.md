@@ -43,7 +43,7 @@ The [README](https://github.com/psalm/psalm-plugin-wordpress#installation) insta
 composer require --dev "psalm/plugin-wordpress:^4.0@beta"
 ```
 
-The `psalm.xml` stays the same. Write `./vendor/bin/psalm` where the documentation says `./tools/psalm/vendor/bin/psalm`, `--dev` where it says `--working-dir=tools/psalm`, and remove `composer install --no-interaction --working-dir=tools/psalm` from the CI workflow.
+Write `./vendor/bin/psalm` where the documentation says `./tools/psalm/vendor/bin/psalm`, `--dev` where it says `--working-dir=tools/psalm`, and remove `composer install --no-interaction --working-dir=tools/psalm` from the CI workflow.
 
 `composer install` then needs PHP 8.2 or newer, also in a CI job that runs your tests on an older version.
 

@@ -11,16 +11,15 @@ fail() {
 }
 
 root=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)
-# the shell blocks of the section, and its xml block as the file that the reader has to save
+# the shell blocks of the section
 commands=$(awk '
     /^## / {s = $0 == "## Installation"}
     !s {next}
-    /^```/ && f {if (f == "xml") print "XML"; f = ""; next}
-    /^```shell$/ {f = "shell"; next}
-    /^```xml$/ {f = "xml"; print "cat >psalm.xml <<\"XML\""; next}
+    /^```/ && f {f = 0; next}
+    /^```shell$/ {f = 1; next}
     f' "$root/README.md")
-[[ $commands == *'composer require'*'cat >psalm.xml'*/bin/psalm* ]] ||
-    fail 'README.md does not install Psalm, show psalm.xml and run Psalm under "## Installation"'
+[[ $commands == *'composer require'*'/bin/psalm --init'*/bin/psalm* ]] ||
+    fail 'README.md does not install Psalm, create psalm.xml and run Psalm under "## Installation"'
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
