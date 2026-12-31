@@ -182,9 +182,9 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
 
         $name = CallArgument::find($event->getCallArgs(), 0, 'hook_name');
         $hook_name = $name === null ? null : HookName::read($name, $event->getContext(), $event->getStatementsSource());
-        $hook = $hook_name === null ? null : HookRegistry::find($hook_name, HookKind::Filter);
         // an action has the same name, or only a call to "_deprecated_hook" names the hook: its types say nothing here.
-        if ($hook === null || $hook->kind !== HookKind::Filter || HookRegistry::hasCollision($hook_name)) {
+        $hook = $hook_name === null || HookRegistry::hasCollision($hook_name) ? null : HookRegistry::find($hook_name, HookKind::Filter);
+        if ($hook === null || $hook->kind !== HookKind::Filter) {
             return null;
         }
 
