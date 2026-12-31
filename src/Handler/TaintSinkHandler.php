@@ -82,9 +82,10 @@ final class TaintSinkHandler implements AfterCodebasePopulatedInterface, BeforeA
     private static function isDirect(TaintedInput $issue, string $sink): bool
     {
         $labels = array_column($issue->journey, 'label');
-        // $_SERVER is user input too, but a redirect to the REQUEST_URI or the referrer is common and rarely dangerous
+        // $_SERVER is user input too, but a redirect to the REQUEST_URI or the referrer is common and rarely dangerous.
+        // mayBeChecked() compares the key, and Psalm writes only such simple ones always in the same way.
         if (
-            preg_match('/^\$_(GET|POST|REQUEST|COOKIE)\b/', $labels[0] ?? '') !== 1
+            preg_match('/^\$_(GET|POST|REQUEST|COOKIE)\[\'[a-z_][\w-]*\'\]$/i', $labels[1] ?? '') !== 1
             || end($labels) !== 'call to ' . $sink
         ) {
             return false;
@@ -117,6 +118,7 @@ final class TaintSinkHandler implements AfterCodebasePopulatedInterface, BeforeA
 
         $finder = new NodeFinder();
         $labels = array_column($issue->journey, 'label');
+        $variables = array_slice($labels, 1);
         $position = $issue->code_location->raw_file_start;
         $statements = $codebase->getStatementsForFile($file_path);
 
@@ -124,7 +126,7 @@ final class TaintSinkHandler implements AfterCodebasePopulatedInterface, BeforeA
             && $node->getStartFilePos() < $position && $node->getEndFilePos() > $position);
 
         $is_input = static fn(Node $node): bool => match (true) {
-            $node instanceof Variable => is_string($node->name) && in_array('$' . $node->name, array_slice($labels, 1), true),
+            $node instanceof Variable => is_string($node->name) && in_array('$' . $node->name, $variables, true),
             // not every `$_GET['nonce']`, only the key that goes to the sink
             $node instanceof ArrayDimFetch => $node->var instanceof Variable && is_string($node->var->name) && in_array(
                 '$' . $node->var->name . ($node->dim instanceof String_ ? "['{$node->dim->value}']" : ''),

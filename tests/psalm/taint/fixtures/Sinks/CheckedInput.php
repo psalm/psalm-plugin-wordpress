@@ -71,6 +71,19 @@ function any_key( string $key ): void {
     }
 }
 
+function numeric_key(): void {
+    if ( isset( $_GET['0'] ) && is_string( $_GET['0'] ) && is_own_url( $_GET['0'] ) ) {
+        wp_redirect( $_GET['0'] );
+    }
+}
+
+function key_in_a_variable(): void {
+    $key = 'to';
+    if ( isset( $_GET['to'], $_GET[ $key ] ) && is_string( $_GET['to'] ) && is_own_url( $_GET['to'] ) && is_string( $_GET[ $key ] ) ) {
+        wp_redirect( $_GET[ $key ] );
+    }
+}
+
 function not_checked(): void {
     /** @var string $to */
     $to = $_GET['to'];
