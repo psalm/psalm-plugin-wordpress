@@ -11,8 +11,8 @@ The comments show what Psalm prints:
 // get_terms( [ 'taxonomy' => ... ] )
 wp_cache_set( 'shop_categories', get_terms( 'category', [ 'hide_empty' => false ] ) );
 
-// LegacyArguments: Pass the arguments of get_comments() as an array, not as a string
-echo count( get_comments( 'post_id=1&number=5' ) );
+// LegacyArguments: Pass the arguments of wp_list_comments() as an array, not as a string
+wp_list_comments( 'type=comment&style=ol' );
 ```
 
 Pass one array:
@@ -20,7 +20,7 @@ Pass one array:
 ```php
 wp_cache_set( 'shop_categories', get_terms( [ 'taxonomy' => 'category', 'hide_empty' => false ] ) );
 
-echo count( get_comments( [ 'post_id' => 1, 'number' => 5 ] ) );
+wp_list_comments( [ 'type' => 'comment', 'style' => 'ol' ] );
 ```
 
 Psalm then also knows the result for `fields` and `count`, such as a list of IDs for `'fields' => 'ids'`.
