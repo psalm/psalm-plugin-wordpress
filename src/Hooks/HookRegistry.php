@@ -78,11 +78,6 @@ final class HookRegistry
         self::$notices[HookName::replaceVariables($hook_name, self::VARIABLE)] = true;
     }
 
-    public static function clearDeprecationNotices(): void
-    {
-        self::$notices = [];
-    }
-
     /**
      * Makes the hooks known by now the ones that findSimilar() suggests. A worker of the analysis registers more, but
      * the others don't know them.
