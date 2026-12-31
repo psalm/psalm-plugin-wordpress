@@ -13,6 +13,7 @@ use Psalm\Plugin\InitConfig;
 use Psalm\Plugin\RegistrationInterface;
 use Psalm\WordPressPlugin\Handler\HookCallHandler;
 use Psalm\WordPressPlugin\Handler\StubDocblockHandler;
+use Psalm\WordPressPlugin\Hooks\DeprecatedCoreHooks;
 use Psalm\WordPressPlugin\Hooks\HookKind;
 use Psalm\WordPressPlugin\Hooks\HookRegistry;
 use Psalm\WordPressPlugin\Plugin;
@@ -53,12 +54,15 @@ final class PluginTest extends TestCase
         self::assertTrue(HookCallHandler::$requireAllParams);
         self::assertTrue(HookCallHandler::$reportAllUnknownHooks);
         self::assertNotNull(HookRegistry::find('init', HookKind::Action));
+        self::assertNotNull(DeprecatedCoreHooks::getReplacement('allowed_block_types'));
 
         $this->runPlugin('<useDefaultStubs value="false" /><useDefaultHooks value="false" />');
         self::assertFalse(HookCallHandler::$requireAllParams);
         self::assertFalse(HookCallHandler::$reportAllUnknownHooks);
         self::assertNull(HookRegistry::find('init', HookKind::Action));
         self::assertNull(HookRegistry::find('the_content', HookKind::Filter));
+        self::assertNull(HookRegistry::find('allowed_block_types', HookKind::Filter));
+        self::assertNull(DeprecatedCoreHooks::getReplacement('allowed_block_types'));
     }
 
     #[Test]

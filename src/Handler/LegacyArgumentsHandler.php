@@ -62,14 +62,17 @@ final class LegacyArgumentsHandler implements AfterEveryFunctionCallAnalysisInte
         $types = $source->getNodeTypeProvider();
         $args = isset($params['args']) ? $types->getType($params['args']) : null;
         // an empty string is the same as no arguments
-        if ($args === null || $args->isAlwaysFalsy() || ProjectFunction::isDeclared($function, $source, $event->getCodebase())) {
+        if ($args === null || $args->isAlwaysFalsy() || ProjectFunction::isDeclared($function, $event->getExpr(), $source, $event->getCodebase())) {
             return;
         }
 
         $is_taxonomy = $takes_taxonomy;
-        $has_old_args = isset($params['deprecated']) && ! $types->getType($params['deprecated'])?->isAlwaysFalsy();
+        $old_args = isset($params['deprecated']) ? $types->getType($params['deprecated']) : null;
+        $has_old_args = isset($params['deprecated']) && ! $old_args?->isAlwaysFalsy();
         foreach ($args->getAtomicTypes() as $atomic) {
-            if (! $atomic instanceof TString) {
+            // get_terms( [ 'taxonomy' => ... ], $args ): WordPress reads the keys of the first array as taxonomies
+            $is_mix = $atomic instanceof TKeyedArray && ! $atomic->is_list && $old_args?->isAlwaysTruthy();
+            if (! $atomic instanceof TString && ! $is_mix) {
                 return;
             }
 
@@ -124,7 +127,7 @@ final class LegacyArgumentsHandler implements AfterEveryFunctionCallAnalysisInte
 
             foreach ($type->getAtomicTypes() as $atomic) {
                 if (!self::keepsDefault($atomic)) {
-                    return Type::getMixed();
+                    return $event->getFunctionId() === 'get_users' ? Type::parseString('array<int, mixed>')->setFromDocblock() : Type::getMixed();
                 }
             }
         }
@@ -153,9 +156,11 @@ final class LegacyArgumentsHandler implements AfterEveryFunctionCallAnalysisInte
     private static function keepsDefault(Atomic $args): bool
     {
         if ($args instanceof TLiteralString) {
-            // as wp_parse_args() reads a query string
-            parse_str($args->value, $keys);
-        } elseif ($args instanceof TKeyedArray && $args->fallback_params === null) {
+            // not parse_str(): Psalm turns its warning about a long string into an exception
+            return preg_match('/(?:^|&)\s*(?:fields|count)(?:[=&\[]|$)/', urldecode($args->value)) !== 1;
+        }
+
+        if ($args instanceof TKeyedArray && $args->fallback_params === null) {
             $keys = $args->properties;
         } else {
             return $args instanceof TArray && $args->isEmptyArray();

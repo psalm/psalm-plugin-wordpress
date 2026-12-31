@@ -45,7 +45,7 @@ final class PrivateFunctionHandler implements AfterCodebasePopulatedInterface, A
         }
 
         $source = $event->getStatementsSource();
-        if (ProjectFunction::isDeclared($function_id, $source, $event->getCodebase())) {
+        if (ProjectFunction::isDeclared($function_id, $event->getExpr(), $source, $event->getCodebase())) {
             return;
         }
 

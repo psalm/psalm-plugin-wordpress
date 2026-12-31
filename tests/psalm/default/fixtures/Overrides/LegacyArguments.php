@@ -22,6 +22,7 @@ function other_calls( string $taxonomy, int $id, $either, array $args ): void {
 	get_terms( $taxonomy, $args ); // error: LegacyArguments "Pass the taxonomy of get_terms()"
 	get_terms( "child_of=$id" ); // error: LegacyArguments "Pass the arguments of get_terms() as an array"
 	get_terms( deprecated: [ 'hide_empty' => false ], args: 'category' ); // error: LegacyArguments "Pass the taxonomy of get_terms()"
+	get_terms( [ 'taxonomy' => 'category' ], [ 'hide_empty' => false ] ); // error: LegacyArguments "Pass the taxonomy of get_terms()"
 	get_users( $either );
 	get_users( '' );
 	get_users( ...[ 'role=editor' ] );
@@ -45,7 +46,7 @@ function results( array $args ): void {
 	assertType('mixed', get_terms( 'category', $args ));
 	assertType('mixed', get_terms( 'fields=names' ));
 	assertType('mixed', get_comments( 'count=1' ));
-	assertType('mixed', get_users( 'fields=ID' ));
+	assertType('array<int, mixed>', get_users( 'fields=ID' ));
 	assertType('mixed', get_comments( 'co%75nt=1' ));
 	assertType('array<int, \WP_Comment>', get_comments( 'search=count' ));
 	assertType('\WP_Error|list<int>', get_terms( [ 'taxonomy' => 'category', 'fields' => 'ids' ] ));

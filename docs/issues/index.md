@@ -1,12 +1,13 @@
 # Issues
 
-These issues come from this plugin. Psalm reports them at every error level, except [`LegacyArguments`](LegacyArguments.md#error-or-info) and [`PrivateWordPressFunction`](PrivateWordPressFunction.md#error-or-info).
+These issues come from this plugin. Psalm reports them at every error level, except [`HookNameCollision`](HookNameCollision.md#error-or-info), [`LegacyArguments`](LegacyArguments.md#error-or-info) and [`PrivateWordPressFunction`](PrivateWordPressFunction.md#error-or-info).
 
 | Issue | What is wrong |
 | --- | --- |
 | [`DeprecatedHook`](DeprecatedHook.md) | The hook is deprecated, a later version can remove it. |
 | [`HookInvalidArgs`](HookInvalidArgs.md) | WordPress passes an argument to a PHP function that takes none. |
-| [`HookNotFound`](HookNotFound.md) | The name of the hook has a typo, or `do_action()`, `apply_filters()`, `did_action()` or `did_filter()` uses a hook of the other kind. |
+| [`HookNameCollision`](HookNameCollision.md) | An action and a filter have the same name. |
+| [`HookNotFound`](HookNotFound.md) | The name of the hook has a typo, or `did_action()` or `did_filter()` uses a hook of the other kind. |
 | [`LegacyArguments`](LegacyArguments.md) | A string instead of an array of arguments, or `get_terms()` with the taxonomy first. |
 | [`MissingPermissionCallback`](MissingPermissionCallback.md) | Everybody can call the REST route. |
 | [`PrivateWordPressFunction`](PrivateWordPressFunction.md) | Only WordPress itself should call the function. |

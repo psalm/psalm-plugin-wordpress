@@ -8,11 +8,13 @@ use Psalm\Plugin\PluginEntryPointInterface;
 use Psalm\Plugin\PluginInitConfigInterface;
 use Psalm\Plugin\RegistrationInterface;
 use Psalm\WordPressPlugin\Handler\DynamicPropertyHandler;
+use Psalm\WordPressPlugin\Handler\GlobalTypeHandler;
 use Psalm\WordPressPlugin\Handler\HookCallHandler;
 use Psalm\WordPressPlugin\Handler\HookCollector;
 use Psalm\WordPressPlugin\Handler\IncludeHandler;
 use Psalm\WordPressPlugin\Handler\LegacyArgumentsHandler;
 use Psalm\WordPressPlugin\Handler\ListPluckHandler;
+use Psalm\WordPressPlugin\Handler\ListTableItemHandler;
 use Psalm\WordPressPlugin\Handler\ParameterNameHandler;
 use Psalm\WordPressPlugin\Handler\ParameterTypeHandler;
 use Psalm\WordPressPlugin\Handler\ParseArgsHandler;
@@ -25,6 +27,7 @@ use Psalm\WordPressPlugin\Handler\StubDocblockHandler;
 use Psalm\WordPressPlugin\Handler\TemplateScopeHandler;
 use Psalm\WordPressPlugin\Handler\WpdbHandler;
 use Psalm\WordPressPlugin\Handler\WpQueryHandler;
+use Psalm\WordPressPlugin\Hooks\DeprecatedCoreHooks;
 use Psalm\WordPressPlugin\Hooks\HookFile;
 use Psalm\WordPressPlugin\Hooks\HookRegistry;
 
@@ -42,9 +45,11 @@ final class Plugin implements PluginEntryPointInterface, PluginInitConfigInterfa
 
     /** They complete the default stubs, and could contradict the ones of the user. */
     private const DEFAULT_STUBS_HANDLERS = [
+        GlobalTypeHandler::class,
         DynamicPropertyHandler::class,
         LegacyArgumentsHandler::class,
         ListPluckHandler::class,
+        ListTableItemHandler::class,
         ParameterTypeHandler::class,
         ParameterNameHandler::class,
         ParseArgsHandler::class,
@@ -75,13 +80,19 @@ final class Plugin implements PluginEntryPointInterface, PluginInitConfigInterfa
             }
 
             StubDocblockHandler::$stubFiles = array_fill_keys($vendor_stubs, true);
-            Config::getInstance()->globals += Stubs::GLOBALS;
+            $psalm_config = Config::getInstance();
+            // a type of psalm.xml stays sure. "+=", as the plugin can be there twice and the second entry adds nothing
+            GlobalTypeHandler::$globals += array_diff_key(Stubs::GLOBALS, $psalm_config->globals);
+            $psalm_config->globals += Stubs::GLOBALS;
         }
 
         HookRegistry::reset();
+        DeprecatedCoreHooks::reset();
         HookCallHandler::$reportAllUnknownHooks = $options->reportAllUnknownHooks;
         HookCallHandler::$requireAllParams = $options->requireAllParams;
         if ($options->useDefaultHooks) {
+            // first: the types of an older wp-hooks/wordpress-core that still has some of them win
+            DeprecatedCoreHooks::load();
             $directory = PackageDirectory::get('wp-hooks/wordpress-core') . '/hooks';
             HookFile::load($directory . '/actions.json');
             HookFile::load($directory . '/filters.json');

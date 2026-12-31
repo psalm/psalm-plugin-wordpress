@@ -1,6 +1,6 @@
 # LegacyArguments
 
-The call uses an old form of the arguments: a string instead of an array, or the taxonomy as the first argument of `get_terms()` or `wp_count_terms()`. WordPress still accepts it, only for old code. Psalm can't check the names and types of such arguments, so a typo stays unnoticed.
+The call uses an old form of the arguments: a string instead of an array, or the taxonomy as the first argument of `get_terms()` or `wp_count_terms()`. WordPress still accepts it, but Psalm can't check the names and types of such arguments, so a typo stays unnoticed.
 
 ## Example
 
@@ -29,7 +29,7 @@ The new form needs WordPress 4.5 for `get_terms()`, and 5.6 for `wp_count_terms(
 
 ## Which functions are checked
 
-`get_comments()`, `get_pages()`, `get_terms()`, `get_users()`, `paginate_comments_links()`, `wp_count_terms()` and `wp_list_comments()`. For other functions, Psalm reports a string as `InvalidArgument`.
+`get_comments()`, `get_pages()`, `get_terms()`, `get_users()`, `paginate_comments_links()`, `wp_count_terms()` and `wp_list_comments()`. Other functions are checked as before: most report a string as `InvalidArgument`.
 
 ## Error or info
 

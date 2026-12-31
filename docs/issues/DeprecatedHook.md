@@ -7,6 +7,29 @@ The hook is deprecated: it still works, but a later version of the code that fir
 The comment shows what Psalm prints:
 
 ```php
+// DeprecatedHook: Hook "allowed_block_types" is deprecated, use "allowed_block_types_all"
+add_filter( 'allowed_block_types', 'shop_allowed_blocks' );
+```
+
+Use the replacement. Check its arguments, they can differ from the old ones: the second one is a `WP_Block_Editor_Context` here, not the post.
+
+```php
+add_filter( 'allowed_block_types_all', 'shop_allowed_blocks' );
+
+/**
+ * @param bool|string[] $blocks
+ * @return bool|string[]
+ */
+function shop_allowed_blocks( $blocks ) {
+    return is_array( $blocks ) ? [ ...$blocks, 'shop/price' ] : $blocks;
+}
+```
+
+## A hook of a plugin or of your project
+
+The message names no replacement:
+
+```php
 // DeprecatedHook: Hook "shop_paid" is deprecated
 add_action( 'shop_paid', 'shop_send_invoice' );
 ```
@@ -43,18 +66,25 @@ Psalm also reports `do_action()` and `apply_filters()` with a deprecated hook, b
 do_action( 'shop_clear_cache', 'products' );
 ```
 
-If the hook is yours, fire it with `do_action_deprecated()`, which takes the arguments as an array, and the new one next to it:
+If the hook is yours, fire it with `do_action_deprecated()`, which takes the arguments as an array, and the new one next to it, as `shop_pay_order()` does above. For a filter, use `apply_filters_deprecated()`. If the hook is not yours, fire only its replacement.
 
-```php
-do_action_deprecated( 'shop_clear_cache', [ 'products' ], '2.0', 'shop_cache_emptied' );
-do_action( 'shop_cache_emptied', 'products' );
-```
-
-For a filter, use `apply_filters_deprecated()`. If the hook is not yours, fire only its replacement.
+Psalm doesn't report these calls if your project already gives the notice, in any file: a call of `do_action_deprecated()`, `apply_filters_deprecated()` or a function such as `_deprecated_hook()` that names the hook itself, not only through a variable. An `@deprecated` tag alone gives no notice.
 
 ## When it is not a mistake
 
-Your code must also work with an older version of the plugin that fires the hook, which doesn't have the replacement yet. Use the old hook only for that version: a newer one fires both hooks, and your function would run twice. Silence the issue for that call:
+Your code must also work with an older version of WordPress or of the plugin that fires the hook, which doesn't have the replacement yet. Use the old hook only for that version: a newer one fires both hooks, and your function would run twice.
+
+For a hook of WordPress, Psalm recognizes this. It doesn't report the old hook in a file that also names the replacement, or that has the version of the deprecation in quotes:
+
+```php
+if ( version_compare( get_bloginfo( 'version' ), '5.8', '<' ) ) {
+    add_filter( 'allowed_block_types', 'shop_allowed_blocks' );
+} else {
+    add_filter( 'allowed_block_types_all', 'shop_allowed_blocks' );
+}
+```
+
+For the hook of a plugin, silence the issue for that call:
 
 ```php
 if ( version_compare( (string) get_option( 'shop_version' ), '2.0', '<' ) ) {
@@ -67,4 +97,9 @@ There are [more ways to silence an issue](index.md#silence-an-issue), for exampl
 
 ## Limits
 
-Psalm doesn't know most deprecated hooks of WordPress itself, such as `allowed_block_types`. It reports them only with the option `reportAllUnknownHooks`, as [`HookNotFound`](HookNotFound.md#every-unknown-hook).
+Psalm doesn't report:
+
+* a hook that WordPress deprecated without naming a replacement, such as `delete_blog`
+* a hook of WordPress in a file that names the replacement or has the version of the deprecation in quotes, even if that code is about something else. Comments don't count.
+* `remove_action()`, `remove_filter()`, `remove_all_actions()` and `remove_all_filters()`: they remove the callback of somebody else, who chose the hook
+* `has_action()` and `has_filter()`: they only ask whether the hook is still used
