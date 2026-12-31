@@ -97,19 +97,6 @@ final class PluginTest extends TestCase
     #[Test]
     public function configures_a_new_psalm_xml(): void
     {
-        $xml = new \SimpleXMLElement(<<<'XML'
-            <psalm xmlns="https://getpsalm.org/schema/config" errorLevel="4" findUnusedCode="true">
-                <projectFiles>
-                    <directory name="src" />
-                    <ignoreFiles>
-                        <directory name="build" />
-                    </ignoreFiles>
-                </projectFiles>
-            </psalm>
-            XML);
-
-        (new Plugin())->configureInit(new InitConfig($xml, dirname(__DIR__)));
-
         self::assertXmlStringEqualsXmlString(<<<'XML'
             <psalm
                 xmlns="https://getpsalm.org/schema/config"
@@ -121,18 +108,53 @@ final class PluginTest extends TestCase
                 strictBinaryOperands="false"
             >
                 <projectFiles>
-                    <directory name="src" />
+                    <directory name="." />
                     <ignoreFiles allowMissingFiles="true">
-                        <directory name="build" />
+                        <directory name="node_modules" />
+                        <directory name="tests" />
+                        <directory name="tools/psalm" />
+                        <directory name="vendor" />
+                        <directory name="**/vendor" />
+                        <directory name="**/vendor*prefixed" />
+                    </ignoreFiles>
+                </projectFiles>
+                <extraFiles allowMissingFiles="true">
+                    <directory name="**/vendor" />
+                    <directory name="**/vendor*prefixed" />
+                    <ignoreFiles allowMissingFiles="true">
                         <directory name="node_modules" />
                         <directory name="tests" />
                         <directory name="tools/psalm" />
                         <directory name="vendor" />
                     </ignoreFiles>
-                    <directory name="." />
+                </extraFiles>
+            </psalm>
+            XML, $this->configureInit('.'));
+    }
+
+    #[Test]
+    public function a_new_psalm_xml_ignores_no_wildcard_if_psalm_found_the_source(): void
+    {
+        $xml = $this->configureInit('src');
+
+        self::assertStringContainsString('<directory name="."/>', $xml);
+        self::assertStringContainsString('<directory name="tools/psalm"/>', $xml);
+        self::assertStringNotContainsString('*', $xml);
+    }
+
+    private function configureInit(string $source): string
+    {
+        $xml = new \SimpleXMLElement(<<<XML
+            <psalm xmlns="https://getpsalm.org/schema/config" errorLevel="4" findUnusedCode="true">
+                <projectFiles>
+                    <directory name="$source" />
+                    <ignoreFiles></ignoreFiles>
                 </projectFiles>
             </psalm>
-            XML, (string) $xml->asXML());
+            XML);
+        (new Plugin())->configureInit(new InitConfig($xml, dirname(__DIR__)));
+
+        return (string) $xml->asXML();
     }
 
     /**

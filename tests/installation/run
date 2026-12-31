@@ -39,7 +39,11 @@ for project in empty phpunit-9; do
 JSON
     # plugin.php uses a function and a constant of another file without requiring it, as WordPress code often does
     printf '<?php\n\nfunction shop_name(): string {\n    return "Shop";\n}\n\nconst SHOP_VERSION = "1.0";\n' >functions.php
-    printf '<?php\n\nadd_action("save_pots", static function (): void {});\necho esc_html(shop_name() . SHOP_VERSION);\n' >plugin.php
+    printf '<?php\n\nadd_action("save_pots", static function (): void {});\necho esc_html(shop_name() . SHOP_VERSION . ShopLabel::get() . shop_prefix());\n' >plugin.php
+    # libraries with an issue of their own, which Psalm must know but not check
+    mkdir -p includes/lib/vendor vendor_prefixed
+    printf '<?php\n\nfinal class ShopLabel {\n    public static function get(): string {\n        return 1;\n    }\n}\n' >includes/lib/vendor/label.php
+    printf '<?php\n\nfunction shop_prefix(): string {\n    return 1;\n}\n' >vendor_prefixed/prefix.php
     if [ "$project" = phpunit-9 ]; then
         output=$(composer require --dev phpunit/phpunit:^9.6 2>&1) || fail 'PHPUnit was not installed'
     fi

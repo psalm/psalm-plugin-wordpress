@@ -60,6 +60,7 @@ If your project has a `composer.json`, run `composer install`. Then create `psal
 * WordPress code often loads its files with `require`, so `allFunctionsGlobal` and `allConstantsGlobal` make your functions and constants known in every file.
 * Three checks that report a lot of correct WordPress code are off. `findUnusedCode`: WordPress often calls code by name. It is worth turning on later, as it also finds unused variables. `ensureOverrideAttribute`: methods without `#[\Override]`. `strictBinaryOperands`: calculations that mix types such as `int` and `float`.
 * Tests need [more setup](docs/configuration.md#tests), so `tests` is in `<ignoreFiles>`. Add your other test directories.
+* Psalm doesn't report issues in bundled libraries, such as in `includes/lib/vendor` or `vendor-prefixed`, and `<extraFiles>` makes their classes and functions known. If yours are in other directories, or if `vendor` isn't from Composer, see [Bundled libraries](docs/configuration.md#bundled-libraries).
 
 Run Psalm:
 

@@ -13,6 +13,7 @@ use Psalm\WordPressPlugin\Handler\HookCollector;
 use Psalm\WordPressPlugin\Handler\IncludeHandler;
 use Psalm\WordPressPlugin\Handler\ListPluckHandler;
 use Psalm\WordPressPlugin\Handler\ParameterNameHandler;
+use Psalm\WordPressPlugin\Handler\ParameterTypeHandler;
 use Psalm\WordPressPlugin\Handler\ParseArgsHandler;
 use Psalm\WordPressPlugin\Handler\ParseUrlHandler;
 use Psalm\WordPressPlugin\Handler\PolyfillHandler;
@@ -42,6 +43,7 @@ final class Plugin implements PluginEntryPointInterface, PluginInitConfigInterfa
     private const DEFAULT_STUBS_HANDLERS = [
         DynamicPropertyHandler::class,
         ListPluckHandler::class,
+        ParameterTypeHandler::class,
         ParameterNameHandler::class,
         ParseArgsHandler::class,
         PolyfillHandler::class,
@@ -105,9 +107,39 @@ final class Plugin implements PluginEntryPointInterface, PluginInitConfigInterfa
         $init->set('ensureOverrideAttribute', false);
         $init->set('strictBinaryOperands', false);
 
-        // Without a directory in the command, Psalm takes only src, but the main file of a plugin is in the root.
-        $init->addProjectFiles([ '.' ]);
-        $init->addIgnoreFiles([ 'node_modules', 'tests', 'tools/psalm', 'vendor' ]);
+        // without a directory in the command, Psalm lists src or the autoload directories
+        $source = (string) ($init->xml->projectFiles->directory['name'] ?? '.');
+        $ignored = [ 'node_modules', 'tests', 'tools/psalm', 'vendor' ];
+        $init->addProjectFiles([ '.' ]); // the main file of a plugin is in the root
+        $init->addIgnoreFiles($ignored);
+
+        // Psalm rejects all settings if a wildcard could hide a part of the directories it listed
+        if ($source === '.') {
+            $libraries = [ '**/vendor', '**/vendor*prefixed' ];
+            $init->addIgnoreFiles($libraries);
+            self::addExtraFiles($init->xml, $libraries, $ignored);
+        }
+    }
+
+    /**
+     * Psalm only reads these files, so that the code that uses them can be checked.
+     *
+     * @param list<string> $directories
+     * @param list<string> $ignored
+     */
+    private static function addExtraFiles(\SimpleXMLElement $xml, array $directories, array $ignored): void
+    {
+        $extra_files = $xml->addChild('extraFiles');
+        $extra_files?->addAttribute('allowMissingFiles', 'true');
+        foreach ($directories as $directory) {
+            $extra_files?->addChild('directory')?->addAttribute('name', $directory);
+        }
+
+        $ignore_files = $extra_files?->addChild('ignoreFiles');
+        $ignore_files?->addAttribute('allowMissingFiles', 'true');
+        foreach ($ignored as $directory) {
+            $ignore_files?->addChild('directory')?->addAttribute('name', $directory);
+        }
     }
 
     /**
