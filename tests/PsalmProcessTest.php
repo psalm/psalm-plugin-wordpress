@@ -123,6 +123,35 @@ final class PsalmProcessTest extends TestCase
     }
 
     #[Test]
+    public function check_of_a_global_is_reported_only_for_a_type_of_the_user(): void
+    {
+        $this->write('src/wpdb.php', <<<'EOD'
+            <?php
+            function has_wpdb(): bool {
+                global $wpdb;
+                if ( ! $wpdb ) {
+                    return false;
+                }
+
+                return true;
+            }
+            if ( ! $wpdb ) {
+                return;
+            }
+            EOD);
+
+        self::assertSame([], $this->runPsalm(1, attributes: 'errorLevel="4"'));
+        // the same type as the one of the plugin
+        self::assertSame(
+            [
+                'wpdb.php: TypeDoesNotContainType: Type wpdb for $wpdb is never falsy',
+                'wpdb.php: TypeDoesNotContainType: Type wpdb for $wpdb is never falsy',
+            ],
+            $this->runPsalm(1, attributes: 'errorLevel="4"', elements: '<globals><var name="wpdb" type="wpdb" /></globals>'),
+        );
+    }
+
+    #[Test]
     public function private_function_is_an_error_only_on_error_level_1(): void
     {
         $this->write('src/cron.php', "<?php\n_get_cron_array();\n");

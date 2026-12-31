@@ -65,7 +65,7 @@ They contain no hooks, so [add those](hooks.md#add-the-hooks-of-another-plugin) 
 
 ## Globals
 
-`$wpdb`, `$wp_filter`, `$wp_version` and `$table_prefix` have a type. Declare other globals inside the `<psalm>` element:
+`$wpdb`, `$wp_filter`, `$wp_version` and `$table_prefix` have a type. Checks such as `isset( $wpdb )` are fine: Psalm reports them as errors only at error levels 1 and 2, for example as `RedundantConditionGivenDocblockType`. Declare other globals inside the `<psalm>` element:
 
 ```xml
 <globals>
@@ -74,7 +74,7 @@ They contain no hooks, so [add those](hooks.md#add-the-hooks-of-another-plugin) 
 </globals>
 ```
 
-This also types the variable in template files.
+This also types the variable in template files. Psalm takes a type that you declare here as sure, so add `|null` if the variable can be unset.
 
 ## Constants from `wp-config.php`
 
