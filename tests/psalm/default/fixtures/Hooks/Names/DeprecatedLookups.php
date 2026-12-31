@@ -13,5 +13,8 @@ if ( has_filter( 'deprecated_lookups_total' ) || has_action( 'deprecated_lookups
 	_deprecated_hook( 'deprecated_lookups_total', '2.0' );
 }
 
+// the callback of somebody else, who chose the hook
+remove_filter( 'deprecated_lookups_price', '__return_zero' );
+
 add_filter( 'deprecated_lookups_price', fn( int $price ): int => $price ); // error: DeprecatedHook "Hook "deprecated_lookups_price" is deprecated"
 add_filter( 'deprecated_lookups_total', '__return_true' ); // error: DeprecatedHook "Hook "deprecated_lookups_total" is deprecated"
