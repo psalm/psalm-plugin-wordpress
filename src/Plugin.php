@@ -11,6 +11,7 @@ use Psalm\WordPressPlugin\Handler\DynamicPropertyHandler;
 use Psalm\WordPressPlugin\Handler\HookCallHandler;
 use Psalm\WordPressPlugin\Handler\HookCollector;
 use Psalm\WordPressPlugin\Handler\IncludeHandler;
+use Psalm\WordPressPlugin\Handler\LegacyArgumentsHandler;
 use Psalm\WordPressPlugin\Handler\ListPluckHandler;
 use Psalm\WordPressPlugin\Handler\ParameterNameHandler;
 use Psalm\WordPressPlugin\Handler\ParameterTypeHandler;
@@ -18,7 +19,6 @@ use Psalm\WordPressPlugin\Handler\ParseArgsHandler;
 use Psalm\WordPressPlugin\Handler\ParseUrlHandler;
 use Psalm\WordPressPlugin\Handler\PolyfillHandler;
 use Psalm\WordPressPlugin\Handler\PrivateFunctionHandler;
-use Psalm\WordPressPlugin\Handler\QueryStringHandler;
 use Psalm\WordPressPlugin\Handler\RestRouteHandler;
 use Psalm\WordPressPlugin\Handler\ShortcodeTaintHandler;
 use Psalm\WordPressPlugin\Handler\StubDocblockHandler;
@@ -43,13 +43,13 @@ final class Plugin implements PluginEntryPointInterface, PluginInitConfigInterfa
     /** They complete the default stubs, and could contradict the ones of the user. */
     private const DEFAULT_STUBS_HANDLERS = [
         DynamicPropertyHandler::class,
+        LegacyArgumentsHandler::class,
         ListPluckHandler::class,
         ParameterTypeHandler::class,
         ParameterNameHandler::class,
         ParseArgsHandler::class,
         PolyfillHandler::class,
         PrivateFunctionHandler::class,
-        QueryStringHandler::class,
         ShortcodeTaintHandler::class,
         StubDocblockHandler::class,
         WpdbHandler::class,
