@@ -24,6 +24,7 @@ use Psalm\Type\Atomic\TIntRange;
 use Psalm\Type\Atomic\TNamedObject;
 use Psalm\Type\Union;
 use Psalm\WordPressPlugin\Hooks\CallArgument;
+use Psalm\WordPressPlugin\Hooks\DeprecatedCoreHooks;
 use Psalm\WordPressPlugin\Hooks\Hook;
 use Psalm\WordPressPlugin\Hooks\HookCallback;
 use Psalm\WordPressPlugin\Hooks\HookKind;
@@ -104,10 +105,12 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
 
         if ($hook->isDeprecated && ! $is_deprecated && ! HookRegistry::hasDeprecationNotice($hook_name)) {
             [ $kind_name, $suggestion ] = $kind === HookKind::Filter ? [ 'filter', 'apply_filters_deprecated' ] : [ 'action', 'do_action_deprecated' ];
-            self::report($statements_source, new DeprecatedHook(
-                'Hook "' . $hook_name . '" is deprecated. If you still need this, check if there is a replacement for it. Otherwise, if this is a 3rd party ' . $kind_name . ', you can remove it. If it is your own/custom, please use "' . $suggestion . '" here instead and add an "@deprecated new" comment in the phpdoc',
+            self::reportDeprecated(
+                $statements_source,
+                $hook_name,
                 new CodeLocation($statements_source, $event->getExpr()),
-            ));
+                'Hook "' . $hook_name . '" is deprecated. If you still need this, check if there is a replacement for it. Otherwise, if this is a 3rd party ' . $kind_name . ', you can remove it. If it is your own/custom, please use "' . $suggestion . '" here instead and add an "@deprecated new" comment in the phpdoc',
+            );
         }
     }
 
@@ -228,7 +231,8 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
             return null;
         }
 
-        if ($hook->kind !== $kind && ! $is_alias) {
+        // null: only a "_deprecated_hook" call names it, so it can be of this kind.
+        if ($hook->kind !== null && $hook->kind !== $kind && ! $is_alias) {
             // WordPress counts the two kinds of a name apart, and an invocation is the proof that its kind exists.
             if (! $is_invocation && $code_location && ! HookRegistry::hasKind($hook_name, $kind)) {
                 $mismatch = $kind === HookKind::Action ? 'a filter not an action' : 'an action not a filter';
@@ -238,9 +242,10 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
             return null;
         }
 
-        // a plugin asks has_action() or has_filter() whether somebody still uses the hook, to warn then.
-        if (! $is_invocation && $hook->isDeprecated && $code_location && ! str_starts_with($event->getFunctionId(), 'has_')) {
-            self::report($statements_source, new DeprecatedHook('Hook "' . $hook_name . '" is deprecated', $code_location));
+        // a plugin asks has_action() or has_filter() whether somebody still uses the hook, to warn then. remove_action()
+        // and remove_filter() take away the callback of somebody else, who chose the hook.
+        if (! $is_invocation && $hook->isDeprecated && $code_location && preg_match('/^(has|remove)_/', $event->getFunctionId()) !== 1) {
+            self::reportDeprecated($statements_source, $hook_name, $code_location, 'Hook "' . $hook_name . '" is deprecated');
         }
 
         // only a "_deprecated_hook" call names it: nothing is known about its callbacks.
@@ -330,10 +335,10 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
                 $return_type = Type::combineUnionTypes($return_type, Type::getFalse());
             }
 
-            // for bool we can use 0, so "__return_true" and "__return_false" can be used without error, as for bool only (!) filters the previous value doesn't matter
+            // a filter of a bool can replace the value without reading it, so 0 works with "__return_true" and "__return_false", also if the value can be something else too
             // allow this for "mixed" too, since it could be bool and we don't want to force types on badly/non-documented filters
             // same for single int type, where any previously filtered in values are often irrelevant.
-            if ($may_return_false || $value_type->isBool() || $value_type->isMixed() || $value_type->isInt()) {
+            if ($may_return_false || $value_type->hasBool() || $value_type->isMixed() || $value_type->isInt()) {
                 $min_args = 0;
             }
         }
@@ -434,6 +439,24 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
         }
 
         return $params;
+    }
+
+    /**
+     * @param string $message for a hook that WordPress did not deprecate
+     */
+    private static function reportDeprecated(StatementsSource $statements_source, string $hook_name, CodeLocation $code_location, string $message): void
+    {
+        $replacement = DeprecatedCoreHooks::getReplacement($hook_name);
+        if ($replacement !== null) {
+            $code = $statements_source->getCodebase()->getFileContents($statements_source->getFilePath());
+            if (DeprecatedCoreHooks::isUsedOnPurpose($hook_name, $code)) {
+                return;
+            }
+
+            $message = 'Hook "' . $hook_name . '" is deprecated, use "' . $replacement . '"';
+        }
+
+        self::report($statements_source, new DeprecatedHook($message, $code_location));
     }
 
     private static function report(StatementsSource $statements_source, PluginIssue $issue): void

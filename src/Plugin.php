@@ -26,6 +26,7 @@ use Psalm\WordPressPlugin\Handler\StubDocblockHandler;
 use Psalm\WordPressPlugin\Handler\TemplateScopeHandler;
 use Psalm\WordPressPlugin\Handler\WpdbHandler;
 use Psalm\WordPressPlugin\Handler\WpQueryHandler;
+use Psalm\WordPressPlugin\Hooks\DeprecatedCoreHooks;
 use Psalm\WordPressPlugin\Hooks\HookFile;
 use Psalm\WordPressPlugin\Hooks\HookRegistry;
 
@@ -84,9 +85,12 @@ final class Plugin implements PluginEntryPointInterface, PluginInitConfigInterfa
         }
 
         HookRegistry::reset();
+        DeprecatedCoreHooks::reset();
         HookCallHandler::$reportAllUnknownHooks = $options->reportAllUnknownHooks;
         HookCallHandler::$requireAllParams = $options->requireAllParams;
         if ($options->useDefaultHooks) {
+            // first: the types of an older wp-hooks/wordpress-core that still has some of them win
+            DeprecatedCoreHooks::load();
             $directory = PackageDirectory::get('wp-hooks/wordpress-core') . '/hooks';
             HookFile::load($directory . '/actions.json');
             HookFile::load($directory . '/filters.json');
