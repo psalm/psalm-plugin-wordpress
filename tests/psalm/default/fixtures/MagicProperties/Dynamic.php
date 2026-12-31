@@ -36,8 +36,12 @@ function guarded_query( \WP_Query $query ): void {
 }
 
 // no __set() is made up
-function has_setter( \WP_Query $query ): bool {
-	return method_exists( $query, '__set' );
+function has_setter( \WP_Query $query ): string {
+	if ( method_exists( $query, '__set' ) ) {
+		return 'magic';
+	}
+
+	return 'plain';
 }
 
 // the documented properties and the methods stay checked
@@ -52,6 +56,7 @@ function documented( \WP_Term $term, \WP_Query $query ): void {
 	$term->term_id = 'x'; // error: InvalidPropertyAssignmentValue "term_id"
 	$query->post_count = array(); // error: InvalidPropertyAssignmentValue "post_count"
 	$term->to_aray(); // error: UndefinedMethod "WP_Term::to_aray"
+	\WP_Term::$cache = array(); // error: UndefinedPropertyAssignment "Static property WP_Term::$cache"
 }
 
 // a child allows them too, and may declare a __set() of its own

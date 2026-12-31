@@ -23,6 +23,11 @@ final class DynamicPropertyHandler implements BeforeAddIssueInterface
             return null;
         }
 
+        // writing an undeclared static property is fatal, and only the message tells it apart
+        if (! str_starts_with($issue->message, 'Instance property ')) {
+            return null;
+        }
+
         $class = explode('::$', $issue->property_id, 2)[0];
         $classes = $event->getCodebase()->classlike_storage_provider;
         if (! $classes->has($class)) {
