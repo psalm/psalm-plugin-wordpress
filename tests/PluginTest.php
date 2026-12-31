@@ -102,7 +102,7 @@ final class PluginTest extends TestCase
                 <projectFiles>
                     <directory name="src" />
                     <ignoreFiles>
-                        <directory name="vendor" />
+                        <directory name="build" />
                     </ignoreFiles>
                 </projectFiles>
             </psalm>
@@ -123,10 +123,11 @@ final class PluginTest extends TestCase
                 <projectFiles>
                     <directory name="src" />
                     <ignoreFiles allowMissingFiles="true">
-                        <directory name="vendor" />
+                        <directory name="build" />
                         <directory name="node_modules" />
                         <directory name="tests" />
                         <directory name="tools/psalm" />
+                        <directory name="vendor" />
                     </ignoreFiles>
                     <directory name="." />
                 </projectFiles>

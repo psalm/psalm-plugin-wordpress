@@ -18,7 +18,7 @@ commands=$(awk '
     /^```/ && f {f = 0; next}
     /^```shell$/ {f = 1; next}
     f' "$root/README.md")
-[[ $commands == *'composer require'*'/bin/psalm --init'*/bin/psalm* ]] ||
+[[ $commands == *'composer require'*'/bin/psalm --init '*/bin/psalm* ]] ||
     fail 'README.md does not install Psalm, create psalm.xml and run Psalm under "## Installation"'
 
 tmp=$(mktemp -d)

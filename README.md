@@ -49,19 +49,19 @@ composer require --working-dir=tools/psalm "psalm/plugin-wordpress:^4.0@beta"
 
 Version 4.0 is in beta. Without `:^4.0@beta`, Composer installs the stable [3.4](https://github.com/psalm/psalm-plugin-wordpress/tree/3.4.2), which this README doesn't describe.
 
-Create `psalm.xml`. [`errorLevel`](https://psalm.dev/docs/running_psalm/error_levels/) 1 is the strictest, 8 the most lenient:
+If your project has a `composer.json`, run `composer install`. Then create `psalm.xml`:
 
 ```shell
-./tools/psalm/vendor/bin/psalm --init --error-level=4
+./tools/psalm/vendor/bin/psalm --init . --error-level=4
 ```
 
-The plugin adds settings that fit WordPress code:
+[Level](https://psalm.dev/docs/running_psalm/error_levels/) 1 is the strictest, 8 the most lenient. The output has the line `Changed by psalm/plugin-wordpress`, as the plugin adds settings that fit WordPress code:
 
 * WordPress code often loads its files with `require`, so `allFunctionsGlobal` and `allConstantsGlobal` make your functions and constants known in every file.
-* The options set to `false` turn off checks that report a lot of correct WordPress code: unused code (WordPress often calls it by name), methods without `#[\Override]`, and calculations that mix types such as `int` and `float`. `findUnusedCode` is worth turning on later, as it also finds unused variables.
+* Three checks that report a lot of correct WordPress code are off. `findUnusedCode`: WordPress often calls code by name. It is worth turning on later, as it also finds unused variables. `ensureOverrideAttribute`: methods without `#[\Override]`. `strictBinaryOperands`: calculations that mix types such as `int` and `float`.
 * Tests need [more setup](docs/configuration.md#tests), so `tests` is in `<ignoreFiles>`. Add your other test directories.
 
-Run Psalm. If your plugin has a `composer.json`, run `composer install` first:
+Run Psalm:
 
 ```shell
 ./tools/psalm/vendor/bin/psalm

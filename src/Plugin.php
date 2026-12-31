@@ -105,7 +105,7 @@ final class Plugin implements PluginEntryPointInterface, PluginInitConfigInterfa
         $init->set('ensureOverrideAttribute', false);
         $init->set('strictBinaryOperands', false);
 
-        // The main file of a plugin and the templates of a theme are in the root, also if there is a src directory.
+        // Without a directory in the command, Psalm takes only src, but the main file of a plugin is in the root.
         $init->addProjectFiles([ '.' ]);
         $init->addIgnoreFiles([ 'node_modules', 'tests', 'tools/psalm', 'vendor' ]);
     }
