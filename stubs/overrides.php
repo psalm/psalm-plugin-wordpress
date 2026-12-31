@@ -4,7 +4,21 @@
 // more properties than the tags name.
 
 /** @psalm-no-seal-properties */
-class WP_List_Table {}
+class WP_List_Table
+{
+    // A table gets the items that its own prepare_items() sets, so a child may name their type. With the native
+    // `mixed`, a native `array $item` of a child, a fatal error in PHP, is still reported. The docblock tag keeps
+    // MissingParamType away from an untyped child.
+
+    /**
+     * @param mixed $item
+     * @param string $column_name
+     */
+    protected function column_default(mixed $item, $column_name) {}
+
+    /** @param mixed $item */
+    protected function column_cb(mixed $item) {}
+}
 
 /** @psalm-no-seal-properties */
 class WP_Object_Cache {}
