@@ -87,6 +87,17 @@ composer require --working-dir=tools/psalm php-stubs/woocommerce-stubs php-stubs
 
 They contain no hooks, so [add those](hooks.md#add-the-hooks-of-another-plugin) too. Don't install the types of the plugin you are analyzing: they replace its own.
 
+## Bundled libraries
+
+The `psalm.xml` of the [README](https://github.com/psalm/psalm-plugin-wordpress#installation) doesn't check directories named `vendor`, `vendor-prefixed` or `vendor_prefixed`. If your plugin has libraries somewhere else, add their directory in two places, for example `<directory name="includes/libraries" />`:
+
+* in the `<ignoreFiles>` of `<projectFiles>`, so that Psalm doesn't report issues in the libraries
+* directly in `<extraFiles>`, not in its `<ignoreFiles>`, so that Psalm still knows their classes and functions
+
+Psalm reads the `vendor` directory in the root of your project through Composer's autoloader. If you filled it without Composer, remove `<directory name="vendor" />` from the `<ignoreFiles>` of `<extraFiles>`.
+
+Psalm can miss user input that goes through bundled libraries, and [doesn't find their hooks](hooks.md#where-hooks-come-from).
+
 ## Globals
 
 `$wpdb`, `$wp_filter`, `$wp_version` and `$table_prefix` have a type. Declare other globals inside the `<psalm>` element:
@@ -116,7 +127,7 @@ Constants of WordPress such as `ABSPATH`, `WP_CONTENT_DIR` and `WP_DEBUG` are al
 
 ## Tests
 
-To analyze your tests, remove their directories from `<ignoreFiles>` in `psalm.xml`. For `WP_UnitTestCase`, install its types, unless the `autoloader` of your `psalm.xml` loads the test library:
+To analyze your tests, remove their directories from the `<ignoreFiles>` of `<projectFiles>` in `psalm.xml`. For `WP_UnitTestCase`, install its types, unless the `autoloader` of your `psalm.xml` loads the test library:
 
 ```shell
 composer require --working-dir=tools/psalm -W php-stubs/wordpress-tests-stubs:^7.2 yoast/phpunit-polyfills
