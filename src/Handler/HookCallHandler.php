@@ -183,7 +183,7 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
         $name = CallArgument::find($event->getCallArgs(), 0, 'hook_name');
         $hook_name = $name === null ? null : HookName::read($name, $event->getContext(), $event->getStatementsSource());
         // an action has the same name, or only a call to "_deprecated_hook" names the hook: its types say nothing here.
-        $hook = $hook_name === null || HookRegistry::hasCollision($hook_name) ? null : HookRegistry::find($hook_name, HookKind::Filter);
+        $hook = $hook_name === null ? null : HookRegistry::find($hook_name, HookKind::Filter);
         if ($hook === null || $hook->kind !== HookKind::Filter) {
             return null;
         }
@@ -206,11 +206,6 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
         if ($is_invocation && $code_location && ! str_ends_with($event->getFunctionId(), '_deprecated') && HookRegistry::wasCollectedAs($hook_name, $other_kind)) {
             $also = $other_kind === HookKind::Action ? 'an action' : 'a filter';
             self::report($statements_source, new HookNameCollision("Hook \"$hook_name\" is also $also, and WordPress runs the callbacks of both. Use another name", $code_location));
-        }
-
-        // the registry has the types of one kind only, and the order of the files decides which
-        if (HookRegistry::hasCollision($hook_name)) {
-            return null;
         }
 
         $hook = HookRegistry::find($hook_name, $kind) ?? (HookRegistry::isGuess($hook_name) ? new Hook($kind) : null);

@@ -18,13 +18,13 @@ wp_count_terms( 'category', 'hide_empty=0' ); // error: LegacyArguments "Pass th
 wp_count_terms( 'category', [ 'hide_empty' => false ] ); // error: LegacyArguments "Pass the taxonomy of wp_count_terms() in the array of arguments: wp_count_terms( [ 'taxonomy' => ... ] )"
 
 /** @param array{number?: int}|string $either */
-function other_calls( string $taxonomy, int $id, $either, array $args ): void {
+function other_calls( string $taxonomy, int $id, $either, array $args, \WP_Comment $comment ): void {
 	get_terms( $taxonomy, $args ); // error: LegacyArguments "Pass the taxonomy of get_terms()"
 	get_terms( "child_of=$id" ); // error: LegacyArguments "Pass the arguments of get_terms() as an array"
 	get_terms( deprecated: [ 'hide_empty' => false ], args: 'category' ); // error: LegacyArguments "Pass the taxonomy of get_terms()"
 	get_terms( [ 'taxonomy' => 'category' ], [ 'hide_empty' => false ] ); // error: LegacyArguments "Pass the taxonomy of get_terms()"
-	wp_list_comments( [ 'style' => 'ol' ], get_comments( [ 'post_id' => 1 ] ) );
-	wp_list_comments( [ 'style' => 'ol' ], [ new \WP_Comment( new \stdClass() ) ] );
+	wp_list_comments( [ 'style' => 'ol' ], [ $comment ] );
+	wp_count_terms( [ 'taxonomy' => 'category' ], [ 'hide_empty' => false ] );
 	get_users( $either );
 	get_users( '' );
 	get_users( ...[ 'role=editor' ] );
