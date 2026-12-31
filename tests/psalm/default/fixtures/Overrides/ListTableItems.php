@@ -70,15 +70,32 @@ final class UntypedObjectCheck extends \WP_List_Table {
 	}
 }
 
+// below a table that documents nothing, a child may name the type too
+class Undocumented extends \WP_List_Table {
+	/** @return mixed */
+	#[\Override]
+	protected function column_cb( $item ) {
+		return parent::column_cb( $item );
+	}
+}
+
+final class BelowUndocumented extends Undocumented {
+	/** @param array $item */
+	#[\Override]
+	protected function column_cb( $item ): string {
+		return (string) count( $item );
+	}
+}
+
 // a native type on $item is a fatal error in PHP
 final class NativeItem extends \WP_List_Table {
 	#[\Override]
-	protected function column_default( array $item, $column_name ): string { // error: MethodSignatureMismatch "Argument 1 of"
+	protected function column_default( array $item, $column_name ): string { // error: MoreSpecificImplementedParamType "Argument 1 of"
 		return $column_name;
 	}
 
 	#[\Override]
-	protected function column_cb( array $item ): string { // error: MethodSignatureMismatch "Argument 1 of"
+	protected function column_cb( array $item ): string { // error: MoreSpecificImplementedParamType "Argument 1 of"
 		return '';
 	}
 }

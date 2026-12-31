@@ -2,33 +2,42 @@
 
 namespace Psalm\WordPressPlugin\Handler;
 
-use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
-use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
-use Psalm\Type;
+use Psalm\Issue\ImplementedParamTypeMismatch;
+use Psalm\Issue\MoreSpecificImplementedParamType;
+use Psalm\Plugin\EventHandler\BeforeAddIssueInterface;
+use Psalm\Plugin\EventHandler\Event\BeforeAddIssueEvent;
 
 /**
- * A WP_List_Table gets the items that its own prepare_items() sets, so a child may name their type. Changed after the
- * population, so an untyped child keeps the inherited `array|object`. The native type too: a native `array $item` stays
- * a MethodSignatureMismatch, as it is fatal in PHP.
+ * A WP_List_Table gets the items that its own prepare_items() sets, so a child may document their type. A native type
+ * stays reported: adding one to an untyped parameter is fatal in PHP.
  *
  * @internal
  */
-final class ListTableItemHandler implements AfterCodebasePopulatedInterface
+final class ListTableItemHandler implements BeforeAddIssueInterface
 {
     #[\Override]
-    public static function afterCodebasePopulated(AfterCodebasePopulatedEvent $event): void
+    public static function beforeAddIssue(BeforeAddIssueEvent $event): ?bool
     {
-        $classes = $event->getCodebase()->classlike_storage_provider;
-        if (! $classes->has('WP_List_Table')) {
-            return;
+        $issue = $event->getIssue();
+        if (! $issue instanceof MoreSpecificImplementedParamType && ! $issue instanceof ImplementedParamTypeMismatch) {
+            return null;
         }
 
-        $methods = $classes->get('WP_List_Table')->methods;
-        foreach ([ 'column_default', 'column_cb' ] as $method) {
-            $item = $methods[$method]->params[0] ?? null;
-            if ($item !== null) {
-                $item->type = $item->signature_type = Type::getMixed();
-            }
+        // the issue names the class and the method only in its message
+        if (! preg_match('/^Argument 1 of ([^: ]+)::(column_default|column_cb) /i', $issue->message, $matches)) {
+            return null;
         }
+
+        $classes = $event->getCodebase()->classlike_storage_provider;
+        if (! $classes->has($matches[1])) {
+            return null;
+        }
+
+        $storage = $classes->get($matches[1]);
+        $item = $storage->methods[strtolower($matches[2])]->params[0] ?? null;
+
+        return $item !== null && isset($storage->parent_classes['wp_list_table']) && ($item->signature_type?->isMixed() ?? true)
+            ? false
+            : null;
     }
 }
