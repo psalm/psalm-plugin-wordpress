@@ -109,7 +109,7 @@ final class NonceCheckHandler implements AfterFunctionLikeAnalysisInterface
                 $is_write = preg_match(self::WRITE, $name) === 1;
             } elseif ($call instanceof MethodCall && $call->var instanceof Variable && $call->var->name === 'wpdb' && $call->name instanceof Identifier) {
                 $name = strtolower($call->name->name);
-                // the query is the first text. Behind a variable it is not known, and the text is a value of it.
+                // the first text is the query, unless a variable comes before it
                 $sql = $name === 'query' ? $finder->findFirst($call->args, static fn(Node $node): bool => $node instanceof String_ || $node instanceof InterpolatedStringPart
                     || ($node instanceof Variable && $node->name !== 'wpdb')) : null;
                 $is_write = in_array($name, [ 'insert', 'update', 'delete', 'replace' ], true)

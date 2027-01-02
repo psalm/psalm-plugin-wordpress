@@ -29,7 +29,7 @@ final class RequestCallbacks
     /** To dismiss a notice changes nothing that matters, and the hooks for visitors are public on purpose. */
     private const SKIPPED = '/dismiss|notice|^(wp_ajax|admin_post)_nopriv(_|$)/i';
 
-    /** @var array<string, string> the id of the only callback of a hook, '' if it is unknown or there are several */
+    /** @var array<string, string> the id of the only callback of a hook, '?' if it is unknown or there are several */
     private static array $callbacks = [];
 
     public static function reset(): void
@@ -44,7 +44,8 @@ final class RequestCallbacks
             return;
         }
 
-        self::$callbacks[$hook_name] = (self::$callbacks[$hook_name] ?? $callback_id) === $callback_id ? (string) $callback_id : '';
+        $callback_id ??= '?';
+        self::$callbacks[$hook_name] = (self::$callbacks[$hook_name] ?? $callback_id) === $callback_id ? $callback_id : '?';
     }
 
     /**
