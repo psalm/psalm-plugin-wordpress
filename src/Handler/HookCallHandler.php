@@ -105,7 +105,7 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
             return;
         }
 
-        if ($hook->isDeprecated && ! $is_deprecated && ! HookRegistry::hasDeprecationNotice($hook_name)) {
+        if ($hook->isDeprecated && ! $is_deprecated && ! HookRegistry::isDeprecatedByProject($hook_name)) {
             [ $kind_name, $suggestion ] = $kind === HookKind::Filter ? [ 'filter', 'apply_filters_deprecated' ] : [ 'action', 'do_action_deprecated' ];
             self::reportDeprecated(
                 $statements_source,

@@ -34,6 +34,8 @@ The message names no replacement:
 add_action( 'shop_paid', 'shop_send_invoice' );
 ```
 
+In your project, a hook is deprecated if `do_action_deprecated()`, `apply_filters_deprecated()` or a function such as `_deprecated_hook()` names it, or if every call that fires it has an `@deprecated` tag. A tag on only some of the calls deprecates those places, not the hook.
+
 To find the replacement, search your project and your plugins for the name of the hook in quotes, here `'shop_paid'`. The call that fires the hook names the replacement, if there is one. It is the 4th argument of `do_action_deprecated()` or `apply_filters_deprecated()`, or stands in the `@deprecated` tag above the call:
 
 ```php
@@ -55,20 +57,16 @@ function shop_send_invoice( int $order_id ): void {
 
 ## If you fire the hook yourself
 
-Psalm also reports `do_action()` and `apply_filters()` with a deprecated hook, because plugins that still use the hook then get no notice from WordPress:
+Psalm reports `do_action()` and `apply_filters()` with a hook that WordPress or a [hook file](../hooks.md#add-the-hooks-of-another-plugin) deprecates. Fire only its replacement:
 
 ```php
-// DeprecatedHook: Hook "shop_clear_cache" is deprecated. If you still need this, check if there is
-// a replacement for it. Otherwise, if this is a 3rd party action, you can remove it. If it is
-// your own/custom, please use "do_action_deprecated" here instead and add an
-// "@deprecated new" comment in the phpdoc
-/** @deprecated 2.0 Use "shop_cache_emptied" */
-do_action( 'shop_clear_cache', 'products' );
+// DeprecatedHook: Hook "login_headertitle" is deprecated, use "login_headertext"
+echo esc_attr( apply_filters( 'login_headertitle', 'Shop' ) );
 ```
 
-If the hook is yours, fire it with `do_action_deprecated()`, which takes the arguments as an array, and the new one next to it, as `shop_pay_order()` does above. For a filter, use `apply_filters_deprecated()`. If the hook is not yours, fire only its replacement.
+Psalm doesn't report these calls if your project itself deprecates the hook with a tag or one of the functions above. The name of the hook must stand there, not only a variable with it.
 
-Psalm doesn't report these calls if your project already gives the notice, in any file: a call of `do_action_deprecated()`, `apply_filters_deprecated()` or a function such as `_deprecated_hook()` that names the hook itself, not only through a variable. An `@deprecated` tag alone gives no notice.
+A tag alone gives no notice. Fire your own old hook with `do_action_deprecated()`, which takes the arguments as an array, and the new one next to it, as `shop_pay_order()` does above. For a filter, use `apply_filters_deprecated()`.
 
 ## When it is not a mistake
 
@@ -103,3 +101,4 @@ Psalm doesn't report:
 * a hook of WordPress in a file that names the replacement or has the version of the deprecation in quotes, even if that code is about something else. Comments don't count.
 * `remove_action()`, `remove_filter()`, `remove_all_actions()` and `remove_all_filters()`: they remove the callback of somebody else, who chose the hook
 * `has_action()` and `has_filter()`: they only ask whether the hook is still used
+* a hook with an `@deprecated` tag on only some of its calls, if nothing else deprecates it

@@ -10,6 +10,12 @@ add_action( 'load_feed_engines', function (): void {} );
 add_action( 'deleted_blob', '__return_true' );
 do_action_deprecated( 'no_suggestion_closed', [], '1.0' );
 add_action( 'no_suggestion_clsoed', function (): void {} );
+// deprecated by the project in one of two places
+/** @deprecated 2.0 */
+do_action( 'no_suggestion_purged_cache' );
+do_action( 'no_suggestion_purged_cache' );
+do_action( ...[ 'no_suggestion_purge_cache' ] );
+add_action( 'no_suggestion_purge_cache', function (): void {} );
 
 do_action( 'no_suggestion_order_status' );
 function no_suggestion_listen( string $status ): void {

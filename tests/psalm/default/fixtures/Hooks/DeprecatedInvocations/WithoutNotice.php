@@ -1,10 +1,10 @@
-<?php // A tag tells the users of a deprecated hook nothing, so each invocation is reported
+<?php // The calls of a hook that the project tags are not reported, those that only WordPress deprecated are
 
 namespace Hooks\DeprecatedInvocations\WithoutNotice;
 
 /** @deprecated 2.0 */
-do_action( 'invocations_silent_saved', 1 ); // error: DeprecatedHook "please use "do_action_deprecated" here"
-do_action_ref_array( 'invocations_silent_saved', [ 2 ] ); // error: DeprecatedHook "Hook "invocations_silent_saved" is deprecated"
+do_action( 'invocations_silent_saved', 1 );
+do_action_ref_array( 'invocations_silent_saved', [ 2 ] );
 
 function title( string $title ): string {
 	/**
@@ -12,7 +12,7 @@ function title( string $title ): string {
 	 *
 	 * @param string $title The title.
 	 */
-	return apply_filters( 'invocations_silent_title', $title ); // error: DeprecatedHook "please use "apply_filters_deprecated" here"
+	return apply_filters( 'invocations_silent_title', $title );
 }
 
 // the hook file of WordPress has the tag
