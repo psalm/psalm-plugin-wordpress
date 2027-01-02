@@ -60,6 +60,12 @@ function listen_core( string $taxonomy ): void {
 	add_action( "manage_{$taxonomy}_custom_column", 'Hooks\Names\DynamicNamesOfBothKinds\render_column', 10, 3 );
 }
 add_action( 'manage_genre_custom_column', 'Hooks\Names\DynamicNamesOfBothKinds\render_column', 10, 3 );
+add_filter( 'manage_genre_custom_column', function ( $output, $column, $term_id ): mixed {
+	assertType( 'string', $output );
+	assertType( 'mixed', $column );
+	assertType( 'int', $term_id ); // only the filter passes it
+	return $output;
+}, 10, 3 );
 
 // the core has rest_insert_{$this->post_type} and rest_insert_{$this->taxonomy}
 function listen_rest( string $post_type, string $taxonomy ): void {

@@ -408,8 +408,8 @@ final class HookRegistry
     }
 
     /**
-     * What is known about a name with several spellings. If they differ, each of them can be meant: only the types that all
-     * of them have are known then.
+     * What is known about a name with several spellings. If they differ, each of them can be meant: a type is known then if
+     * all of them that pass the argument agree.
      *
      * @param list<string> $spellings
      * @return ?Hook null if none of them is of this kind
@@ -427,21 +427,24 @@ final class HookRegistry
             }
         }
 
-        $common = array_pop($hooks);
-        if ($common === null || ! isset($kinds[$kind->name])) {
+        if (! isset($kinds[$kind->name])) {
             return null;
         }
-
-        foreach ($hooks as $hook) {
-            $types = array_map(
-                static fn(?Union $a, ?Union $b): Union => $a !== null && (string) $a === (string) $b ? $a : Type::getMixed(),
-                $common->types,
-                $hook->types,
-            );
-            $common = new Hook($kind, $types, isAmbiguous: count($kinds) > 1);
+        if (count($hooks) === 1) {
+            return reset($hooks);
         }
 
-        return $common;
+        $types = [];
+        foreach ($hooks as $hook) {
+            $types += $hook->types;
+            foreach ($hook->types as $i => $type) {
+                if ((string) $types[$i] !== (string) $type) {
+                    $types[$i] = Type::getMixed();
+                }
+            }
+        }
+
+        return new Hook($kind, array_values($types), isAmbiguous: count($kinds) > 1);
     }
 
     /**

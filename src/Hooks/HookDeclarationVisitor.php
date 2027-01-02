@@ -27,7 +27,6 @@ use Psalm\Internal\Type\TypeParser;
 use Psalm\Internal\Type\TypeTokenizer;
 use Psalm\Type;
 use Psalm\Type\Union;
-use Psalm\WordPressPlugin\ProjectFunction;
 
 /**
  * Registers the hooks that the calls in a file declare.
@@ -187,11 +186,6 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         }
 
         [ $kind, $name_position, $name_param, $args_position ] = $declaration;
-        // the project can have a do_action() of its own in a namespace.
-        if ($kind !== null && ProjectFunction::getCalledName($node->name, $this->codebase) !== $function) {
-            return null;
-        }
-
         $doc = $this->last_doc;
         $this->last_doc = null;
 
