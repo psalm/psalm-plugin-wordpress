@@ -9,6 +9,8 @@ namespace Psalm\WordPressPlugin;
  */
 final readonly class MinimumVersion
 {
+    public const PHP_FILES = '/^[^.].*\.php$/';
+
     /**
      * @param string $version major and minor, such as 6.5
      * @param string $source the file that says so
@@ -23,19 +25,16 @@ final readonly class MinimumVersion
      */
     public static function find(string $directory): ?self
     {
-        $main_files = [];
-        foreach ([ ...self::glob($directory . '/*.php'), $directory . '/style.css' ] as $file) {
-            if (self::getHeader($file, '(?:Plugin|Theme) Name') !== null) {
-                $main_files[] = $file;
-            }
-        }
-
+        $main_files = array_filter(
+            [ ...self::getFiles($directory, self::PHP_FILES), $directory . '/style.css' ],
+            static fn(string $file): bool => self::getHeader($file, '(?:Plugin|Theme) Name') !== null,
+        );
         if (count($main_files) !== 1) {
             return null;
         }
 
         // wordpress.org reads readme.txt only if the main file has no such header
-        foreach ([ ...$main_files, ...self::glob($directory . '/[Rr][Ee][Aa][Dd][Mm][Ee].txt') ] as $file) {
+        foreach ([ ...$main_files, ...self::getFiles($directory, '/^readme\.txt$/i') ] as $file) {
             $value = self::getHeader($file, 'Requires at least');
             if ($value !== null) {
                 return preg_match('/\d+\.\d/', $value, $match) === 1 ? new self($match[0], basename($file)) : null;
@@ -56,12 +55,21 @@ final readonly class MinimumVersion
     }
 
     /**
+     * Not glob(): the path of the directory can have brackets.
+     *
+     * @param non-empty-string $name_pattern
      * @return list<string>
      */
-    public static function glob(string $pattern): array
+    public static function getFiles(string $directory, string $name_pattern): array
     {
-        $files = glob($pattern);
+        $names = is_readable($directory) ? scandir($directory) : false;
+        $files = [];
+        foreach ($names === false ? [] : $names as $name) {
+            if (preg_match($name_pattern, $name) === 1) {
+                $files[] = $directory . '/' . $name;
+            }
+        }
 
-        return $files === false ? [] : $files;
+        return $files;
     }
 }

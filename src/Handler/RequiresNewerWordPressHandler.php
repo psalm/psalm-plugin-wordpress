@@ -45,12 +45,12 @@ final class RequiresNewerWordPressHandler implements AfterCodebasePopulatedInter
      * after "instanceof", and a declared function (not a method or a comment).
      */
     private const SIGNS = <<<'REGEXP'
-        ~(?|php_?version\b[\s(),<>=!]*+['"]?\d\.\d
+        ~(?|php_?version\w*+[\s(),<>=!]*+['"]?\d\.\d
         |['"]\\*([\w/-]+)['"]
         |(?:['"]|(?<!=)[<>]=?\s*)(\d\.\d)\b
         |\b(\w++)\s*+::\s*class\b
         |\binstanceof\s+\\?(\w+)
-        |(?:^|<\?php|[;{}])[ \t]*+function\s+&?(\w+))~xim
+        |(?:^|<\?php|\*/|[;{}])[ \t]*+function\s+&?(\w+))~xim
         REGEXP;
 
     public static ?MinimumVersion $minimum = null;
@@ -75,7 +75,7 @@ final class RequiresNewerWordPressHandler implements AfterCodebasePopulatedInter
         [ $functions, $classes, $methods ] = self::findNewer($stubs, self::$minimum->version);
 
         $hooks = PackageDirectory::get('wp-hooks/wordpress-core') . '/hooks';
-        $signs = self::collectSigns($codebase, $functions + $classes + array_change_key_case(
+        $signs = self::collectSigns($codebase, $functions + $classes, array_change_key_case(
             HookFile::getVersions($hooks . '/actions.json') + HookFile::getVersions($hooks . '/filters.json'),
         ));
         self::$versions = array_diff($functions + $methods, $signs);
@@ -124,13 +124,9 @@ final class RequiresNewerWordPressHandler implements AfterCodebasePopulatedInter
 
     private static function report(string $name, string $version, Expr $call, StatementsSource $source): void
     {
-        if (self::$minimum === null) {
-            return;
-        }
-
         IssueBuffer::accepts(
             new RequiresNewerWordPress(
-                sprintf('The %s() needs WordPress %s, but the minimum version in %s is %s', $name, $version, self::$minimum->source, self::$minimum->version),
+                sprintf('The %s() needs WordPress %s, but the minimum version in %s is %s', $name, $version, (string) self::$minimum?->source, (string) self::$minimum?->version),
                 new CodeLocation($source, $call),
             ),
             $source->getSuppressedIssues(),
@@ -143,8 +139,7 @@ final class RequiresNewerWordPressHandler implements AfterCodebasePopulatedInter
     private static function findNewer(string $stubs, string $minimum): array
     {
         $functions = $classes = $methods = $older_methods = [];
-        $class = '';
-        $is_class_older = false;
+        $class = $class_version = '';
         preg_match_all(self::DECLARATIONS, $stubs, $declarations, PREG_SET_ORDER);
         foreach ($declarations as [ , $method_indent, $version, $kind, $name ]) {
             $name = strtolower($name);
@@ -152,15 +147,14 @@ final class RequiresNewerWordPressHandler implements AfterCodebasePopulatedInter
             if ($method_indent !== '') {
                 if (! $is_newer) {
                     $older_methods[$name] = true;
-                } elseif ($is_class_older) {
+                } elseif ($class_version === '') { // such as WP_Application_Passwords, it is as old as its oldest method
+                    $classes[$class] = min($classes[$class] ?? $version, $version);
+                } elseif (! isset($classes[$class])) { // an object of a newer class proves the version
                     $methods[$name]["$class::$name"] = $version;
-                } else { // an object of a newer class proves the version. Without one of its own, it has the one of its methods
-                    $classes[$class] ??= $version;
                 }
             } elseif ($kind !== 'function') {
                 $class = $name;
-                // a class without a version can be new too, such as WP_Application_Passwords
-                $is_class_older = ! $is_newer && $version !== '';
+                $class_version = $version;
                 if ($is_newer) {
                     $classes[$name] = $version;
                 }
@@ -176,31 +170,31 @@ final class RequiresNewerWordPressHandler implements AfterCodebasePopulatedInter
     }
 
     /**
-     * @param array<string, string> $versions functions, classes and hooks with their version
+     * @param array<string, string> $declarations functions and classes with their version
+     * @param array<string, string> $hooks the same for hooks, which can have the name of a function
      * @return array<string, string> the versions that the project has a sign of
      */
-    private static function collectSigns(Codebase $codebase, array $versions): array
+    private static function collectSigns(Codebase $codebase, array $declarations, array $hooks): array
     {
-        $versions += array_combine($versions, $versions);
         $signs = [];
         // the main file can be outside of the projectFiles of psalm.xml
-        foreach ([ ...HookCollector::getFiles($codebase), ...MinimumVersion::glob($codebase->config->base_dir . '/*.php') ] as $file_path) {
+        $root_files = MinimumVersion::getFiles($codebase->config->base_dir, MinimumVersion::PHP_FILES);
+        foreach (array_unique([ ...HookCollector::getFiles($codebase), ...$root_files ]) as $file_path) {
             try {
                 preg_match_all(self::SIGNS, $codebase->getFileContents($file_path), $matches);
             } catch (\Exception) {
                 continue; // the file is gone
             }
 
-            $newest = '0';
+            $versions = [ '0' ];
             foreach ($matches[1] as $name) {
-                $version = $versions[strtolower($name)] ?? null;
-                if ($version !== null) {
-                    $signs[$version] = $version;
-                    $newest = version_compare($version, $newest, '>') ? $version : $newest;
-                }
+                $name = strtolower($name);
+                $versions[] = $declarations[$name] ?? (str_contains($name, '.') ? $name : '0');
+                $versions[] = $hooks[$name] ?? '0';
             }
 
-            self::$newestSigns[$file_path] = $newest;
+            self::$newestSigns[$file_path] = max($versions);
+            $signs += array_combine($versions, $versions);
         }
 
         return $signs;

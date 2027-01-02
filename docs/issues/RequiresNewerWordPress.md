@@ -32,7 +32,7 @@ if ( version_compare( get_bloginfo( 'version' ), '6.4', '>=' ) ) {
 
 ## Where the minimum version comes from
 
-Psalm reads `Requires at least` in the directory of `psalm.xml`: from the main plugin file or `style.css`, or from `readme.txt` if that file doesn't have it. The option [`minimumWordPressVersion`](../configuration.md) replaces it. Without a version, or with several plugins in that directory, nothing is checked.
+Psalm reads `Requires at least` in the directory of `psalm.xml`: from the main plugin file or `style.css`, or from `readme.txt` if that file doesn't have it. The option [`minimumWordPressVersion`](../configuration.md) replaces it. Without a version, or with several plugins in that directory, nothing is checked. The check also needs the default stubs, see `useDefaultStubs`.
 
 ## When Psalm reports nothing
 
@@ -45,7 +45,7 @@ The check can be far from the call, such as in the file that loads this one. So 
 
 Your project here also includes the PHP files next to `psalm.xml`, even if `projectFiles` doesn't have them. In the file that has the sign, nothing older than 6.5 is reported either.
 
-A function that a library declares is not reported, and neither is a method whose name is in quotes in the same file, such as `'has_errors'` or `'WP_Error::has_errors'`.
+Psalm skips functions that it finds declared in libraries, and methods whose name is in quotes in the same file, such as `'has_errors'` or `'WP_Error::has_errors'`.
 
 There are [several ways to silence an issue](index.md#silence-an-issue).
 
@@ -57,4 +57,6 @@ Psalm doesn't check:
 * parameters, hooks, and functions that are passed by name, such as `'wp_is_serving_rest_request'`
 * functions and methods without a version in the code of WordPress
 * patch versions: a function of 5.0.3 counts as 5.0
-* `get_block_wrapper_attributes()`: only blocks use it, and older versions don't load their `render.php`
+* `get_block_wrapper_attributes()`, as older versions don't load the `render.php` of a block
+
+A hook with a variable part, such as `render_block_core/paragraph`, is no sign of its version.

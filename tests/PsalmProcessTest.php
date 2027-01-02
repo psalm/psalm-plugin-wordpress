@@ -181,10 +181,11 @@ final class PsalmProcessTest extends TestCase
             get_block_bindings_source( 'shop/price' ); // since 6.5
             wp_unique_id_from_values( [ 'price' => 1 ] ); // since 6.8, the check is in another file
             wp_get_block_style_variation_name_from_class( 'shop' ); // since 6.6, the project declares it
+            wp_get_admin_notice( 'Saved' ); // since 6.4, the project declares it
             \wp_get_wp_version(); // since 6.7, the library declares it
             EOD);
         $this->write("src/{$checks}_loader.php", "<?php\nif ( function_exists( 'wp_fast_hash' ) ) {\n    require_once __DIR__ . '/{$calls}_calls.php';\n}\n");
-        $this->write("src/{$checks}_polyfill.php", "<?php namespace Shop; function wp_get_block_style_variation_name_from_class( string \$class ): string { return \$class; }\n");
+        $this->write("src/{$checks}_polyfill.php", "<?php namespace Shop; /** @return string */ function wp_get_block_style_variation_name_from_class( string \$class ): string { return \$class; } function wp_get_admin_notice( string \$message ): string { return \$message; }\n");
         $this->write("src/{$checks}_hooks.php", "<?php\nadd_action( 'wp_abilities_api_init', 'Shop\\register_abilities' );\n");
         $this->write('vendor/library.php', "<?php\nfunction wp_get_wp_version(): string {\n    return '';\n}\n");
 
@@ -206,8 +207,9 @@ final class PsalmProcessTest extends TestCase
     #[Test]
     public function main_file_outside_of_the_project_files_can_check_the_version(): void
     {
-        $this->write('shop.php', "<?php\n/*\nPlugin Name: Shop\nRequires at least: 5.5\n*/\nif ( function_exists( 'get_block_wrapper_attributes' ) ) {\n    require __DIR__ . '/src/price.php';\n}\n");
-        $this->write('src/price.php', "<?php\nwp_is_json_media_type( 'application/json' ); // since 5.6, as the function that shop.php checks\nget_block_bindings_source( 'shop/price' );\n");
+        $this->write('shop.php', "<?php\n/*\nPlugin Name: Shop\nRequires at least: 5.5\n*/\nif ( function_exists( 'get_block_wrapper_attributes' ) && class_exists( 'WP_Theme_JSON' ) ) {\n    require __DIR__ . '/src/price.php';\n}\n");
+        $this->write('src/price.php', "<?php\nwp_is_json_media_type( 'application/json' ); // since 5.6, as the function that shop.php checks\nget_block_templates(); // since 5.8, as the oldest method of the class\nwp_get_inline_script_tag( 'shop();' ); // since 5.7, as the function of polyfill.php\nget_block_bindings_source( 'shop/price' );\n");
+        $this->write('src/polyfill.php', "<?php function wp_robots(): void {}\n");
 
         self::assertSame(
             ['price.php: RequiresNewerWordPress: The function get_block_bindings_source() needs WordPress 6.5, but the minimum version in shop.php is 5.5'],

@@ -16,14 +16,17 @@ final class MinimumVersionTest extends TestCase
     #[DataProvider('provideProjects')]
     public function reads_the_version_of_the_only_plugin_or_theme(array $files, ?string $version, ?string $source = null): void
     {
-        $dir = sys_get_temp_dir() . '/' . uniqid('psalm-wordpress-', true);
+        $dir = sys_get_temp_dir() . '/' . uniqid('psalm-wordpress-', true) . '[2]';
         mkdir($dir);
         foreach ($files as $name => $text) {
             file_put_contents("$dir/$name", $text);
         }
 
         $minimum = MinimumVersion::find($dir);
-        array_map(unlink(...), glob("$dir/*"));
+        foreach ($files as $name => $_) {
+            unlink("$dir/$name");
+        }
+
         rmdir($dir);
 
         self::assertSame([$version, $source], [$minimum?->version, $minimum?->source]);
