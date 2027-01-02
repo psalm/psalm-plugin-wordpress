@@ -64,7 +64,7 @@ final class Stubs
      */
     public static function getOwnFiles(): array
     {
-        $directory = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'stubs' . DIRECTORY_SEPARATOR;
+        $directory = dirname(__DIR__) . '/stubs/';
 
         return [
             ...(PackageDirectory::find(self::TEST_LIBRARY) === null ? [] : [ $directory . 'test-library.php' ]),

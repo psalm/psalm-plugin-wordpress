@@ -1,0 +1,122 @@
+<?php
+
+namespace Psalm\WordPressPlugin\Handler;
+
+use PhpParser\Node;
+use PhpParser\Node\Expr\ArrowFunction;
+use PhpParser\Node\Expr\CallLike;
+use PhpParser\Node\Expr\Closure;
+use PhpParser\Node\Expr\Eval_;
+use PhpParser\Node\Expr\FuncCall;
+use PhpParser\Node\Expr\Include_;
+use PhpParser\Node\Expr\MethodCall;
+use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\Identifier;
+use PhpParser\Node\InterpolatedStringPart;
+use PhpParser\Node\Name;
+use PhpParser\Node\Scalar\String_;
+use PhpParser\NodeFinder;
+use Psalm\Codebase;
+use Psalm\Internal\Codebase\InternalCallMapHandler;
+use Psalm\IssueBuffer;
+use Psalm\Plugin\EventHandler\AfterFunctionLikeAnalysisInterface;
+use Psalm\Plugin\EventHandler\Event\AfterFunctionLikeAnalysisEvent;
+use Psalm\Storage\MethodStorage;
+use Psalm\WordPressPlugin\Hooks\RequestCallbacks;
+use Psalm\WordPressPlugin\Issue\MissingNonceCheck;
+use Psalm\WordPressPlugin\Stubs;
+
+/**
+ * Reports the callbacks of `wp_ajax_*` and `admin_post_*` that change data without checking a nonce. It reads only the
+ * body of the callback: a call of anything but WordPress and PHP can have the check.
+ *
+ * @internal
+ */
+final class NonceCheckHandler implements AfterFunctionLikeAnalysisInterface
+{
+    /**
+     * Checks of a nonce, a token or a password, functions that call what a string or a hook names, and the callbacks of
+     * WordPress for its own requests, which have the check.
+     */
+    private const MAY_CHECK = '/^(wp_verify_nonce|check_(admin|ajax)_referer|signup_nonce_check|hash_(equals|hmac)|wp_hash|password_verify'
+        . '|wp_check_password|wp_edit_theme_plugin_file|rest_do_request)$|^(call_user_func|forward_static_call|do_action|apply_filters|do_shortcode|_?wp_ajax_)/';
+
+    private const WRITE = '/^(update|delete)_((site|network|blog|user)_)?option$'
+        . '|^(add|update|delete)_((post|user|term|comment|site)_)?meta(data)?(_by_key|_by_mid)?$'
+        . '|^wp_(insert|update|delete|(un)?trash|publish)_(post|user|term|comment|attachment|category|nav_menu|link|site)$'
+        . '|^wp_(create_(user|term|category)|set_password|set_(post|object)_(terms|tags|categories)|(add|remove)_object_terms|add_post_tags|set_comment_status|new_comment)$'
+        . '|^wp_(update_nav_menu_item|update_custom_css_post|handle_upload|handle_sideload)$|^media_handle_(upload|sideload)$'
+        . '|^(set|remove)_theme_mods?$|^(de)?activate_plugins?$|^delete_plugins$|^switch_theme$|^(add|remove)_role$/';
+
+    #[\Override]
+    public static function afterStatementAnalysis(AfterFunctionLikeAnalysisEvent $event): ?bool
+    {
+        $storage = $event->getFunctionlikeStorage();
+        $statement = $event->getStmt();
+        $source = $event->getStatementsSource();
+        $id = match (true) {
+            $storage instanceof MethodStorage => strtolower($storage->defining_fqcln . '::' . (string) $storage->cased_name),
+            $statement instanceof Closure, $statement instanceof ArrowFunction => $source->getFilePath() . ':' . $statement->getStartFilePos(),
+            default => strtolower((string) $storage->cased_name),
+        };
+        $hook_name = RequestCallbacks::findHook($id);
+        // the method of a child can have the check
+        if ($hook_name === null || $storage->location === null || ($storage instanceof MethodStorage && $storage->overridden_downstream)) {
+            return null;
+        }
+
+        $codebase = $event->getCodebase();
+        $wordpress = $codebase->file_storage_provider->get(Stubs::getWordPressFile())->functions;
+        // WordPress checks the requests of its own hooks, such as wp_ajax_query-themes
+        if (isset($wordpress[strtr($hook_name, '-', '_')]) || ! self::writesUnchecked($codebase, $statement->getStmts() ?? [], $wordpress)) {
+            return null;
+        }
+
+        $check = str_starts_with($hook_name, 'wp_ajax_') ? 'check_ajax_referer()' : 'check_admin_referer()';
+        IssueBuffer::accepts(
+            new MissingNonceCheck(
+                'The callback of "' . $hook_name . '" changes data without checking a nonce. '
+                    . 'Another site can make a logged-in user send this request. Call ' . $check . ' first',
+                $storage->location,
+            ),
+            $source->getSuppressedIssues(),
+        );
+
+        return null;
+    }
+
+    /**
+     * Whether the code changes data, and nothing in it can be a check.
+     *
+     * @param array<Node> $statements
+     * @param array<string, mixed> $wordpress the functions of WordPress by name
+     */
+    private static function writesUnchecked(Codebase $codebase, array $statements, array $wordpress): bool
+    {
+        $finder = new NodeFinder();
+        $writes = false;
+        $calls = $finder->find($statements, static fn(Node $node): bool => $node instanceof CallLike || $node instanceof Include_ || $node instanceof Eval_);
+        foreach ($calls as $call) {
+            if ($call instanceof FuncCall && $call->name instanceof Name) {
+                $name = RequestCallbacks::getFunctionName($codebase, $call->name);
+                if (preg_match(self::MAY_CHECK, $name) === 1 || (! InternalCallMapHandler::inCallMap($name) && ! isset($wordpress[$name]))) {
+                    return false;
+                }
+
+                $is_write = preg_match(self::WRITE, $name) === 1;
+            } elseif ($call instanceof MethodCall && $call->var instanceof Variable && $call->var->name === 'wpdb' && $call->name instanceof Identifier) {
+                $name = strtolower($call->name->name);
+                $sql = $name === 'query' ? $finder->findFirst($call->args, static fn(Node $node): bool => $node instanceof String_ || $node instanceof InterpolatedStringPart) : null;
+                $is_write = in_array($name, [ 'insert', 'update', 'delete', 'replace' ], true)
+                    || (($sql instanceof String_ || $sql instanceof InterpolatedStringPart) && preg_match('/^\s*(insert|update|delete|replace|truncate|drop)\b/i', $sql->value) === 1);
+            } else {
+                return false;
+            }
+
+            // another site can only repeat a fixed change, such as update_option( 'shop_hint_seen', 1 )
+            $writes = $writes || ($is_write && $finder->findFirstInstanceOf($call->args, Variable::class) !== null);
+        }
+
+        return $writes;
+    }
+}

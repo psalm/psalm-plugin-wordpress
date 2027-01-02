@@ -76,14 +76,6 @@ final class HookRegistry
     }
 
     /**
-     * Whether something fires a hook with exactly this name.
-     */
-    public static function has(string $hook_name): bool
-    {
-        return isset(self::$hooks[$hook_name]);
-    }
-
-    /**
      * Whether a variable probably holds the name of this hook when it is invoked. The kind is unknown.
      */
     public static function isGuess(string $hook_name): bool

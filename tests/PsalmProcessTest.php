@@ -59,40 +59,32 @@ final class PsalmProcessTest extends TestCase
     }
 
     #[Test]
-    public function same_nonce_checks_with_any_number_of_threads(): void
+    public function same_nonce_checks_with_any_order_of_files_and_number_of_threads(): void
     {
-        // registration, callback, write and check are in different files
-        $this->write('src/a_register.php', <<<'EOD'
+        $this->write('src/callbacks.php', <<<'EOD'
             <?php
-            add_action( 'wp_ajax_e2e_save', [ Settings::class, 'save' ] );
-            add_action( 'wp_ajax_e2e_reset', [ Settings::class, 'reset' ] );
+            function e2e_save(): void { update_option( 'e2e', $_POST['e2e'] ); }
+            function e2e_vote(): void { update_option( 'e2e', $_POST['e2e'] ); }
             EOD);
-        $this->write('src/b_settings.php', <<<'EOD'
-            <?php
-            final class Settings {
-                public static function save(): void { Nonce::check(); Storage::write(); }
-                public static function reset(): void { Storage::write(); }
-            }
-            EOD);
-        $this->write('src/c_storage.php', "<?php\nfinal class Storage { public static function write(): void { update_option( 'e2e', wp_unslash( \$_POST['e2e'] ) ); } }\n");
-        $this->write('src/d_nonce.php', "<?php\nfinal class Nonce { public static function check(): void { check_ajax_referer( 'e2e' ); } }\n");
+        $register = "<?php\nadd_action( 'wp_ajax_e2e_save', 'e2e_save' );\nadd_action( 'wp_ajax_e2e_vote', 'e2e_vote' );\n";
+        $public = "<?php\nadd_action( 'wp_ajax_nopriv_e2e_vote', 'e2e_vote' );\n";
 
-        self::assertSame(['b_settings.php: wp_ajax_e2e_reset'], $this->getUncheckedHooks($this->runPsalm(1)));
-        self::assertSame(['b_settings.php: wp_ajax_e2e_reset'], $this->getUncheckedHooks($this->runPsalm(3)));
+        foreach ([ [ $register, $public ], [ $public, $register ] ] as [ $first, $last ]) {
+            $this->write('src/a.php', $first);
+            $this->write('src/z.php', $last);
+
+            self::assertSame(['callbacks.php: wp_ajax_e2e_save'], $this->getUncheckedHooks($this->runPsalm(1)));
+            self::assertSame(['callbacks.php: wp_ajax_e2e_save'], $this->getUncheckedHooks($this->runPsalm(3)));
+        }
     }
 
     #[Test]
     public function nonce_check_may_be_in_a_function_of_another_stub(): void
     {
-        $this->write('custom_stubs.php', <<<'EOD'
-            <?php
-            function shop_start_request(): void {}
-            class Shop_Request { public static function start(): void {} }
-            EOD);
+        $this->write('custom_stubs.php', "<?php\nfunction shop_start_request(): void {}\n");
         $this->write('src/ajax.php', <<<'EOD'
             <?php
-            add_action( 'wp_ajax_e2e_function', function (): void { shop_start_request(); wp_delete_post( (int) $_POST['id'] ); } );
-            add_action( 'wp_ajax_e2e_method', function (): void { Shop_Request::start(); wp_delete_post( (int) $_POST['id'] ); } );
+            add_action( 'wp_ajax_e2e_stub', function (): void { shop_start_request(); wp_delete_post( (int) $_POST['id'] ); } );
             add_action( 'wp_ajax_e2e_wordpress', function (): void { nocache_headers(); wp_delete_post( (int) $_POST['id'] ); } );
             EOD);
 

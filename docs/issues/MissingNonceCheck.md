@@ -1,6 +1,6 @@
 # MissingNonceCheck
 
-A callback of `wp_ajax_*` or `admin_post_*` changes data, such as an option, a post or a table, but neither it nor a function it calls checks a nonce. Another site can then make the browser of a logged-in user send the request, for example with a hidden form (CSRF).
+The callback of a `wp_ajax_*` or `admin_post_*` action changes data, such as an option, a post or a table, without checking a nonce. Another site can then make the browser of a logged-in user send the request, for example with a hidden form (CSRF).
 
 ## Example
 
@@ -9,9 +9,9 @@ The comment shows what Psalm prints. Here an administrator who opens the wrong p
 ```php
 add_action( 'wp_ajax_shop_delete_order', 'shop_delete_order' );
 
-// MissingNonceCheck: The callback of "wp_ajax_shop_delete_order" changes data, but neither it
-// nor a function it calls checks a nonce. Another site can make a logged-in user send this
-// request. Call check_ajax_referer() first
+// MissingNonceCheck: The callback of "wp_ajax_shop_delete_order" changes data without
+// checking a nonce. Another site can make a logged-in user send this request. Call
+// check_ajax_referer() first
 function shop_delete_order(): void {
     global $wpdb;
     $wpdb->delete( $wpdb->prefix . 'shop_orders', [ 'id' => absint( $_POST['id'] ) ] );
@@ -34,19 +34,16 @@ function shop_delete_coupon(): void {
 
 A nonce doesn't say what the user may do, so you also need `current_user_can()`. Psalm doesn't check that.
 
+## When Psalm stays silent
+
+Psalm reads only the body of the callback, and reports nothing if it calls a function, method or class that is not from WordPress or PHP.
+
+**No report does not mean that the handler is safe.** There is also no report if [`useDefaultStubs`](../configuration.md) is `false`.
+
 ## When it is not a mistake
 
-Psalm looks for the check only in the callbacks of the hook and in what they call. It doesn't see a check around `add_action()` or in a callback of `admin_init`, or a token of your own that you compare with `===`. Silence the issue there.
+Psalm doesn't see a check around `add_action()` or in a callback of `admin_init`, or a token of your own that you compare with `===`. Silence the issue there.
 
 ## Silence the issue
 
-Put `/** @psalm-suppress MissingNonceCheck */` above the function of the callback. Only if the callback is a closure, put it above `add_action()`. There are [more ways to silence an issue](index.md#silence-an-issue), for example for a whole directory.
-
-## Limits
-
-Psalm reports nothing if it can't follow a call, such as `$service->save()`, `apply_filters()` or a function that only the stubs of another plugin declare, or if [`useDefaultStubs`](../configuration.md) is `false`. It also skips:
-
-* callbacks for visitors who are not logged in (`wp_ajax_nopriv_*`)
-* callbacks and functions with a name such as `get_rates` or `load_rates`, because they mostly store only what they read
-* hooks with `dismiss` or `notice` in the name
-* options and user values that get a fixed value
+Put `/** @psalm-suppress MissingNonceCheck */` above the function of the callback. If the callback is a closure, put it above `add_action()`. There are [more ways to silence an issue](index.md#silence-an-issue), for example for a whole directory.

@@ -71,7 +71,6 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
 
     public function __construct(
         private readonly Codebase $codebase,
-        private readonly FunctionResolver $resolver,
         private readonly string $file_path,
     ) {
         $this->aliases = new Aliases();
@@ -149,8 +148,9 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         }
 
         $function = (string) $node->name;
-        if (in_array(RequestHandlerReader::getName($node), [ 'add_action', 'add_filter' ], true)) {
-            $this->addRequestHandler($node);
+        // requests are actions: WordPress has a filter "admin_post_thumbnail_html"
+        if ($function === 'add_action') {
+            $this->addRequestCallback($node);
         }
 
         // there are custom implementations of "deprecated_hook", e.g. for "wcs". They say nothing about the kind.
@@ -194,7 +194,7 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         return null;
     }
 
-    private function addRequestHandler(FuncCall $call): void
+    private function addRequestCallback(FuncCall $call): void
     {
         $name = CallArgument::find($call->args, 0, 'hook_name');
         $callback = CallArgument::find($call->args, 1, 'callback');
@@ -203,10 +203,7 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
             return;
         }
 
-        // WordPress checks the requests of its own hooks, such as wp_ajax_query-themes
-        if ($this->resolver->findFunction(strtr($hook_name, '-', '_'), $this->file_path) !== true) {
-            RequestHandlers::add($hook_name, $this->resolver->findCallback($callback, $this->file_path, $this->aliases->namespace, $this->getClassName()));
-        }
+        RequestCallbacks::add($hook_name, RequestCallbacks::findId($this->codebase, $callback, $this->file_path, $this->aliases->namespace, $this->getClassName()));
     }
 
     /**
