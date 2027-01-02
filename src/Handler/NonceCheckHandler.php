@@ -115,7 +115,7 @@ final class NonceCheckHandler implements AfterFunctionLikeAnalysisInterface
             if ($call instanceof FuncCall && $call->name instanceof Name) {
                 $name = RequestCallbacks::getFunctionName($codebase, $call->name);
                 // array_filter( $ids, 'shop_can_delete' ) calls both functions
-                $callback = preg_match('/^array_(filter|map|walk)$/', $name) === 1 ? CallArgument::find($call->args, $name === 'array_map' ? 0 : 1, 'callback') : null;
+                $callback = preg_match('/^(array_(all|any|filter|find|find_key|map|reduce|walk|walk_recursive)|map_deep)$/', $name) === 1 ? CallArgument::find($call->args, $name === 'array_map' ? 0 : 1, 'callback') : null;
                 if ($may_check($name) || ($callback !== null && $may_check($callback instanceof String_ ? strtolower($callback->value) : ''))) {
                     return false;
                 }

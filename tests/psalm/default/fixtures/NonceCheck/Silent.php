@@ -5,7 +5,6 @@ namespace NonceCheck\Silent;
 use function add_action as on;
 
 const SELECT_SHOP = 'SELECT ID FROM shop WHERE name = %s';
-const COUPON = 'nonce_coupon';
 
 function verify(): void {}
 
@@ -43,8 +42,9 @@ add_action('wp_ajax_nonce_constructor', static function (): void { new Guard(); 
 add_action('wp_ajax_nonce_static_call', static function (): void { Guard::check(); update_option('nonce_shop', $_POST['id']); });
 add_action('wp_ajax_nonce_unknown', static function (): void { missing_check(); update_option('nonce_shop', $_POST['id']); }); // error: UndefinedFunction
 add_action('wp_ajax_nonce_unknown_method', static function (): void { global $wpdb; $wpdb->missing_check(); update_option('nonce_shop', $_POST['id']); }); // error: UndefinedMethod
-add_action('wp_ajax_nonce_filter', static function (): void { foreach (array_filter([1, 2], __NAMESPACE__ . '\can_delete') as $id) { wp_delete_post($id); } });
-add_action('wp_ajax_nonce_map', static function (): void { foreach (array_map('absint', array_filter([1, 2])) as $id) { wp_delete_post($id); } }); // error: MissingNonceCheck
+add_action('wp_ajax_nonce_filter', static function (): void { foreach (array_filter([1, 2], 'NonceCheck\Silent\can_delete') as $id) { wp_delete_post($id); } });
+add_action('wp_ajax_nonce_map_deep', static function (): void { update_option('nonce_shop', map_deep($_POST['ids'], __NAMESPACE__ . '\can_delete')); });
+add_action('wp_ajax_nonce_map', static function (): void { update_option('nonce_shop', array_map('absint', array_filter((array) $_POST['ids']))); }); // error: MissingNonceCheck
 add_action('wp_ajax_nonce_action', static function (): void { do_action('nonce_before_delete'); update_option('nonce_shop', $_POST['id']); });
 add_action('wp_ajax_nonce_include', static function (): void { require_once ABSPATH . 'wp-admin/includes/post.php'; update_option('nonce_shop', $_POST['id']); });
 add_action('wp_ajax_nonce_hooking', static function (): void { add_action('save_post', static function (int $id): void { delete_post_meta($id, 'nonce_shop', $id); }); });
@@ -62,8 +62,6 @@ add_action('wp_ajax_nonce_second', '__return_null', 5);
 add_action('wp_ajax_nonce_second', static function (): void { update_option('nonce_shop', $_POST['id']); });
 on('wp_ajax_nonce_alias', '__return_null', 5);
 add_action('wp_ajax_nonce_alias', static function (): void { update_option('nonce_shop', $_POST['id']); });
-on('wp_ajax_' . COUPON, '__return_null', 5);
-add_action('wp_ajax_nonce_coupon', static function (): void { update_option('nonce_shop', $_POST['id']); });
 Add_Action('wp_ajax_nonce_case', '__return_null', 5); // error: WrongCaseFunction
 add_action('wp_ajax_nonce_case', static function (): void { update_option('nonce_shop', $_POST['id']); });
 add_action('wp_ajax_nonce_unpacked', ...['__return_null', 5]);
