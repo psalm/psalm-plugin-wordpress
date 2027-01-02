@@ -13,10 +13,14 @@ add_action( 'one_length_filter_first_save_field_product_attributes', static fn( 
 add_filter( 'one_length_two_filters_save_field_product_attributes', static fn( string $price ): string => $price );
 add_filter( 'one_length_two_filters_save_field_product_attributes', static fn( array $list ): array => $list );
 
-add_action( 'one_length_two_actions_save_field_product_attributes', static function ( $id, $title = 'Sale' ): void {
-	assertType( 'mixed', $id );
-	assertType( 'mixed', $title ); // the array of the other one would be wrong
+// a closure without types takes what both agree on. The core has pre_option_{$option} and pre_{$taxonomy}_{$field}
+add_filter( 'pre_option_one_length', static function ( $value, $option ): mixed {
+	assertType( 'string', $option );
+	return $value;
 }, 10, 2 );
+add_action( 'one_length_unknown_args_save_field_product_attributes', static function ( $value ): void {
+	assertType( 'mixed', $value ); // one of them can pass anything
+} );
 
 // both pass a string
 add_filter( 'one_length_same_types_save_field_product_attributes', static fn( array $label ): array => $label ); // error: InvalidArgument "expects callable[impure](string):string"

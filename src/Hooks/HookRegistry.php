@@ -404,11 +404,9 @@ final class HookRegistry
 
             $spellings = self::$patterns['names'][$pattern];
             if (preg_match($sure_match, $hook_name) === 1) {
-                // the types of one pattern say nothing about another one.
-                $likely = $sure_spellings === [] ? null : new Hook($kind);
                 // the other kind counts too: add_filter( 'manage_book_posts_custom_column' ) is meant for a longer action.
                 array_push($sure_spellings, ...$spellings);
-                $hook = self::findCommon($sure_spellings, $kind, $likely);
+                $hook = self::findCommon($sure_spellings, $kind);
                 $length = strlen($pattern);
             } else {
                 $is_possible = $is_possible || self::findCommon($spellings, $kind) !== null;
@@ -449,6 +447,11 @@ final class HookRegistry
 
         $types = [];
         foreach ($likely === null ? $hooks : [ $likely ] as $hook) {
+            // it can pass anything, e.g. {$old_status}_to_{$new_status}.
+            if ($hook->types === [] && $hook->minimumInvokeArgs === null) {
+                return new Hook($kind, isAmbiguous: true);
+            }
+
             $types += $hook->types;
             foreach ($hook->types as $i => $type) {
                 if ((string) $types[$i] !== (string) $type) {

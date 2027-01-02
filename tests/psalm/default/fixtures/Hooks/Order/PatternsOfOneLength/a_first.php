@@ -17,9 +17,9 @@ function first_price( string $field_id ): mixed {
 	return apply_filters( "one_length_two_filters_save_field_{$field_id}", '12' );
 }
 
-function first_args( string $field_id ): void {
+function first_known( string $field_id ): void {
 	/** @param int $id */
-	do_action( "one_length_two_actions_save_field_{$field_id}", 1 );
+	do_action( "one_length_unknown_args_save_field_{$field_id}", 1 );
 }
 
 function first_label( string $field_id ): mixed {
