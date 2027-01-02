@@ -24,8 +24,7 @@ final class PsalmProcessTest extends TestCase
             $this->write("src/b_publisher_$i.php", "<?php\ndo_action( 'order_e2e_$i' );\n");
         }
 
-        // a required file is read in full like a project file, its hooks still don't count. The file that needs it
-        // comes last: analyzing a do_action() registers the hook too.
+        // a required file is read in full like a project file, its hooks still don't count.
         $this->write('vendor/library.php', "<?php\ndo_action( 'order_e2e_vendor' );\n");
         $this->write('src/z_require.php', "<?php\nrequire_once __DIR__ . '/../vendor/library.php';\n");
         $this->write('src/a_undeclared.php', <<<'EOD'
@@ -34,13 +33,34 @@ final class PsalmProcessTest extends TestCase
             add_action( 'order_e2e_typo', function (): void {}, 10, 0 );
             EOD);
 
-        // only the worker that analyzes this file knows "order_e2e_paid", so it is no suggestion.
+        // "order_e2e_paid" is only a possible name, so it is no suggestion.
         $this->write('src/a_resolved_by_analysis.php', <<<'EOD'
             <?php
             $hook = 'order_e2e_' . 'paid';
             do_action( $hook );
             add_action( 'order_e2e_piad', function (): void {}, 10, 0 );
             EOD);
+
+        // the subscribers before and after the file get the same result: neither deprecated nor unknown.
+        $this->write('src/b_variables.php', <<<'EOD'
+            <?php
+            $old = 'order_e2e_old';
+            _deprecated_hook( $old, '2.0' );
+            do_action( $old );
+
+            final class Shop {
+                private const CLOSED = 'order_e2e_closed';
+
+                public function close(): void {
+                    $hook = self::CLOSED;
+                    do_action( $hook );
+                }
+            }
+            EOD);
+        foreach (['a', 'c'] as $prefix) {
+            $this->write("src/{$prefix}_old.php", "<?php\nadd_action( 'order_e2e_old', function (): void {}, 10, 0 );\n");
+            $this->write("src/{$prefix}_closed.php", "<?php\nadd_action( 'order_e2e_closed', function (): void {}, 10, 0 );\n");
+        }
 
         $this->write('src/a_similar.php', "<?php\nadd_action( 'order_e2e_refudned', function (): void {}, 10, 0 );\n");
         $this->write('src/b_similar.php', "<?php\ndo_action( 'order_e2e_refunded' );\n");
