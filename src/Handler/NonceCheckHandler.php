@@ -4,6 +4,7 @@ namespace Psalm\WordPressPlugin\Handler;
 
 use PhpParser\Node;
 use PhpParser\Node\Expr\ArrowFunction;
+use PhpParser\Node\Expr\BinaryOp\Concat;
 use PhpParser\Node\Expr\CallLike;
 use PhpParser\Node\Expr\Closure;
 use PhpParser\Node\Expr\Eval_;
@@ -14,6 +15,7 @@ use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\InterpolatedStringPart;
 use PhpParser\Node\Name;
+use PhpParser\Node\Scalar\InterpolatedString;
 use PhpParser\Node\Scalar\String_;
 use PhpParser\NodeFinder;
 use Psalm\Codebase;
@@ -42,7 +44,7 @@ final class NonceCheckHandler implements AfterFunctionLikeAnalysisInterface
      * and the callbacks of WordPress for its own requests, which have the check.
      */
     private const MAY_CHECK = '/^(wp_verify_nonce|wp_create_nonce|check_(admin|ajax)_referer|hash_(equals|hmac)|wp_hash|password_verify'
-        . '|wp_check_password|wp_edit_theme_plugin_file|rest_do_request|add_(action|filter))$|^(call_user_func|forward_static_call|do_action|apply_filters|do_shortcode|_?wp_ajax_)/';
+        . '|wp_check_password|wp_edit_theme_plugin_file|wp_autosave|media_upload_form_handler|rest_do_request|add_(action|filter))$|^(call_user_func|forward_static_call|do_action|apply_filters|do_shortcode|_?wp_ajax_)/';
 
     private const WRITE = '/^(update|delete)_((site|network|blog|user)_)?option$'
         . '|^(add|update|delete)_((post|user|term|comment|site)_)?meta(data)?(_by_key|_by_mid)?$'
@@ -112,10 +114,15 @@ final class NonceCheckHandler implements AfterFunctionLikeAnalysisInterface
                 $is_write = preg_match(self::WRITE, $name) === 1;
             } elseif ($call instanceof MethodCall && $call->var instanceof Variable && $call->var->name === 'wpdb' && $call->name instanceof Identifier) {
                 $name = strtolower($call->name->name);
-                // only the query, also the one of prepare(): a value of it can be a word such as "delete"
+                // the beginning of the query, also of the one in prepare(), says what it does
                 $query = $name === 'query' ? CallArgument::find($call->args, 0, 'query') : null;
-                $query = $query instanceof MethodCall ? CallArgument::find($query->args, 0, 'query') : $query;
-                $sql = $query === null ? null : $finder->findFirst($query, static fn(Node $node): bool => $node instanceof String_ || $node instanceof InterpolatedStringPart);
+                if ($query instanceof MethodCall && $query->name instanceof Identifier && $query->name->toLowerString() === 'prepare') {
+                    $query = CallArgument::find($query->args, 0, 'query');
+                }
+                while ($query instanceof Concat) {
+                    $query = $query->left;
+                }
+                $sql = $query instanceof InterpolatedString ? ($query->parts[0] ?? null) : $query;
                 $is_write = in_array($name, [ 'insert', 'update', 'delete', 'replace' ], true)
                     || (($sql instanceof String_ || $sql instanceof InterpolatedStringPart) && preg_match('/^\s*(insert|update|delete|replace|truncate|drop)\b/i', $sql->value) === 1);
             } else {

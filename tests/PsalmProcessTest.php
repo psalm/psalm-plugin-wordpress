@@ -68,15 +68,15 @@ final class PsalmProcessTest extends TestCase
             function e2e_two(): void { update_option( 'e2e', $_POST['e2e'] ); }
             do_action( 'wp_ajax_e2e_fired' );
             EOD);
-        $register = "<?php\nadd_action( 'wp_ajax_e2e_save', 'e2e_save' );\nadd_action( 'wp_ajax_e2e_vote', 'e2e_vote' );\nadd_action( 'wp_ajax_e2e_fired', 'e2e_two' );\n";
+        $register = "<?php\nadd_action( 'wp_ajax_e2e_save', 'e2e_save' );\nadd_action( 'wp_ajax_e2e_vote', 'e2e_vote' );\nadd_action( 'wp_ajax_e2e_fired', 'e2e_two' );\nadd_action( 'admin_post_e2e_two', 'e2e_two' );\n";
         $public = "<?php\nadd_action( 'wp_ajax_nopriv_e2e_vote', 'e2e_vote' );\nadd_action( 'wp_ajax_e2e_two', 'e2e_two' );\n";
 
         foreach ([ [ $register, $public ], [ $public, $register ] ] as [ $first, $last ]) {
             $this->write('src/a.php', $first);
             $this->write('src/z.php', $last);
 
-            self::assertSame(['callbacks.php: wp_ajax_e2e_save', 'callbacks.php: wp_ajax_e2e_two'], $this->getUncheckedHooks($this->runPsalm(1)));
-            self::assertSame(['callbacks.php: wp_ajax_e2e_save', 'callbacks.php: wp_ajax_e2e_two'], $this->getUncheckedHooks($this->runPsalm(3)));
+            self::assertSame(['callbacks.php: admin_post_e2e_two', 'callbacks.php: wp_ajax_e2e_save'], $this->getUncheckedHooks($this->runPsalm(1)));
+            self::assertSame(['callbacks.php: admin_post_e2e_two', 'callbacks.php: wp_ajax_e2e_save'], $this->getUncheckedHooks($this->runPsalm(3)));
         }
     }
 

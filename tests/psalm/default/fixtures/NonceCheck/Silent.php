@@ -19,6 +19,7 @@ final class Guard
 add_action('wp_ajax_nonce_plain', static function (): void { \wp_cache_flush(); update_option('nonce_shop', $_POST['id']); }); // error: MissingNonceCheck
 
 add_action('wp_ajax_nonce_checked', static function (): void { check_ajax_referer('nonce_shop'); update_option('nonce_shop', $_POST['id']); });
+add_action('wp_ajax_nonce_autosave', static function (): void { wp_autosave(['post_id' => 1]); update_option('nonce_shop', $_POST['id']); });
 add_action('wp_ajax_nonce_compared', static function (): void { if ($_POST['nonce'] === wp_create_nonce('shop_save')) { update_option('nonce_shop', $_POST['id']); } });
 add_action('wp_ajax_nonce_function', static function (): void { verify(); update_option('nonce_shop', $_POST['id']); });
 add_action('wp_ajax_nonce_namespaced', static function (): void { wp_cache_flush(); update_option('nonce_shop', $_POST['id']); });
@@ -70,8 +71,9 @@ add_filter('admin_post_thumbnail_html', static function (string $html): string {
 add_action('wp_ajax_nonce_select', static function (): void { global $wpdb; $wpdb->query("SELECT ID FROM {$wpdb->posts}"); });
 add_action('wp_ajax_nonce_delete', static function (): void { global $wpdb; $wpdb->query("DELETE FROM {$wpdb->posts}"); }); // error: MissingNonceCheck
 add_action('wp_ajax_nonce_delete_one', static function (): void { global $wpdb; $id = get_current_user_id(); $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->posts} WHERE ID = %d", $id)); }); // error: MissingNonceCheck
+add_action('wp_ajax_nonce_concat', static function (): void { global $wpdb; $id = get_current_user_id(); $wpdb->query('DELETE FROM ' . $wpdb->posts . ' WHERE ID = ' . $id); }); // error: MissingNonceCheck
 // the query is not known, and "delete" is a value of it
-add_action('wp_ajax_nonce_prepared', static function (): void { global $wpdb; $sql = "SELECT ID FROM {$wpdb->posts} WHERE post_name = %s"; $wpdb->query($wpdb->prepare($sql, 'delete')); });
+add_action('wp_ajax_nonce_prepared', static function (): void { global $wpdb; $sql = "SELECT ID FROM {$wpdb->posts} WHERE post_name = %s"; $wpdb->query($wpdb->prepare($sql, 'delete') . ' LIMIT 1'); });
 add_action('wp_ajax_nonce_constant', static function (): void { global $wpdb; $wpdb->query($wpdb->prepare(SELECT_SHOP, 'delete')); });
 
 /** @psalm-suppress MissingNonceCheck */
