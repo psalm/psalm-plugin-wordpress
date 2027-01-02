@@ -18,6 +18,7 @@ use PhpParser\Node\InterpolatedStringPart;
 use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\InterpolatedString;
 use PhpParser\Node\Scalar\String_;
+use PhpParser\Node\Stmt\Global_;
 use PhpParser\NodeFinder;
 use Psalm\Codebase;
 use Psalm\Internal\Codebase\InternalCallMapHandler;
@@ -102,14 +103,20 @@ final class NonceCheckHandler implements AfterFunctionLikeAnalysisInterface
      */
     private static function writesUnchecked(Codebase $codebase, array $statements, array $wordpress): bool
     {
+        $may_check = static fn(string $function): bool => preg_match(self::MAY_CHECK, $function) === 1
+            || (! InternalCallMapHandler::inCallMap($function) && ! isset($wordpress[$function]));
         $finder = new NodeFinder();
         $writes = false;
         $calls = $finder->find($statements, static fn(Node $node): bool => $node instanceof CallLike || $node instanceof Include_ || $node instanceof Eval_ || $node instanceof FunctionLike);
-        $wpdb_methods = $codebase->classlike_storage_provider->get('wpdb')->methods;
+        // without "global $wpdb" it can be an object of the project
+        $has_wpdb = $finder->findFirst($statements, static fn(Node $node): bool => $node instanceof Global_ && in_array('wpdb', array_column($node->vars, 'name'), true)) !== null;
+        $wpdb_methods = $has_wpdb ? $codebase->classlike_storage_provider->get('wpdb')->methods : [];
         foreach ($calls as $call) {
             if ($call instanceof FuncCall && $call->name instanceof Name) {
                 $name = RequestCallbacks::getFunctionName($codebase, $call->name);
-                if (preg_match(self::MAY_CHECK, $name) === 1 || (! InternalCallMapHandler::inCallMap($name) && ! isset($wordpress[$name]))) {
+                // array_filter( $ids, 'shop_can_delete' ) calls both functions
+                $callback = preg_match('/^array_(filter|map|walk)$/', $name) === 1 ? CallArgument::find($call->args, $name === 'array_map' ? 0 : 1, 'callback') : null;
+                if ($may_check($name) || ($callback !== null && $may_check($callback instanceof String_ ? strtolower($callback->value) : ''))) {
                     return false;
                 }
 

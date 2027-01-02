@@ -68,6 +68,13 @@ final class HookName
 
     private static function getLiteral(Codebase $codebase, Expr $name, ?string $namespace, ?string $self_class): ?string
     {
+        // Psalm doesn't know the constants of a namespace in 'shop_' . SAVED
+        if ($name instanceof Expr\BinaryOp\Concat) {
+            $parts = [ self::getLiteral($codebase, $name->left, $namespace, $self_class), self::getLiteral($codebase, $name->right, $namespace, $self_class) ];
+
+            return in_array(null, $parts, true) ? null : implode('', $parts);
+        }
+
         // names are resolved by the parser already, the imports are not needed
         if ($name instanceof Expr\ConstFetch) {
             /** @var ?string $resolved null if it can be a constant of the namespace or a global one */

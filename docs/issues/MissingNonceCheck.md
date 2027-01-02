@@ -44,4 +44,4 @@ Psalm doesn't see a check around `add_action()` or in a callback of `admin_init`
 
 ## Silence the issue
 
-Put `/** @psalm-suppress MissingNonceCheck */` above the function of the callback. If the callback is a closure, put it above `add_action()`. There are [more ways to silence an issue](index.md#silence-an-issue), for example for a whole directory.
+Put `/** @psalm-suppress MissingNonceCheck */` above the function of the callback. If the callback is an anonymous function, put it above `add_action()`. There are [more ways to silence an issue](index.md#silence-an-issue), for example for a whole directory.
