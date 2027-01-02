@@ -53,6 +53,19 @@ final class RequiresNewerWordPressHandler implements AfterCodebasePopulatedInter
         |(?:^|<\?php|\*/|[;{}])[ \t]*+function\s+&?(\w+))~xim
         REGEXP;
 
+    /**
+     * WordPress before 6.1 does not load the render.php of a block, which calls get_block_wrapper_attributes(). The
+     * others are older than their first "@since", which tells about a change.
+     */
+    private const NEVER_REPORTED = [
+        'get_block_wrapper_attributes',
+        'block_core_comment_template_render_comments',
+        'render_block_core_pattern',
+        'render_block_core_post_template',
+        'render_block_core_post_title',
+        'render_block_core_search',
+    ];
+
     public static ?MinimumVersion $minimum = null;
 
     /** @var array<string, string> the functions and methods to report, with the version that added them */
@@ -78,9 +91,7 @@ final class RequiresNewerWordPressHandler implements AfterCodebasePopulatedInter
         $signs = self::collectSigns($codebase, $functions + $classes, array_change_key_case(
             HookFile::getVersions($hooks . '/actions.json') + HookFile::getVersions($hooks . '/filters.json'),
         ));
-        self::$versions = array_diff($functions + $methods, $signs);
-        // only blocks use it, and WordPress before 6.1 does not load the render.php of a block
-        unset(self::$versions['get_block_wrapper_attributes']);
+        self::$versions = array_diff_key(array_diff($functions + $methods, $signs), array_flip(self::NEVER_REPORTED));
     }
 
     #[\Override]
@@ -145,10 +156,12 @@ final class RequiresNewerWordPressHandler implements AfterCodebasePopulatedInter
             $name = strtolower($name);
             $is_newer = version_compare($version, $minimum, '>'); // false without a version
             if ($method_indent !== '') {
+                if ($class_version === '' && $version !== '') { // such as WP_Theme_JSON, it is as old as its oldest method
+                    $classes[$class] = min($classes[$class] ?? $version, $version);
+                }
+
                 if (! $is_newer) {
                     $older_methods[$name] = true;
-                } elseif ($class_version === '') { // such as WP_Application_Passwords, it is as old as its oldest method
-                    $classes[$class] = min($classes[$class] ?? $version, $version);
                 } elseif (! isset($classes[$class])) { // an object of a newer class proves the version
                     $methods[$name]["$class::$name"] = $version;
                 }

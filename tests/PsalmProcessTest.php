@@ -184,7 +184,7 @@ final class PsalmProcessTest extends TestCase
             wp_get_admin_notice( 'Saved' ); // since 6.4, the project declares it
             \wp_get_wp_version(); // since 6.7, the library declares it
             EOD);
-        $this->write("src/{$checks}_loader.php", "<?php\nif ( function_exists( 'wp_fast_hash' ) ) {\n    require_once __DIR__ . '/{$calls}_calls.php';\n}\n");
+        $this->write("src/{$checks}_loader.php", "<?php\nif ( function_exists( 'wp_fast_hash' ) && class_exists( 'WP_Theme_JSON' ) ) {\n    require_once __DIR__ . '/{$calls}_calls.php';\n}\n");
         $this->write("src/{$checks}_polyfill.php", "<?php namespace Shop; /** @return string */ function wp_get_block_style_variation_name_from_class( string \$class ): string { return \$class; } function wp_get_admin_notice( string \$message ): string { return \$message; }\n");
         $this->write("src/{$checks}_hooks.php", "<?php\nadd_action( 'wp_abilities_api_init', 'Shop\\register_abilities' );\n");
         $this->write('vendor/library.php', "<?php\nfunction wp_get_wp_version(): string {\n    return '';\n}\n");
