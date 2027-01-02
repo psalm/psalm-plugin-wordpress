@@ -310,8 +310,9 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
         $callback_params = self::getCallbackParams($hook, $num_args, $callback, $storage, $codebase);
 
         $min_args = 0;
-        if ($is_action) {
+        if ($is_action || $hook->isAmbiguous) {
             // WordPress discards the value. Even void is too strict: a callback without a declared return type is reported.
+            // add_filter() works for an action too, so the callback can be one of an action with the same dynamic name.
             $return_type = null;
         } else {
             // technically 0 is allowed for add_filter, however it doesn't make sense since any previously filtered values would not be used and this is the wrong way to use a filter.

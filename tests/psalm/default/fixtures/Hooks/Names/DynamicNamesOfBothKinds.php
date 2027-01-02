@@ -14,9 +14,7 @@ function panels( string $slot, string $area ): void {
 function listen( string $slot, string $area, string $location ): void {
 	add_filter( "both_dynamic_{$slot}", fn( string $html ): string => $html );
 	add_filter( "both_dynamic_{$slot}", fn( $html ): string => str_replace( 'a', 'b', $html ) );
-	add_filter( "both_dynamic_{$slot}", fn( array $html ): array => $html ); // error: InvalidArgument "expects callable[impure](string):string"
-	add_filter( "both_dynamic_{$location}", fn( string $html ): string => $html );
-	add_filter( "both_dynamic_{$location}", fn( array $html ): array => $html ); // error: InvalidArgument "expects callable[impure](string):string"
+	add_filter( "both_dynamic_{$location}", fn( $html ): string => str_replace( 'a', 'b', $html ) );
 	// only an action can have this name
 	add_filter( "one_dynamic_{$slot}", function ( $id ): void { echo $id + 1; } );
 	add_filter( "one_dynamic_{$slot}", fn( array $id ): array => $id ); // error: InvalidArgument "expects callable[impure](int)"
@@ -25,12 +23,19 @@ function listen( string $slot, string $area, string $location ): void {
 }
 
 // the core has the action edit_{$taxonomy} and the filter edit_{$field}, and both kinds of manage_{...}_custom_column.
-// The name does not say which one is meant, so the params are not checked.
+// The name does not say which one is meant, so the callback is not checked.
 function rename_link( string $link, int|string $id, string $text ): string {
 	return $link . $id . $text;
 }
 foreach ( [ 'post_link', 'comment_link' ] as $suffix ) {
 	add_filter( 'edit_' . $suffix, 'Hooks\Names\DynamicNamesOfBothKinds\rename_link', 10, 3 );
+}
+
+function show_id( string $column, int $id ): void {
+	echo $column, $id;
+}
+foreach ( [ 'posts', 'pages' ] as $screen ) {
+	add_filter( "manage_{$screen}_custom_column", 'Hooks\Names\DynamicNamesOfBothKinds\show_id', 10, 2 );
 }
 
 function flush_term( int $term_id, int $tt_id, array $args ): void {

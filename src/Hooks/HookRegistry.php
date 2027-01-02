@@ -382,16 +382,11 @@ final class HookRegistry
         // the hook name has a variable, so we first check it against hooks that use a variable too only, to see if we get a match here already.
         $spellings = self::$patterns['names'][HookName::replaceVariables($hook_name, self::VARIABLE)] ?? [];
         if ($spellings !== []) {
-            $hook = null;
-            $has_other_kind = false;
-            foreach ($spellings as $pattern) {
-                $hook ??= self::wasCollectedAs($pattern, $kind) ? self::findExact($pattern, $kind) : null;
-                $has_other_kind = $has_other_kind || self::wasCollectedAs($pattern, $kind === HookKind::Action ? HookKind::Filter : HookKind::Action);
-            }
+            $hook = self::findFirst($spellings, $kind);
+            $other_hook = self::findFirst($spellings, $kind === HookKind::Action ? HookKind::Filter : HookKind::Action);
 
-            // null: action used as filter, or the other way around. With both kinds either may be meant, and the other one
-            // can pass other arguments.
-            return $hook === null || ! $has_other_kind ? $hook : new Hook($kind, $hook->types, $hook->isDeprecated, null, $hook->passesReferences);
+            // null: action used as filter, or the other way around.
+            return $hook === null || $other_hook === null ? $hook : new Hook($kind, $hook->types, $hook->isDeprecated, null, $hook->passesReferences, true);
         }
 
         $is_possible = false;
@@ -411,6 +406,21 @@ final class HookRegistry
 
         // e.g. a class name or an empty string: it can be this hook, or an unrelated one.
         return $is_possible ? new Hook($kind) : null;
+    }
+
+    /**
+     * @param list<string> $hook_names
+     */
+    private static function findFirst(array $hook_names, HookKind $kind): ?Hook
+    {
+        foreach ($hook_names as $hook_name) {
+            $hook = self::findExact($hook_name, $kind);
+            if ($hook?->kind === $kind) {
+                return $hook;
+            }
+        }
+
+        return null;
     }
 
     /**
