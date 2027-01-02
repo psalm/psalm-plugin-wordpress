@@ -16,7 +16,7 @@ final class DeprecatedCoreHooks
 
     public static function load(): void
     {
-        /** @var array<string, array{'action'|'filter', list<string>, string, string}> $hooks */
+        /** @var array<string, array{'action'|'filter', list<string>, string, string, string}> $hooks */
         $hooks = require __DIR__ . '/deprecated-core-hooks.php';
         foreach ($hooks as $hook_name => [ $kind, $types, $version, $replacement ]) {
             // deprecated also without a replacement: a typo must not suggest the hook.
@@ -28,6 +28,17 @@ final class DeprecatedCoreHooks
     public static function reset(): void
     {
         self::$deprecations = [];
+    }
+
+    /**
+     * @return array<string, string> the version that added each hook, such as "5.5"
+     */
+    public static function getVersions(): array
+    {
+        /** @var array<string, array{4: string, ...}> $hooks */
+        $hooks = require __DIR__ . '/deprecated-core-hooks.php';
+
+        return array_map(static fn(array $hook): string => $hook[4], $hooks);
     }
 
     /**

@@ -218,6 +218,25 @@ final class PsalmProcessTest extends TestCase
     }
 
     #[Test]
+    public function deprecated_hook_is_a_sign_of_the_version_that_added_it(): void
+    {
+        $this->write('shop.php', "<?php\n/*\nPlugin Name: Shop\nRequires at least: 5.4\n*/\n");
+        $this->write('src/sitemaps.php', <<<'EOD'
+            <?php
+            // since 5.5, as the function, and deprecated in 7.2
+            add_filter( 'wp_sitemaps_stylesheet_url', function ( string $url ): string {
+                return wp_get_environment_type() === 'local' ? '' : $url;
+            } );
+            wp_is_json_media_type( 'application/json' );
+            EOD);
+
+        self::assertSame(
+            ['sitemaps.php: RequiresNewerWordPress: The function wp_is_json_media_type() needs WordPress 5.6, but the minimum version in shop.php is 5.4'],
+            $this->runPsalm(1),
+        );
+    }
+
+    #[Test]
     public function newer_functions_need_a_minimum_version_and_the_default_stubs(): void
     {
         $this->write('vendor/custom_stubs.php', "<?php\nfunction get_block_bindings_source(string \$source_name): void {}\n");

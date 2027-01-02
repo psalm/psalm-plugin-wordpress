@@ -13,6 +13,7 @@ use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
 use Psalm\Plugin\EventHandler\Event\AfterEveryFunctionCallAnalysisEvent;
 use Psalm\Plugin\EventHandler\Event\AfterMethodCallAnalysisEvent;
 use Psalm\StatementsSource;
+use Psalm\WordPressPlugin\Hooks\DeprecatedCoreHooks;
 use Psalm\WordPressPlugin\Hooks\HookFile;
 use Psalm\WordPressPlugin\Issue\RequiresNewerWordPress;
 use Psalm\WordPressPlugin\MinimumVersion;
@@ -89,7 +90,7 @@ final class RequiresNewerWordPressHandler implements AfterCodebasePopulatedInter
 
         $hooks = PackageDirectory::get('wp-hooks/wordpress-core') . '/hooks';
         $signs = self::collectSigns($codebase, $functions + $classes, array_change_key_case(
-            HookFile::getVersions($hooks . '/actions.json') + HookFile::getVersions($hooks . '/filters.json'),
+            HookFile::getVersions($hooks . '/actions.json') + HookFile::getVersions($hooks . '/filters.json') + DeprecatedCoreHooks::getVersions(),
         ));
         self::$versions = array_diff_key(array_diff($functions + $methods, $signs), array_flip(self::NEVER_REPORTED));
     }
