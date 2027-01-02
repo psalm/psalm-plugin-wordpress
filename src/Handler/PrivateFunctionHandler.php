@@ -9,8 +9,8 @@ use Psalm\Plugin\EventHandler\AfterEveryFunctionCallAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
 use Psalm\Plugin\EventHandler\Event\AfterEveryFunctionCallAnalysisEvent;
 use Psalm\WordPressPlugin\Issue\PrivateWordPressFunction;
-use Psalm\WordPressPlugin\PackageDirectory;
 use Psalm\WordPressPlugin\ProjectFunction;
+use Psalm\WordPressPlugin\Stubs;
 
 /**
  * Reports calls of the functions that WordPress marks with `@access private`.
@@ -26,7 +26,7 @@ final class PrivateFunctionHandler implements AfterCodebasePopulatedInterface, A
     public static function afterCodebasePopulated(AfterCodebasePopulatedEvent $event): void
     {
         // Psalm drops the tag, and does not parse stubs that are in its cache: read the text
-        $stubs = $event->getCodebase()->getFileContents(PackageDirectory::get('php-stubs/wordpress-stubs') . '/wordpress-stubs.php');
+        $stubs = $event->getCodebase()->getFileContents(Stubs::getWordPressFile());
 
         // functions are indented by 4 spaces, methods deeper
         preg_match_all('~\* @access private\b(?>.*?\*/)\R {4}function (\w+)~s', $stubs, $matches);

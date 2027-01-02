@@ -15,6 +15,7 @@ use Psalm\WordPressPlugin\Handler\IncludeHandler;
 use Psalm\WordPressPlugin\Handler\LegacyArgumentsHandler;
 use Psalm\WordPressPlugin\Handler\ListPluckHandler;
 use Psalm\WordPressPlugin\Handler\ListTableItemHandler;
+use Psalm\WordPressPlugin\Handler\NonceCheckHandler;
 use Psalm\WordPressPlugin\Handler\ParameterNameHandler;
 use Psalm\WordPressPlugin\Handler\ParameterTypeHandler;
 use Psalm\WordPressPlugin\Handler\ParseArgsHandler;
@@ -31,6 +32,7 @@ use Psalm\WordPressPlugin\Handler\WpQueryHandler;
 use Psalm\WordPressPlugin\Hooks\DeprecatedCoreHooks;
 use Psalm\WordPressPlugin\Hooks\HookFile;
 use Psalm\WordPressPlugin\Hooks\HookRegistry;
+use Psalm\WordPressPlugin\Hooks\RequestCallbacks;
 
 /** @api */
 final class Plugin implements PluginEntryPointInterface, PluginInitConfigInterface
@@ -52,6 +54,7 @@ final class Plugin implements PluginEntryPointInterface, PluginInitConfigInterfa
         LegacyArgumentsHandler::class,
         ListPluckHandler::class,
         ListTableItemHandler::class,
+        NonceCheckHandler::class,
         ParameterTypeHandler::class,
         ParameterNameHandler::class,
         ParseArgsHandler::class,
@@ -89,6 +92,8 @@ final class Plugin implements PluginEntryPointInterface, PluginInitConfigInterfa
         }
 
         HookRegistry::reset();
+        RequestCallbacks::reset();
+        HookCollector::$readsCallbacks = $options->useDefaultStubs;
         DeprecatedCoreHooks::reset();
         HookCallHandler::$reportAllUnknownHooks = $options->reportAllUnknownHooks;
         HookCallHandler::$requireAllParams = $options->requireAllParams;

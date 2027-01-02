@@ -9,6 +9,7 @@ These issues come from this plugin. Psalm reports them at every error level, exc
 | [`HookNameCollision`](HookNameCollision.md) | An action and a filter have the same name. |
 | [`HookNotFound`](HookNotFound.md) | The name of the hook has a typo, or `did_action()` or `did_filter()` uses a hook of the other kind. |
 | [`LegacyArguments`](LegacyArguments.md) | A string instead of an array of arguments, or `get_terms()` with the taxonomy first. |
+| [`MissingNonceCheck`](MissingNonceCheck.md) | Another site can make a logged-in user change data. |
 | [`MissingPermissionCallback`](MissingPermissionCallback.md) | Everybody can call the REST route. |
 | [`PlaceholderMismatch`](PlaceholderMismatch.md) | The number of values does not fit the placeholders of `$wpdb->prepare()`, so WordPress does not run the query. |
 | [`PrivateWordPressFunction`](PrivateWordPressFunction.md) | Only WordPress itself should call the function. |

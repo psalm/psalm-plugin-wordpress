@@ -59,6 +59,84 @@ final class PsalmProcessTest extends TestCase
     }
 
     #[Test]
+    public function same_nonce_checks_with_any_order_of_files_and_number_of_threads(): void
+    {
+        $this->write('src/callbacks.php', <<<'EOD'
+            <?php
+            function e2e_save(): void { update_option( 'e2e', $_POST['e2e'] ); }
+            function e2e_vote(): void { update_option( 'e2e', $_POST['e2e'] ); }
+            function e2e_two(): void { update_option( 'e2e', $_POST['e2e'] ); }
+            function e2e_fired(): void { update_option( 'e2e', $_POST['e2e'] ); }
+            function e2e_guarded(): void { update_option( 'e2e', $_POST['e2e'] ); }
+            final class E2eHooks { public const GUARDED = 'wp_ajax_e2e_guarded'; }
+            do_action( 'wp_ajax_e2e_fired' );
+            EOD);
+        $register = <<<'EOD'
+            <?php
+            add_action( 'wp_ajax_e2e_save', 'e2e_save' );
+            add_action( 'wp_ajax_e2e_vote', 'e2e_vote' );
+            add_action( 'wp_ajax_e2e_fired', 'e2e_fired' );
+            add_action( 'wp_ajax_e2e_guarded', 'e2e_guarded' );
+            add_action( 'admin_post_e2e_two', 'e2e_two' );
+            EOD;
+        $public = "<?php\nadd_action( 'wp_ajax_nopriv_e2e_vote', 'e2e_vote' );\nadd_action( 'wp_ajax_e2e_two', 'e2e_two' );\n";
+        // the name of the hook is only in another file
+        $this->write('src/guard.php', "<?php\nadd_action( E2eHooks::GUARDED, static function (): void { check_ajax_referer( 'e2e' ); }, 1 );\n");
+
+        $expected = ['callbacks.php: admin_post_e2e_two', 'callbacks.php: wp_ajax_e2e_save'];
+        foreach ([ [ $register, $public ], [ $public, $register ] ] as [ $first, $last ]) {
+            $this->write('src/a.php', $first);
+            $this->write('src/z.php', $last);
+
+            self::assertSame($expected, $this->getUncheckedHooks($this->runPsalm(1)));
+            self::assertSame($expected, $this->getUncheckedHooks($this->runPsalm(3)));
+        }
+
+        // the second run reads the cache of the first one
+        self::assertSame($expected, $this->getUncheckedHooks($this->runPsalm(1, useCache: true)));
+        self::assertSame($expected, $this->getUncheckedHooks($this->runPsalm(1, useCache: true)));
+    }
+
+    #[Test]
+    public function run_on_one_file_reports_no_more_nonce_checks_than_on_the_project(): void
+    {
+        $this->write('src/save.php', "<?php\nadd_action( 'wp_ajax_e2e_save', static function (): void { update_option( 'e2e', \$_POST['e2e'] ); } );\n");
+        self::assertSame(['save.php: wp_ajax_e2e_save'], $this->getUncheckedHooks($this->runPsalm(1, path: 'src/save.php')));
+
+        // Psalm doesn't read the class if it analyses only the other file
+        $this->write('src/hooks.php', "<?php\nfinal class E2eHooks { public const SAVE = 'wp_ajax_e2e_save'; }\n");
+        $this->write('src/guard.php', "<?php\nadd_action( E2eHooks::SAVE, static function (): void { check_ajax_referer( 'e2e' ); }, 1 );\n");
+        self::assertSame([], $this->getUncheckedHooks($this->runPsalm(1)));
+        self::assertSame([], $this->getUncheckedHooks($this->runPsalm(1, path: 'src/save.php')));
+    }
+
+    #[Test]
+    public function hook_that_wordpress_fires_is_no_request_without_the_default_hooks(): void
+    {
+        $this->write('src/ajax.php', <<<'EOD'
+            <?php
+            add_action( 'wp_ajax_crop_image_pre_save', function (): void { update_option( 'e2e', $_POST['id'] ); } );
+            add_action( 'wp_ajax_cropped_attachment_id', function ( int $id ): int { update_option( 'e2e', $_POST['id'] ); return $id; } );
+            add_action( 'wp_ajax_e2e_crop', function (): void { update_option( 'e2e', $_POST['id'] ); } );
+            EOD);
+
+        self::assertSame(['ajax.php: wp_ajax_e2e_crop'], $this->getUncheckedHooks($this->runPsalm(1, pluginConfig: '<useDefaultHooks value="false" />')));
+    }
+
+    #[Test]
+    public function nonce_check_may_be_in_a_function_of_another_stub(): void
+    {
+        $this->write('custom_stubs.php', "<?php\nfunction shop_start_request(): void {}\n");
+        $this->write('src/ajax.php', <<<'EOD'
+            <?php
+            add_action( 'wp_ajax_e2e_stub', function (): void { shop_start_request(); wp_delete_post( (int) $_POST['id'] ); } );
+            add_action( 'wp_ajax_e2e_wordpress', function (): void { nocache_headers(); wp_delete_post( (int) $_POST['id'] ); } );
+            EOD);
+
+        self::assertSame(['ajax.php: wp_ajax_e2e_wordpress'], $this->getUncheckedHooks($this->runPsalm(1, stubFile: $this->dir . '/custom_stubs.php')));
+    }
+
+    #[Test]
     public function broken_docblock_in_another_stub_is_reported(): void
     {
         $this->write('custom_stubs.php', "<?php\n/** @return array{ */\nfunction broken_docblock() {\n    return [];\n}\n");
@@ -309,10 +387,19 @@ final class PsalmProcessTest extends TestCase
     }
 
     /**
-     * @param int|string|null ...$options the parameters of getPsalmIssues()
+     * @param list<string> $issues
+     * @return list<string> the files and hooks of MissingNonceCheck
+     */
+    private function getUncheckedHooks(array $issues): array
+    {
+        return array_values(preg_replace('/^(\S+: )MissingNonceCheck: The callback of "(\w+)".*/', '$1$2', preg_grep('/: MissingNonceCheck: /', $issues)));
+    }
+
+    /**
+     * @param bool|int|string|null ...$options the parameters of getPsalmIssues()
      * @return list<string> the issues as "file: type: message", sorted
      */
-    private function runPsalm(int|string|null ...$options): array
+    private function runPsalm(bool|int|string|null ...$options): array
     {
         $lines = array_map(
             static fn(array $issue): string => "$issue[file]: $issue[type]: $issue[message]",

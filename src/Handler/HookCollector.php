@@ -20,18 +20,22 @@ final class HookCollector implements AfterCodebasePopulatedInterface
     // names of the functions HookDeclarationVisitor reads: a file without any of them is not worth parsing
     private const DECLARATION_PATTERN = '/do_action|apply_filters|_deprecated_hook|wp_schedule_|as_schedule_|as_enqueue_/';
 
+    /** Whether a file with only add_action() is worth it too, as NonceCheckHandler is on. */
+    public static bool $readsCallbacks = false;
+
     #[\Override]
     public static function afterCodebasePopulated(AfterCodebasePopulatedEvent $event): void
     {
         $codebase = $event->getCodebase();
         foreach (self::getFiles($codebase) as $file_path) {
             try {
-                if (preg_match(self::DECLARATION_PATTERN, $codebase->getFileContents($file_path)) !== 1) {
+                $contents = $codebase->getFileContents($file_path);
+                if (preg_match(self::DECLARATION_PATTERN, $contents) !== 1 && (! self::$readsCallbacks || preg_match('/add_(action|filter)/i', $contents) !== 1)) {
                     continue;
                 }
 
                 $traverser = new NodeTraverser();
-                $traverser->addVisitor(new HookDeclarationVisitor($codebase));
+                $traverser->addVisitor(new HookDeclarationVisitor($codebase, $file_path));
                 $traverser->traverse($codebase->getStatementsForFile($file_path));
             } catch (\Exception $e) {
                 // best effort, e.g. the file is gone: the hooks found before the failure stay registered.

@@ -29,7 +29,7 @@ use Psalm\Type;
 use Psalm\Type\Union;
 
 /**
- * Registers the hooks that the calls in a file declare.
+ * Registers the hooks that the calls in a file declare, and the callbacks of `wp_ajax_*` and `admin_post_*`.
  *
  * @internal
  */
@@ -69,8 +69,10 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
     /** @var list<?string> */
     private array $class_names = [];
 
-    public function __construct(private readonly Codebase $codebase)
-    {
+    public function __construct(
+        private readonly Codebase $codebase,
+        private readonly string $file_path,
+    ) {
         $this->aliases = new Aliases();
     }
 
@@ -146,6 +148,12 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         }
 
         $function = (string) $node->name;
+        /** @var string $imported_name */
+        $imported_name = $node->name->getAttribute('resolvedName', $function);
+        if (preg_match('/^add_(action|filter)$/i', $imported_name) === 1) {
+            $this->addRequestCallback($node, $node->name);
+        }
+
         // there are custom implementations of "deprecated_hook", e.g. for "wcs". They say nothing about the kind.
         $declaration = self::DECLARATIONS[ $function ] ?? (str_ends_with($function, '_deprecated_hook') ? [ null, 0, 'hook', null ] : null);
         if ($declaration === null) {
@@ -185,6 +193,26 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         HookRegistry::register($hook_name, $kind, $types ?? [], $is_deprecated, $has_unknown_args, self::passesReferences($node, $args_position, $kind));
 
         return null;
+    }
+
+    private function addRequestCallback(FuncCall $call, Name $function): void
+    {
+        $name = CallArgument::find($call->args, 0, 'hook_name');
+        $hook_name = ($name === null ? null : $this->getHookName($name)) ?? '{$name}';
+        $is_constant = static fn(PhpParser\Node $node): bool => $node instanceof PhpParser\Node\Expr\ConstFetch || $node instanceof PhpParser\Node\Expr\ClassConstFetch || $node instanceof PhpParser\Node\Scalar\MagicConst;
+        if ((new PhpParser\NodeFinder())->findFirst($name ?? [], $is_constant) !== null) {
+            // not every constant is known, for example in a run on one file: this can be any hook that fits
+            $hook_name = HookName::replaceVariables($hook_name, '*');
+        }
+
+        if (preg_match('/^(wp_ajax|admin_post)_[^{]+$|\*/', $hook_name) !== 1) {
+            return;
+        }
+
+        // requests are actions: WordPress has a filter "admin_post_thumbnail_html". But a callback of add_filter() runs too.
+        $is_action = RequestCallbacks::getFunctionName($this->codebase, $function) === 'add_action';
+        $callback = $is_action ? CallArgument::find($call->args, 1, 'callback') : null;
+        RequestCallbacks::add($hook_name, $callback === null ? null : RequestCallbacks::findId($this->codebase, $callback, $this->file_path, $this->aliases->namespace, $this->getClassName()));
     }
 
     /**
