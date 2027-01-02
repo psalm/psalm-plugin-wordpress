@@ -48,6 +48,7 @@ trait RunsPsalm
         ?string $plugins = null,
         string $attributes = '',
         string $elements = '',
+        bool $useCache = false,
     ): array {
         $stubs = $stubFile === null ? '' : "<stubs><file name=\"$stubFile\" /></stubs>";
         $plugins ??= sprintf('<pluginClass class="%s">%s</pluginClass>', Plugin::class, $pluginConfig);
@@ -57,7 +58,7 @@ trait RunsPsalm
 
         $this->write('psalm.xml', <<<EOD
             <?xml version="1.0"?>
-            <psalm xmlns="https://getpsalm.org/schema/config" resolveFromConfigFile="false" $attributes>
+            <psalm xmlns="https://getpsalm.org/schema/config" resolveFromConfigFile="false" cacheDirectory="$this->dir/cache" $attributes>
                 <projectFiles>
                     <directory name="$this->dir/src" />
                 </projectFiles>
@@ -71,7 +72,7 @@ trait RunsPsalm
 
         $root = dirname(__DIR__);
         $process = proc_open(
-            [PHP_BINARY, $root . '/vendor/bin/psalm', '-c', $this->dir . '/psalm.xml', '--no-cache', '--no-progress', '--output-format=json', '--threads=' . $threads],
+            [PHP_BINARY, $root . '/vendor/bin/psalm', '-c', $this->dir . '/psalm.xml', ...($useCache ? [] : ['--no-cache']), '--no-progress', '--output-format=json', '--threads=' . $threads],
             [1 => ['pipe', 'w'], 2 => ['file', $this->dir . '/stderr', 'w']],
             $pipes,
             $this->dir, // in $root Psalm takes the polyfills of our vendor for a part of the project

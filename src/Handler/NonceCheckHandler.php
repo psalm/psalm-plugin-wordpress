@@ -12,6 +12,7 @@ use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\Include_;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\InterpolatedStringPart;
 use PhpParser\Node\Name;
@@ -33,7 +34,7 @@ use Psalm\WordPressPlugin\Stubs;
 
 /**
  * Reports the callbacks of `wp_ajax_*` and `admin_post_*` that change data without checking a nonce. It reads only the
- * body of the callback: a call of anything but WordPress and PHP can have the check.
+ * body of the callback: a call of anything but WordPress and PHP can have the check, and a closure may never run.
  *
  * @internal
  */
@@ -103,7 +104,8 @@ final class NonceCheckHandler implements AfterFunctionLikeAnalysisInterface
     {
         $finder = new NodeFinder();
         $writes = false;
-        $calls = $finder->find($statements, static fn(Node $node): bool => $node instanceof CallLike || $node instanceof Include_ || $node instanceof Eval_);
+        $calls = $finder->find($statements, static fn(Node $node): bool => $node instanceof CallLike || $node instanceof Include_ || $node instanceof Eval_ || $node instanceof FunctionLike);
+        $wpdb_methods = $codebase->classlike_storage_provider->get('wpdb')->methods;
         foreach ($calls as $call) {
             if ($call instanceof FuncCall && $call->name instanceof Name) {
                 $name = RequestCallbacks::getFunctionName($codebase, $call->name);
@@ -112,8 +114,8 @@ final class NonceCheckHandler implements AfterFunctionLikeAnalysisInterface
                 }
 
                 $is_write = preg_match(self::WRITE, $name) === 1;
-            } elseif ($call instanceof MethodCall && $call->var instanceof Variable && $call->var->name === 'wpdb' && $call->name instanceof Identifier) {
-                $name = strtolower($call->name->name);
+            } elseif ($call instanceof MethodCall && $call->var instanceof Variable && $call->var->name === 'wpdb' && $call->name instanceof Identifier && isset($wpdb_methods[$call->name->toLowerString()])) {
+                $name = $call->name->toLowerString();
                 // the beginning of the query, also of the one in prepare(), says what it does
                 $query = $name === 'query' ? CallArgument::find($call->args, 0, 'query') : null;
                 if ($query instanceof MethodCall && $query->name instanceof Identifier && $query->name->toLowerString() === 'prepare') {

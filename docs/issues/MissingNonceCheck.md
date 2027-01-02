@@ -18,16 +18,14 @@ function shop_delete_order(): void {
 }
 ```
 
-Check a nonce first, as this callback for coupons does. Your page has to send it: create it with `wp_create_nonce( 'shop_delete_coupon' )` and add it to the request as `_ajax_nonce`.
+Check a nonce first. Your page has to send it: create it with `wp_create_nonce( 'shop_delete_order' )` and add it to the request as `_ajax_nonce`.
 
 ```php
-add_action( 'wp_ajax_shop_delete_coupon', 'shop_delete_coupon' );
-
-function shop_delete_coupon(): void {
-    check_ajax_referer( 'shop_delete_coupon' );
+function shop_delete_order(): void {
+    check_ajax_referer( 'shop_delete_order' );
     if ( current_user_can( 'manage_options' ) ) {
         global $wpdb;
-        $wpdb->delete( $wpdb->prefix . 'shop_coupons', [ 'id' => absint( $_POST['id'] ) ] );
+        $wpdb->delete( $wpdb->prefix . 'shop_orders', [ 'id' => absint( $_POST['id'] ) ] );
     }
 }
 ```
@@ -36,7 +34,7 @@ A nonce doesn't say what the user may do, so you also need `current_user_can()`.
 
 ## When Psalm stays silent
 
-Psalm reads only the body of the callback. It reports nothing if the body calls one of your functions, or a method or class other than `$wpdb`, because the check can be there.
+Psalm reads only the body of the callback. It reports nothing if the body calls one of your functions, or a method or class other than `$wpdb`, because the check can be there. It also reports nothing if there is a closure in the body, because it can run later or never.
 
 **No report does not mean that the handler is safe.** There is also no report if [`useDefaultStubs`](../configuration.md) is `false`.
 

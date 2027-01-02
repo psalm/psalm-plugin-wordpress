@@ -54,8 +54,9 @@ dynamic name is a pattern for the whole suite: `$group . '/' . $event` matches e
 Only for what a fixture cannot do. `PsalmProcessTest` runs Psalm with a config or a number of threads of its own.
 `IssuePagesTest` tests the pages in `docs/issues/`. Every other class tests the class of `src/` that it is named after.
 
-In `docs/issues/`, Psalm analyses each `php` block as a file of one project, so a function can be declared only once in all
-pages. `// Issue: message` above the code, on one line or several, expects exactly this issue. Any other issue fails.
+In `docs/issues/`, Psalm analyses each `php` block as a file of one project, so a function that two blocks declare, such as
+a corrected one, needs the same signature in both. `// Issue: message` above the code, on one line or several, expects
+exactly this issue. Any other issue fails.
 
 Tests use attributes, never docblock metadata: `#[Test]` on a snake_case method without the `test` prefix, and
 `#[CoversClass]` or `#[CoversNothing]` on the class.

@@ -2,6 +2,7 @@
 
 namespace Psalm\WordPressPlugin\Hooks;
 
+use PhpParser\Node\ArrayItem;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\ArrowFunction;
@@ -26,8 +27,11 @@ use Psalm\Codebase;
  */
 final class RequestCallbacks
 {
-    /** To dismiss a notice changes nothing that matters, and the hooks for visitors are public on purpose. */
-    private const SKIPPED = '/dismiss|notice|^(wp_ajax|admin_post)_nopriv(_|$)/i';
+    /**
+     * To dismiss a notice changes nothing that matters, and the hooks for visitors are public on purpose. WordPress fires
+     * "wp_ajax_crop_image_pre_save" itself, also if the project doesn't load the list of its hooks.
+     */
+    private const SKIPPED = '/dismiss|notice|^(wp_ajax|admin_post)_nopriv(_|$)|^wp_ajax_crop_image_pre_save$/i';
 
     /** @var array<string, string> the id of the only callback of a hook, '?' if it is unknown or there are several */
     private static array $callbacks = [];
@@ -79,7 +83,9 @@ final class RequestCallbacks
 
         $read = static fn(Expr $name): ?string => HookName::readBeforeAnalysis($codebase, $name, $namespace, $class);
         if ($callback instanceof Array_) {
-            if (count($callback->items) !== 2) {
+            // [ 1 => 'save', 0 => $this ] is a callback too
+            $has_keys = array_filter($callback->items, static fn(ArrayItem $item): bool => $item->key !== null || $item->unpack) !== [];
+            if ($has_keys || count($callback->items) !== 2) {
                 return null;
             }
 

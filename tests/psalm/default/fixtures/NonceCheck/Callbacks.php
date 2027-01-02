@@ -33,7 +33,7 @@ class Orders
 
     public static function deleteByString(): void { update_option('nonce_shop', $_POST['id']); } // error: MissingNonceCheck "wp_ajax_nonce_string"
 
-    public function deleteInherited(): void { update_option('nonce_shop', $_POST['id']); } // error: MissingNonceCheck "wp_ajax_nonce_inherited"
+    public static function deleteInherited(): void { update_option('nonce_shop', $_POST['id']); } // error: MissingNonceCheck "wp_ajax_nonce_inherited"
 
     // the method of the child checks
     public function deleteOverridden(): void { update_option('nonce_shop', $_POST['id']); }

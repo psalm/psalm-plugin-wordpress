@@ -17,8 +17,8 @@ use Psalm\WordPressPlugin\Hooks\HookRegistry;
  */
 final class HookCollector implements AfterCodebasePopulatedInterface
 {
-    // names of the functions and hooks HookDeclarationVisitor reads: a file without any of them is not worth parsing
-    private const DECLARATION_PATTERN = '/do_action|apply_filters|_deprecated_hook|wp_schedule_|as_schedule_|as_enqueue_|wp_ajax_|admin_post_/';
+    // names of the functions HookDeclarationVisitor reads: a file without any of them is not worth parsing
+    private const DECLARATION_PATTERN = '/do_action|apply_filters|_deprecated_hook|wp_schedule_|as_schedule_|as_enqueue_|add_(action|filter)/i';
 
     #[\Override]
     public static function afterCodebasePopulated(AfterCodebasePopulatedEvent $event): void

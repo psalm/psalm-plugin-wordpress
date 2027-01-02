@@ -148,8 +148,10 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         }
 
         $function = (string) $node->name;
-        if ($function === 'add_action' || $function === 'add_filter') {
-            $this->addRequestCallback($node, $function === 'add_action');
+        /** @var string $imported_name */
+        $imported_name = $node->name->getAttribute('resolvedName', $function);
+        if (preg_match('/^add_(action|filter)$/i', $imported_name) === 1) {
+            $this->addRequestCallback($node, $node->name);
         }
 
         // there are custom implementations of "deprecated_hook", e.g. for "wcs". They say nothing about the kind.
@@ -193,17 +195,18 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         return null;
     }
 
-    private function addRequestCallback(FuncCall $call, bool $is_action): void
+    private function addRequestCallback(FuncCall $call, Name $function): void
     {
         $name = CallArgument::find($call->args, 0, 'hook_name');
-        $callback = CallArgument::find($call->args, 1, 'callback');
         $hook_name = $name === null ? null : $this->getHookName($name);
-        if ($hook_name === null || $callback === null || preg_match('/^(wp_ajax|admin_post)_/', $hook_name) !== 1) {
+        if ($hook_name === null || preg_match('/^(wp_ajax|admin_post)_/', $hook_name) !== 1) {
             return;
         }
 
         // requests are actions: WordPress has a filter "admin_post_thumbnail_html". But a callback of add_filter() runs too.
-        RequestCallbacks::add($hook_name, $is_action ? RequestCallbacks::findId($this->codebase, $callback, $this->file_path, $this->aliases->namespace, $this->getClassName()) : null);
+        $is_action = RequestCallbacks::getFunctionName($this->codebase, $function) === 'add_action';
+        $callback = $is_action ? CallArgument::find($call->args, 1, 'callback') : null;
+        RequestCallbacks::add($hook_name, $callback === null ? null : RequestCallbacks::findId($this->codebase, $callback, $this->file_path, $this->aliases->namespace, $this->getClassName()));
     }
 
     /**
