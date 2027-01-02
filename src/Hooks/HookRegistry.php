@@ -384,9 +384,9 @@ final class HookRegistry
         if ($spellings !== []) {
             // "rest_insert_{$taxonomy}" means "rest_insert_{$this->taxonomy}" rather than "rest_insert_{$this->post_type}".
             $shorten = static fn(string $name): string => (string) preg_replace('/\$(\w+->)+/', '$', $name);
-            $same = array_filter($spellings, static fn(string $spelling): bool => $shorten($spelling) === $shorten($hook_name));
+            $likely = array_filter($spellings, static fn(string $spelling): bool => $shorten($spelling) === $shorten($hook_name));
 
-            return self::findCommon($same, $kind) ?? self::findCommon($spellings, $kind);
+            return self::findCommon($spellings, $kind, self::findCommon($likely, $kind));
         }
 
         $is_possible = $is_other_kind = false;
@@ -412,26 +412,27 @@ final class HookRegistry
     }
 
     /**
-     * What is known about a name with several spellings. If they differ, each of them can be meant: a type is known then if
-     * all of them that pass the argument agree.
+     * What is known about a name with several spellings. If they differ, each of them can be meant: the types are only for
+     * closures then, those of the likely hook or the ones on which all that pass the argument agree.
      *
      * @param array<string> $spellings
      * @return ?Hook null if none of them is of this kind
      */
-    private static function findCommon(array $spellings, HookKind $kind): ?Hook
+    private static function findCommon(array $spellings, HookKind $kind, ?Hook $likely = null): ?Hook
     {
-        $hooks = $kinds = [];
+        $has_kind = false;
+        $hooks = [];
         foreach ($spellings as $spelling) {
             foreach ([ self::$hooks[$spelling], self::$secondHooks[$spelling] ?? null ] as $hook) {
                 // null: only a "_deprecated_hook" call names it.
                 if ($hook?->kind !== null) {
-                    $kinds[$hook->kind->name] = true;
+                    $has_kind = $has_kind || $hook->kind === $kind;
                     $hooks[implode(' ', [ $hook->kind->name, $hook->isDeprecated, $hook->minimumInvokeArgs ?? 'any', $hook->passesReferences, ...$hook->types ])] = $hook;
                 }
             }
         }
 
-        if (! isset($kinds[$kind->name])) {
+        if (! $has_kind) {
             return null;
         }
         if (count($hooks) === 1) {
@@ -439,7 +440,7 @@ final class HookRegistry
         }
 
         $types = [];
-        foreach ($hooks as $hook) {
+        foreach ($likely === null ? $hooks : [ $likely ] as $hook) {
             $types += $hook->types;
             foreach ($hook->types as $i => $type) {
                 if ((string) $types[$i] !== (string) $type) {
@@ -448,7 +449,7 @@ final class HookRegistry
             }
         }
 
-        return new Hook($kind, array_values($types), isAmbiguous: count($kinds) > 1);
+        return new Hook($kind, array_values($types), isAmbiguous: true);
     }
 
     /**

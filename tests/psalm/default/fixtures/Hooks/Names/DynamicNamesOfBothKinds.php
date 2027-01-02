@@ -58,6 +58,16 @@ function render_column( string $output, string $column, int $term_id ): string {
 function listen_core( string $taxonomy ): void {
 	add_filter( "edit_{$taxonomy}", 'Hooks\Names\DynamicNamesOfBothKinds\flush_term', 10, 3 );
 	add_action( "manage_{$taxonomy}_custom_column", 'Hooks\Names\DynamicNamesOfBothKinds\render_column', 10, 3 );
+	add_filter( "manage_{$taxonomy}_custom_column", 'Hooks\Names\DynamicNamesOfBothKinds\render_documented', 10, 3 );
+}
+/**
+ * @param string $output
+ * @param string $column
+ * @param string $term_id
+ * @return string
+ */
+function render_documented( $output, $column, $term_id ) {
+	return $output . $column . $term_id;
 }
 add_action( 'manage_genre_custom_column', 'Hooks\Names\DynamicNamesOfBothKinds\render_column', 10, 3 );
 add_filter( 'manage_genre_custom_column', function ( $output, $column, $term_id ): mixed {
@@ -71,7 +81,6 @@ add_filter( 'manage_genre_custom_column', function ( $output, $column, $term_id 
 function listen_rest( string $post_type, string $taxonomy, string $name ): void {
 	add_action( "rest_insert_{$post_type}", function ( $post ): void { echo $post->ID; } );
 	add_action( "rest_insert_{$taxonomy}", function ( $term ): void { echo $term->term_id; } );
-	add_action( "rest_insert_{$taxonomy}", function ( \WP_Post $post ): void {} ); // error: InvalidArgument "expects callable[impure](WP_Term)"
 	add_action( "rest_insert_{$name}", function ( \WP_Post $post ): void {} );
 	add_action( "rest_insert_{$name}", function ( \WP_Term $term ): void {} );
 }
