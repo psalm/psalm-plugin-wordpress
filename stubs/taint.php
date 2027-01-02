@@ -68,7 +68,7 @@ function esc_url($url, $protocols = null, $_context = 'display') {}
  * value, so that misuse isn't reported.
  *
  * @param string $content
- * @param array[]|string $allowed_html
+ * @param array<array-key, array|true>|string $allowed_html
  * @param string[] $allowed_protocols
  * @return string
  * @psalm-taint-escape html
@@ -119,11 +119,11 @@ function shortcode_atts($pairs, $atts, $shortcode = '') {}
 function wp_unslash($value) {}
 
 /**
- * @param string|string[] $data
+ * @param scalar|string[] $data
  * @return string|string[]
  * @phpstan-template TKey of array-key
- * @phpstan-param string|array<TKey, string> $data
- * @phpstan-return ( $data is string ? string : array<TKey, string> )
+ * @phpstan-param scalar|array<TKey, string> $data
+ * @phpstan-return ( $data is scalar ? string : array<TKey, string> )
  * @psalm-taint-escape sql
  * @psalm-taint-specialize
  * @psalm-flow ($data) -> return
