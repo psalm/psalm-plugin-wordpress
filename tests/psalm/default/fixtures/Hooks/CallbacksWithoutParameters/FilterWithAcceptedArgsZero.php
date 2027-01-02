@@ -25,7 +25,7 @@ final class Labels {
 	}
 }
 
-// nothing is required of the callback
+// no required parameter
 add_filter( 'filter_zero_label', static fn(): string => 'b', 10, 0 );
 add_filter( 'filter_zero_label', __NAMESPACE__ . '\zero_label', 10, 0 );
 add_filter( 'filter_zero_label', [ Labels::class, 'zero' ], 10, 0 );
