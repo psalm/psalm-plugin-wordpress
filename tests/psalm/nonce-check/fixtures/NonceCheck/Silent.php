@@ -54,7 +54,7 @@ add_action('wp_ajax_nonce_args', static function (): void { $args = [wp_parse_id
 add_action('wp_ajax_nonce_action', static function (): void { do_action('nonce_before_delete'); update_option('nonce_shop', $_POST['id']); });
 add_action('wp_ajax_nonce_include', static function (): void { require_once ABSPATH . 'wp-admin/includes/post.php'; update_option('nonce_shop', $_POST['id']); });
 add_action('wp_ajax_nonce_hooking', static function (): void { add_action('save_post', static function (int $id): void { update_post_meta($id, 'nonce_shop', $_POST['id']); }); });
-add_action('wp_ajax_nonce_commands', static function (): void { wp_send_json_success(array_keys(['remove' => static fn(): mixed => wp_delete_post(absint($_POST['id']))])); });
+add_action('wp_ajax_nonce_commands', static function (): void { wp_send_json_success(array_keys(['remove' => static fn(): mixed => wp_delete_post(count($_POST))])); });
 
 function subscribe(Guard $guard, ShopDb $wpdb, string $name): void
 {
@@ -117,14 +117,14 @@ add_action('wp_ajax_nonce_filtered', static function (): void { update_option('n
 // no action, so no request: WordPress has this filter
 add_filter('admin_post_thumbnail_html', static function (string $html): string { update_option('nonce_thumbnail', $_POST['id']); return $html; });
 
-add_action('wp_ajax_nonce_insert', static function (): void { global $wpdb; $name = $wpdb->get_var($wpdb->prepare("SELECT post_name FROM {$wpdb->posts} WHERE ID = %d", absint($_POST['id']))); $wpdb->insert($wpdb->posts, ['post_name' => $name]); wp_send_json_success($wpdb->insert_id); }); // error: MissingNonceCheck
-add_action('wp_ajax_nonce_select', static function (): void { global $wpdb; $wpdb->query($wpdb->prepare("SELECT ID FROM {$wpdb->posts} WHERE ID = %d", absint($_POST['id']))); });
+add_action('wp_ajax_nonce_insert', static function (): void { global $wpdb; $name = $wpdb->get_var($wpdb->prepare("SELECT post_name FROM {$wpdb->posts} WHERE ID = %d", count($_POST))); $wpdb->insert($wpdb->posts, ['post_name' => $name]); wp_send_json_success($wpdb->insert_id); }); // error: MissingNonceCheck
+add_action('wp_ajax_nonce_select', static function (): void { global $wpdb; $wpdb->query($wpdb->prepare("SELECT ID FROM {$wpdb->posts} WHERE ID = %d", count($_POST))); });
 add_action('wp_ajax_nonce_delete', static function (): void { global $wpdb; if (isset($_POST['all'])) { $wpdb->query("DELETE FROM {$wpdb->posts}"); } }); // error: MissingNonceCheck
-add_action('wp_ajax_nonce_delete_one', static function (): void { global $wpdb; $id = absint($_POST['id']); $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->posts} WHERE ID = %d", $id)); }); // error: MissingNonceCheck
-add_action('wp_ajax_nonce_concat', static function (): void { global $wpdb; $id = absint($_POST['id']); $wpdb->query('DELETE FROM ' . $wpdb->posts . ' WHERE ID = ' . $id); }); // error: MissingNonceCheck
+add_action('wp_ajax_nonce_delete_one', static function (): void { global $wpdb; $id = count($_POST); $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->posts} WHERE ID = %d", $id)); }); // error: MissingNonceCheck
+add_action('wp_ajax_nonce_concat', static function (): void { global $wpdb; $id = count($_POST); $wpdb->query('DELETE FROM ' . $wpdb->posts . ' WHERE ID = ' . $id); }); // error: MissingNonceCheck
 // the query is not known, and "delete" is a value of it
-add_action('wp_ajax_nonce_prepared', static function (): void { global $wpdb; $sql = "SELECT ID FROM {$wpdb->posts} WHERE ID = %d AND post_name = %s"; $wpdb->query($wpdb->prepare($sql, absint($_POST['id']), 'delete') . ' LIMIT 1'); });
-add_action('wp_ajax_nonce_constant', static function (): void { global $wpdb; $wpdb->query($wpdb->prepare(SELECT_SHOP, absint($_POST['id']), 'delete')); });
+add_action('wp_ajax_nonce_prepared', static function (): void { global $wpdb; $sql = "SELECT ID FROM {$wpdb->posts} WHERE ID = %d AND post_name = %s"; $wpdb->query($wpdb->prepare($sql, count($_POST), 'delete') . ' LIMIT 1'); });
+add_action('wp_ajax_nonce_constant', static function (): void { global $wpdb; $wpdb->query($wpdb->prepare(SELECT_SHOP, count($_POST), 'delete')); });
 
 /** @psalm-suppress MissingNonceCheck */
 function delete_suppressed(): void { update_option('nonce_shop', $_POST['id']); }
