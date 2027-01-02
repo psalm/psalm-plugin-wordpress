@@ -38,7 +38,7 @@ final class NonceCheckHandler implements AfterFunctionLikeAnalysisInterface
      * Checks of a nonce, a token or a password, functions that call what a string or a hook names, and the callbacks of
      * WordPress for its own requests, which have the check.
      */
-    private const MAY_CHECK = '/^(wp_verify_nonce|check_(admin|ajax)_referer|signup_nonce_check|hash_(equals|hmac)|wp_hash|password_verify'
+    private const MAY_CHECK = '/^(wp_verify_nonce|check_(admin|ajax)_referer|hash_(equals|hmac)|wp_hash|password_verify'
         . '|wp_check_password|wp_edit_theme_plugin_file|rest_do_request)$|^(call_user_func|forward_static_call|do_action|apply_filters|do_shortcode|_?wp_ajax_)/';
 
     private const WRITE = '/^(update|delete)_((site|network|blog|user)_)?option$'
@@ -113,7 +113,7 @@ final class NonceCheckHandler implements AfterFunctionLikeAnalysisInterface
                 return false;
             }
 
-            // another site can only repeat a fixed change, such as update_option( 'shop_hint_seen', 1 )
+            // without a variable it is mostly a flag, such as update_option( 'shop_hint_seen', 1 )
             $writes = $writes || ($is_write && $finder->findFirstInstanceOf($call->args, Variable::class) !== null);
         }
 

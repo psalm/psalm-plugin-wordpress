@@ -36,7 +36,7 @@ A nonce doesn't say what the user may do, so you also need `current_user_can()`.
 
 ## When Psalm stays silent
 
-Psalm reads only the body of the callback, and reports nothing if it calls a function, method or class that is not from WordPress or PHP.
+Psalm reads only the body of the callback. It reports nothing if the body calls one of your functions, or a method or class other than `$wpdb`, because the check can be there.
 
 **No report does not mean that the handler is safe.** There is also no report if [`useDefaultStubs`](../configuration.md) is `false`.
 
