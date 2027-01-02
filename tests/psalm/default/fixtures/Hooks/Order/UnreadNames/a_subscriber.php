@@ -9,10 +9,14 @@ did_action( 'unread_names_property' );
 did_action( 'unread_names_method' );
 did_action( 'unread_names_branch' );
 did_action( 'unread_names_constant' );
+did_action( 'unread_names_order_formatted' );
 did_action( 'unread_names_literal' ); // error: HookNotFound "Hook "unread_names_literal" is a filter not an action"
 
 add_action( 'unread_names_loop', function ( int $id ): void {} );
 add_action( 'unread_names_looop', function ( int $id ): void {} ); // error: HookNotFound "Hook "unread_names_looop" not found"
+
+add_action( 'unread_names_order_formatted', function ( int $id ): void {} );
+add_action( 'unread_names_order_fromatted', function ( int $id ): void {} ); // error: HookNotFound "Hook "unread_names_order_fromatted" not found"
 
 add_action( 'unread_names_cleanup', function (): void {} );
 add_action( 'unread_names_clenaup', function (): void {} ); // error: HookNotFound "Hook "unread_names_clenaup" not found"

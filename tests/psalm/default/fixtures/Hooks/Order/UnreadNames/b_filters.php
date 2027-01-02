@@ -9,6 +9,7 @@ apply_filters( 'unread_names_property', 'a' );
 apply_filters( 'unread_names_method', 'a' );
 apply_filters( 'unread_names_branch', 'a' );
 apply_filters( 'unread_names_constant', 'a' );
+apply_filters( 'unread_names_order_formatted', 'a' );
 apply_filters( 'unread_names_literal', 'a' );
 
 final class Names {

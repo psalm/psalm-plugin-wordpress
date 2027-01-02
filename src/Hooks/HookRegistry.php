@@ -44,8 +44,8 @@ final class HookRegistry
     private static array $explicitlyDeprecated = [];
 
     /**
-     * The patterns among the names of the hooks: `names` finds them by their spelling with VARIABLE, `regexps` has the one
-     * of a sure and the one of a possible match. Null if a pattern was added since the last lookup.
+     * The patterns among the names of the hooks, by their spelling with VARIABLE: `names` has all spellings, `regexps` the
+     * one of a sure and the one of a possible match. Null if a pattern was added since the last lookup.
      *
      * @var ?array{names: array<string, list<string>>, regexps: array<string, array{non-empty-string, non-empty-string}>}
      */
@@ -137,7 +137,7 @@ final class HookRegistry
 
         self::$patterns ??= self::getPatterns();
         foreach (self::$patterns['regexps'] as $pattern => [, $possible_match]) {
-            if (self::wasCollectedAs($pattern, $kind) && preg_match($possible_match, $hook_name) === 1) {
+            if (preg_match($possible_match, $hook_name) === 1 && self::findCommon(self::$patterns['names'][$pattern], $kind) !== null) {
                 return true;
             }
         }
@@ -382,26 +382,25 @@ final class HookRegistry
         // the hook name has a variable, so we first check it against hooks that use a variable too only, to see if we get a match here already.
         $spellings = self::$patterns['names'][HookName::replaceVariables($hook_name, self::VARIABLE)] ?? [];
         if ($spellings !== []) {
-            $hook = self::findFirst($spellings, $kind);
-            $other_hook = self::findFirst($spellings, $kind === HookKind::Action ? HookKind::Filter : HookKind::Action);
-
-            // null: action used as filter, or the other way around.
-            return $hook === null || $other_hook === null ? $hook : new Hook($kind, $hook->types, $hook->isDeprecated, null, $hook->passesReferences, true);
+            return self::findCommon($spellings, $kind);
         }
 
-        $is_possible = false;
+        $is_possible = $is_other_kind = false;
         foreach (self::$patterns['regexps'] as $pattern => [ $sure_match, $possible_match ]) {
-            $hook = self::findExact($pattern, $kind);
-            // don't match actions with filters here, so we will get an error later on.
-            if ($hook?->kind !== $kind) {
+            if (preg_match($possible_match, $hook_name) !== 1) {
                 continue;
             }
 
-            if (preg_match($sure_match, $hook_name) === 1) {
-                return $hook;
+            $is_sure = preg_match($sure_match, $hook_name) === 1;
+            $hook = self::findCommon(self::$patterns['names'][$pattern], $kind);
+            if ($hook === null) {
+                $is_other_kind = $is_other_kind || $is_sure;
+            } elseif ($is_sure) {
+                // add_filter( 'manage_book_posts_custom_column' ) is meant for the action with the longer pattern.
+                return $is_other_kind ? new Hook($kind, isAmbiguous: true) : $hook;
+            } else {
+                $is_possible = true;
             }
-
-            $is_possible = $is_possible || preg_match($possible_match, $hook_name) === 1;
         }
 
         // e.g. a class name or an empty string: it can be this hook, or an unrelated one.
@@ -409,18 +408,40 @@ final class HookRegistry
     }
 
     /**
-     * @param list<string> $hook_names
+     * What is known about a name with several spellings. If they differ, each of them can be meant: only the types that all
+     * of them have are known then.
+     *
+     * @param list<string> $spellings
+     * @return ?Hook null if none of them is of this kind
      */
-    private static function findFirst(array $hook_names, HookKind $kind): ?Hook
+    private static function findCommon(array $spellings, HookKind $kind): ?Hook
     {
-        foreach ($hook_names as $hook_name) {
-            $hook = self::findExact($hook_name, $kind);
-            if ($hook?->kind === $kind) {
-                return $hook;
+        $hooks = $kinds = [];
+        foreach ($spellings as $spelling) {
+            foreach ([ self::$hooks[$spelling], self::$secondHooks[$spelling] ?? null ] as $hook) {
+                // null: only a "_deprecated_hook" call names it.
+                if ($hook?->kind !== null) {
+                    $kinds[$hook->kind->name] = true;
+                    $hooks[implode(' ', [ $hook->kind->name, $hook->isDeprecated, $hook->minimumInvokeArgs ?? 'any', $hook->passesReferences, ...$hook->types ])] = $hook;
+                }
             }
         }
 
-        return null;
+        $common = array_pop($hooks);
+        if ($common === null || ! isset($kinds[$kind->name])) {
+            return null;
+        }
+
+        foreach ($hooks as $hook) {
+            $types = array_map(
+                static fn(?Union $a, ?Union $b): Union => $a !== null && (string) $a === (string) $b ? $a : Type::getMixed(),
+                $common->types,
+                $hook->types,
+            );
+            $common = new Hook($kind, $types, isAmbiguous: count($kinds) > 1);
+        }
+
+        return $common;
     }
 
     /**
@@ -448,7 +469,7 @@ final class HookRegistry
                 continue;
             }
 
-            $regexps[$hook_name] = [
+            $regexps[$pattern] = [
                 // dot for dynamic hook names, e.g. load-edit.php
                 // may contain a variable if the hook name is dynamic too.
                 self::getRegexp($pattern, '({\$)?[\w:>.[\]\'$\/@-]+}?'),

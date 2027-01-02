@@ -3,6 +3,7 @@
 namespace Psalm\WordPressPlugin;
 
 use PhpParser\Node\Expr\FuncCall;
+use PhpParser\Node\Name;
 use PhpParser\Node\Name\FullyQualified;
 use Psalm\Codebase;
 use Psalm\StatementsSource;
@@ -27,5 +28,22 @@ final class ProjectFunction
         }
 
         return false;
+    }
+
+    /**
+     * The function that a call by name runs: the one of the namespace if the project declares it, or else the global one.
+     * For code that is not analyzed yet.
+     */
+    public static function getCalledName(Name $name, Codebase $codebase): string
+    {
+        /** @var ?string $resolved_name null for a name without a namespace in a namespace */
+        $resolved_name = $name->getAttribute('resolvedName');
+        if ($resolved_name === null) {
+            /** @var string $namespaced_name */
+            $namespaced_name = $name->getAttribute('namespacedName');
+            $resolved_name = $codebase->functions->isDeclaredInCode($namespaced_name, $codebase->scanner) ? $namespaced_name : $name->toString();
+        }
+
+        return strtolower($resolved_name);
     }
 }

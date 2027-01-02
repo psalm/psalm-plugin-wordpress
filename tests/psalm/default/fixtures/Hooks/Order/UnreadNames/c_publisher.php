@@ -21,6 +21,8 @@ final class Publisher {
 		do_action( $flag ? 'unread_names_branch' : 'unread_names_other', 1 );
 		$constant = Names::SAVED;
 		do_action( $constant, 1 ); // error: HookNameCollision "Hook "unread_names_constant" is also a filter"
+		$formatted = sprintf( 'unread_names_%1$s_formatted', $status );
+		do_action( $formatted, 1 );
 		$filter = "unread_names_test_{$status}";
 		if ( apply_filters( $filter, true ) === true ) {
 			echo 'passed';

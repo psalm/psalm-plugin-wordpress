@@ -49,18 +49,24 @@ final class HookRegistryTest extends TestCase
     }
 
     #[Test]
-    public function every_spelling_of_a_pattern_has_the_types_of_the_asked_kind(): void
+    public function spellings_of_a_pattern_share_only_what_they_have_in_common(): void
     {
+        $types = static fn(string $name, HookKind $kind): array => array_map(strval(...), HookRegistry::find($name, $kind)->types ?? []);
         $declarations = [ [ 'acme_{$slot}', HookKind::Action, 'int' ], [ 'acme_{$area}', HookKind::Filter, 'string' ] ];
         foreach ([ $declarations, array_reverse($declarations) ] as $order) {
             HookRegistry::reset();
             foreach ($order as [ $name, $kind, $type ]) {
-                HookRegistry::register($name, $kind, [ Type::parseString($type) ], false);
+                HookRegistry::register($name, $kind, [ Type::parseString($type), Type::getBool() ], $kind === HookKind::Filter);
             }
 
-            foreach ([ 'acme_{$slot}', 'acme_{$area}', 'acme_{$location}' ] as $name) {
-                self::assertSame('int', (string) (HookRegistry::find($name, HookKind::Action)->types[0] ?? null));
-                self::assertSame('string', (string) (HookRegistry::find($name, HookKind::Filter)->types[0] ?? null));
+            self::assertSame([ 'int', 'bool' ], $types('acme_{$slot}', HookKind::Action));
+            self::assertSame([ 'string', 'bool' ], $types('acme_{$area}', HookKind::Filter));
+            foreach ([ 'acme_{$area}', 'acme_{$location}', 'acme_sidebar' ] as $name) {
+                self::assertSame([ 'mixed', 'bool' ], $types($name, HookKind::Action));
+            }
+            foreach ([ 'acme_{$slot}', 'acme_{$location}', 'acme_sidebar' ] as $name) {
+                self::assertSame([ 'mixed', 'bool' ], $types($name, HookKind::Filter));
+                self::assertFalse(HookRegistry::find($name, HookKind::Filter)?->isDeprecated);
             }
         }
     }
@@ -79,6 +85,7 @@ final class HookRegistryTest extends TestCase
         HookRegistry::register('{$old_status}_to_{$new_status}', HookKind::Action, [ Type::getInt() ], false);
         self::assertSame([], HookRegistry::find('add_to_cart', HookKind::Action)?->types);
 
+        HookRegistry::reset();
         HookRegistry::register('{$old_status}_to_{$new_status}', HookKind::Filter, [ Type::getBool() ], false);
         self::assertSame('bool', (string) (HookRegistry::find('add_to_cart', HookKind::Filter)->types[0] ?? null));
     }
