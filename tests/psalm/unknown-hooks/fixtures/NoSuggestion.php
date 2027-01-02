@@ -6,6 +6,8 @@ has_action( 'the_contents' );
 
 // deprecated in the core and in the project
 add_action( 'load_feed_engines', function (): void {} );
+// deprecated in the core without a replacement
+add_action( 'deleted_blob', '__return_true' );
 do_action_deprecated( 'no_suggestion_closed', [], '1.0' );
 add_action( 'no_suggestion_clsoed', function (): void {} );
 

@@ -23,7 +23,7 @@ Psalm reports the callback in `add_shortcode()`, not the `return`, so a `@psalm-
 
 * `$_GET`, `$_POST`, `$_REQUEST`, `$_COOKIE`, and what the client sends in `$_FILES` and `$_SERVER`, such as `name` and `HTTP_HOST`
 * the `$atts` and `$content` parameters of a shortcode callback (printing `$content` is accepted)
-* the methods `get_param()`, `get_params()`, `get_query_params()`, `get_body_params()`, `get_json_params()`, `get_url_params()` and `get_header()` of `WP_REST_Request`
+* the methods `get_param()`, `get_params()`, `get_query_params()`, `get_body_params()`, `get_json_params()`, `get_url_params()` and `get_header()` of `WP_REST_Request`. Declare the type of the parameter in the callback, as in `function shop_search( WP_REST_Request $request )` or `@param WP_REST_Request $request`. Without it, Psalm doesn't report this input.
 
 ## Dangerous places
 

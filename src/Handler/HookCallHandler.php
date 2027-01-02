@@ -24,6 +24,7 @@ use Psalm\Type\Atomic\TIntRange;
 use Psalm\Type\Atomic\TNamedObject;
 use Psalm\Type\Union;
 use Psalm\WordPressPlugin\Hooks\CallArgument;
+use Psalm\WordPressPlugin\Hooks\DeprecatedCoreHooks;
 use Psalm\WordPressPlugin\Hooks\Hook;
 use Psalm\WordPressPlugin\Hooks\HookCallback;
 use Psalm\WordPressPlugin\Hooks\HookKind;
@@ -31,6 +32,7 @@ use Psalm\WordPressPlugin\Hooks\HookName;
 use Psalm\WordPressPlugin\Hooks\HookRegistry;
 use Psalm\WordPressPlugin\Issue\DeprecatedHook;
 use Psalm\WordPressPlugin\Issue\HookInvalidArgs;
+use Psalm\WordPressPlugin\Issue\HookNameCollision;
 use Psalm\WordPressPlugin\Issue\HookNotFound;
 
 /**
@@ -45,6 +47,24 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
 
     /** Whether an unknown hook is reported even if its name is not similar to a known one. */
     public static bool $reportAllUnknownHooks = false;
+
+    /** Filters that WordPress lets return false to turn something off, although it documents another type. */
+    private const FALSE_RETURN_FILTERS = [
+        'admin_email_check_interval',
+        'big_image_size_threshold',
+        'block_core_navigation_render_fallback',
+        'old_slug_redirect_url',
+        'redirect_canonical',
+        'script_loader_src',
+        'style_loader_src',
+        'widget_display_callback',
+        'widget_form_callback',
+        'widget_update_callback',
+        'wp_redirect',
+        'wp_sitemaps_stylesheet_index_url',
+        'wp_sitemaps_stylesheet_url',
+        'wpmu_welcome_user_notification',
+    ];
 
     /**
      * Registers the hooks whose names only the analysis resolves, and reports deprecated ones that are still invoked.
@@ -85,12 +105,14 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
             return;
         }
 
-        if ($hook->isDeprecated && ! $is_deprecated) {
+        if ($hook->isDeprecated && ! $is_deprecated && ! HookRegistry::hasDeprecationNotice($hook_name)) {
             [ $kind_name, $suggestion ] = $kind === HookKind::Filter ? [ 'filter', 'apply_filters_deprecated' ] : [ 'action', 'do_action_deprecated' ];
-            self::report($statements_source, new DeprecatedHook(
-                'Hook "' . $hook_name . '" is deprecated. If you still need this, check if there is a replacement for it. Otherwise, if this is a 3rd party ' . $kind_name . ', you can remove it. If it is your own/custom, please use "' . $suggestion . '" here instead and add an "@deprecated new" comment in the phpdoc',
+            self::reportDeprecated(
+                $statements_source,
+                $hook_name,
                 new CodeLocation($statements_source, $event->getExpr()),
-            ));
+                'Hook "' . $hook_name . '" is deprecated. If you still need this, check if there is a replacement for it. Otherwise, if this is a 3rd party ' . $kind_name . ', you can remove it. If it is your own/custom, please use "' . $suggestion . '" here instead and add an "@deprecated new" comment in the phpdoc',
+            );
         }
     }
 
@@ -160,14 +182,10 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
 
         $name = CallArgument::find($event->getCallArgs(), 0, 'hook_name');
         $hook_name = $name === null ? null : HookName::read($name, $event->getContext(), $event->getStatementsSource());
+        // an action has the same name, or only a call to "_deprecated_hook" names the hook: its types say nothing here.
         $hook = $hook_name === null ? null : HookRegistry::find($hook_name, HookKind::Filter);
-        if ($hook === null) {
+        if ($hook === null || $hook->kind !== HookKind::Filter) {
             return null;
-        }
-
-        // an action has the same name, or only a call to "_deprecated_hook" names the hook.
-        if ($hook->kind !== HookKind::Filter) {
-            return Type::getNull();
         }
 
         // add_filter callback must return the same type as the first documented parameter (2nd arg).
@@ -182,6 +200,13 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
     {
         $statements_source = $event->getStatementsSource();
         $code_location = $event->getCodeLocation();
+
+        $other_kind = $kind === HookKind::Action ? HookKind::Filter : HookKind::Action;
+        // do_action_deprecated() and apply_filters_deprecated() keep an old name for others
+        if ($is_invocation && $code_location && ! str_ends_with($event->getFunctionId(), '_deprecated') && HookRegistry::wasCollectedAs($hook_name, $other_kind)) {
+            $also = $other_kind === HookKind::Action ? 'an action' : 'a filter';
+            self::report($statements_source, new HookNameCollision("Hook \"$hook_name\" is also $also, and WordPress runs the callbacks of both. Use another name", $code_location));
+        }
 
         $hook = HookRegistry::find($hook_name, $kind) ?? (HookRegistry::isGuess($hook_name) ? new Hook($kind) : null);
         if ($hook === null) {
@@ -199,7 +224,7 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
             );
             $similar_name = $collected_name === null ? null : HookRegistry::findSimilar($hook_name, $kind);
             // a dynamic name of the other kind exists too, but does not say which callbacks fit.
-            $has_other_kind = $is_alias && HookRegistry::find($hook_name, $kind === HookKind::Action ? HookKind::Filter : HookKind::Action) !== null;
+            $has_other_kind = $is_alias && HookRegistry::find($hook_name, $other_kind) !== null;
             if ($similar_name !== null || ($collected_name !== null && self::$reportAllUnknownHooks && ! $has_other_kind)) {
                 $suggestion = $similar_name === null ? '' : '. Did you mean "' . $similar_name . '"?';
                 self::report($statements_source, new HookNotFound('Hook "' . $hook_name . '" not found' . $suggestion, $code_location));
@@ -208,8 +233,10 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
             return null;
         }
 
-        if ($hook->kind !== $kind && ! $is_alias) {
-            if ($code_location) {
+        // null: only a "_deprecated_hook" call names it, so it can be of this kind.
+        if ($hook->kind !== null && $hook->kind !== $kind && ! $is_alias) {
+            // WordPress counts the two kinds of a name apart, and an invocation is the proof that its kind exists.
+            if (! $is_invocation && $code_location && ! HookRegistry::hasKind($hook_name, $kind)) {
                 $mismatch = $kind === HookKind::Action ? 'a filter not an action' : 'an action not a filter';
                 self::report($statements_source, new HookNotFound('Hook "' . $hook_name . '" is ' . $mismatch, $code_location));
             }
@@ -217,9 +244,10 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
             return null;
         }
 
-        // a plugin asks has_action() or has_filter() whether somebody still uses the hook, to warn then.
-        if (! $is_invocation && $hook->isDeprecated && $code_location && ! str_starts_with($event->getFunctionId(), 'has_')) {
-            self::report($statements_source, new DeprecatedHook('Hook "' . $hook_name . '" is deprecated', $code_location));
+        // a plugin asks has_action() or has_filter() whether somebody still uses the hook, to warn then. remove_action()
+        // and remove_filter() take away the callback of somebody else, who chose the hook.
+        if (! $is_invocation && $hook->isDeprecated && $code_location && preg_match('/^(has|remove)_/', $event->getFunctionId()) !== 1) {
+            self::reportDeprecated($statements_source, $hook_name, $code_location, 'Hook "' . $hook_name . '" is deprecated');
         }
 
         // only a "_deprecated_hook" call names it: nothing is known about its callbacks.
@@ -304,11 +332,15 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
             // add_filter callback must return the same type as the first documented parameter (2nd arg).
             $value_type = $hook->types[0] ?? Type::getMixed();
             $return_type = self::getExpectedType($value_type, $storage?->return_type, $codebase);
+            $may_return_false = in_array($hook_name, self::FALSE_RETURN_FILTERS, true);
+            if ($may_return_false) {
+                $return_type = Type::combineUnionTypes($return_type, Type::getFalse());
+            }
 
-            // for bool we can use 0, so "__return_true" and "__return_false" can be used without error, as for bool only (!) filters the previous value doesn't matter
+            // a filter of a bool can replace the value without reading it, so 0 works with "__return_true" and "__return_false", also if the value can be something else too
             // allow this for "mixed" too, since it could be bool and we don't want to force types on badly/non-documented filters
             // same for single int type, where any previously filtered in values are often irrelevant.
-            if ($value_type->isBool() || $value_type->isMixed() || $value_type->isInt()) {
+            if ($may_return_false || $value_type->hasBool() || $value_type->isMixed() || $value_type->isInt()) {
                 $min_args = 0;
             }
         }
@@ -409,6 +441,24 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
         }
 
         return $params;
+    }
+
+    /**
+     * @param string $message for a hook that WordPress did not deprecate
+     */
+    private static function reportDeprecated(StatementsSource $statements_source, string $hook_name, CodeLocation $code_location, string $message): void
+    {
+        $replacement = DeprecatedCoreHooks::getReplacement($hook_name);
+        if ($replacement !== null) {
+            $code = $statements_source->getCodebase()->getFileContents($statements_source->getFilePath());
+            if (DeprecatedCoreHooks::isUsedOnPurpose($hook_name, $code)) {
+                return;
+            }
+
+            $message = 'Hook "' . $hook_name . '" is deprecated, use "' . $replacement . '"';
+        }
+
+        self::report($statements_source, new DeprecatedHook($message, $code_location));
     }
 
     private static function report(StatementsSource $statements_source, PluginIssue $issue): void

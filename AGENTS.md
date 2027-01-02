@@ -87,7 +87,36 @@ support for old WordPress versions makes the code complex, only recent ones matt
 - The title is a Conventional Commits header, as release notes are built from the titles:
   `fix(hooks): accept callbacks without parameters`. Imperative, lowercase, no issue number, no final period. Say what
   changes for plugin users.
-- Body: the symptom as a short WordPress example with the reported issue, the cause in a sentence, the new behavior,
-  known limits, `Fixes #123`. No test plan, no process history.
 - `docs/` is also a site, built by Jekyll. A link to a file outside of it must be a full URL, and `{{` breaks the page.
 - Change the README only for user-visible behavior, without dashes as punctuation.
+
+### Description
+
+As short as possible: one sentence with what is wrong, as a user sees it, then the code before and after.
+
+````markdown
+Psalm reports a filter callback that returns `false` to cancel a redirect.
+
+**Before**
+```php
+add_filter( 'redirect_canonical', '__return_false' ); // InvalidScalarArgument
+```
+
+**After**
+```php
+add_filter( 'redirect_canonical', '__return_false' ); // no issue
+```
+
+Other filters, such as `the_title`, still report `false`.
+
+Fixes #123
+````
+
+- The example is code of a test in the PR that fails on `master`.
+- Show what a user with the `psalm.xml` of `psalm --init . --error-level=4` gets. The tests differ: error level 1 and `reportAllUnknownHooks`.
+- "After" has only the lines whose result changes.
+- Several bugs: a `###` heading with its own example for each.
+- No PHP to show (docs, config, CI, refactoring): one or two sentences.
+- After the example, one line for each limit or side effect that a user has to know.
+- `Refs #123` instead of `Fixes #123` if a part of the issue stays open.
+- Nothing else: no implementation, motivation, numbers, test plan or process history.
