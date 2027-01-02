@@ -59,12 +59,14 @@ final class HookRegistryTest extends TestCase
                 HookRegistry::register($name, $kind, [ Type::parseString($type), Type::getBool() ], $kind === HookKind::Filter);
             }
 
-            self::assertSame([ 'int', 'bool' ], $types('acme_{$slot}', HookKind::Action));
-            self::assertSame([ 'string', 'bool' ], $types('acme_{$area}', HookKind::Filter));
+            foreach ([ 'acme_{$slot}', 'acme_{$this->panel->slot}' ] as $name) {
+                self::assertSame([ 'int', 'bool' ], $types($name, HookKind::Action));
+            }
             foreach ([ 'acme_{$area}', 'acme_{$location}', 'acme_sidebar' ] as $name) {
                 self::assertSame([ 'mixed', 'bool' ], $types($name, HookKind::Action));
             }
-            foreach ([ 'acme_{$slot}', 'acme_{$location}', 'acme_sidebar' ] as $name) {
+            self::assertSame([ 'string', 'bool' ], $types('acme_{$area}', HookKind::Filter));
+            foreach ([ 'acme_{$slot}', 'acme_{$this->panel->slot}', 'acme_{$location}', 'acme_sidebar' ] as $name) {
                 self::assertSame([ 'mixed', 'bool' ], $types($name, HookKind::Filter));
                 self::assertFalse(HookRegistry::find($name, HookKind::Filter)?->isDeprecated);
             }

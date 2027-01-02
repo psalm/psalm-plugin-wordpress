@@ -68,9 +68,12 @@ add_filter( 'manage_genre_custom_column', function ( $output, $column, $term_id 
 }, 10, 3 );
 
 // the core has rest_insert_{$this->post_type} and rest_insert_{$this->taxonomy}
-function listen_rest( string $post_type, string $taxonomy ): void {
-	add_action( "rest_insert_{$post_type}", function ( \WP_Post $post ): void {} );
-	add_action( "rest_insert_{$taxonomy}", function ( \WP_Term $term ): void {} );
+function listen_rest( string $post_type, string $taxonomy, string $name ): void {
+	add_action( "rest_insert_{$post_type}", function ( $post ): void { echo $post->ID; } );
+	add_action( "rest_insert_{$taxonomy}", function ( $term ): void { echo $term->term_id; } );
+	add_action( "rest_insert_{$taxonomy}", function ( \WP_Post $post ): void {} ); // error: InvalidArgument "expects callable[impure](WP_Term)"
+	add_action( "rest_insert_{$name}", function ( \WP_Post $post ): void {} );
+	add_action( "rest_insert_{$name}", function ( \WP_Term $term ): void {} );
 }
 add_action( 'rest_insert_genre', function ( \WP_Term $term ): void {} );
 add_action( 'rest_insert_post', function ( \WP_Term $term ): void {} ); // error: InvalidArgument "expects callable[impure](WP_Post)"

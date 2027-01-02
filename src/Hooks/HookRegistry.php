@@ -382,7 +382,11 @@ final class HookRegistry
         // the hook name has a variable, so we first check it against hooks that use a variable too only, to see if we get a match here already.
         $spellings = self::$patterns['names'][HookName::replaceVariables($hook_name, self::VARIABLE)] ?? [];
         if ($spellings !== []) {
-            return self::findCommon($spellings, $kind);
+            // "rest_insert_{$taxonomy}" means "rest_insert_{$this->taxonomy}" rather than "rest_insert_{$this->post_type}".
+            $shorten = static fn(string $name): string => (string) preg_replace('/\$(\w+->)+/', '$', $name);
+            $same = array_filter($spellings, static fn(string $spelling): bool => $shorten($spelling) === $shorten($hook_name));
+
+            return self::findCommon($same, $kind) ?? self::findCommon($spellings, $kind);
         }
 
         $is_possible = $is_other_kind = false;
@@ -411,7 +415,7 @@ final class HookRegistry
      * What is known about a name with several spellings. If they differ, each of them can be meant: a type is known then if
      * all of them that pass the argument agree.
      *
-     * @param list<string> $spellings
+     * @param array<string> $spellings
      * @return ?Hook null if none of them is of this kind
      */
     private static function findCommon(array $spellings, HookKind $kind): ?Hook
