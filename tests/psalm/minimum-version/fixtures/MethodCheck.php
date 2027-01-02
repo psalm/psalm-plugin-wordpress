@@ -8,3 +8,7 @@ function check(\WP_Error $error): bool
 
     return method_exists($error, 'has_errors') ? $error->has_errors() : $error->get_error_codes() !== []; // error: RedundantCondition
 }
+
+if (is_callable('WP_Post_Type::reset_default_labels')) {
+    \WP_Post_Type::reset_default_labels();
+}

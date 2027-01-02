@@ -184,7 +184,7 @@ final class PsalmProcessTest extends TestCase
             \wp_get_wp_version(); // since 6.7, the library declares it
             EOD);
         $this->write("src/{$checks}_loader.php", "<?php\nif ( function_exists( 'wp_fast_hash' ) ) {\n    require_once __DIR__ . '/{$calls}_calls.php';\n}\n");
-        $this->write("src/{$checks}_polyfill.php", "<?php\nnamespace Shop;\n\nfunction wp_get_block_style_variation_name_from_class( string \$class ): string {\n    return \$class;\n}\n");
+        $this->write("src/{$checks}_polyfill.php", "<?php namespace Shop; function wp_get_block_style_variation_name_from_class( string \$class ): string { return \$class; }\n");
         $this->write("src/{$checks}_hooks.php", "<?php\nadd_action( 'wp_abilities_api_init', 'Shop\\register_abilities' );\n");
         $this->write('vendor/library.php', "<?php\nfunction wp_get_wp_version(): string {\n    return '';\n}\n");
 
@@ -204,14 +204,26 @@ final class PsalmProcessTest extends TestCase
     }
 
     #[Test]
+    public function main_file_outside_of_the_project_files_can_check_the_version(): void
+    {
+        $this->write('shop.php', "<?php\n/*\nPlugin Name: Shop\nRequires at least: 5.5\n*/\nif ( function_exists( 'get_block_wrapper_attributes' ) ) {\n    require __DIR__ . '/src/price.php';\n}\n");
+        $this->write('src/price.php', "<?php\nwp_is_json_media_type( 'application/json' ); // since 5.6, as the function that shop.php checks\nget_block_bindings_source( 'shop/price' );\n");
+
+        self::assertSame(
+            ['price.php: RequiresNewerWordPress: The function get_block_bindings_source() needs WordPress 6.5, but the minimum version in shop.php is 5.5'],
+            $this->runPsalm(1),
+        );
+    }
+
+    #[Test]
     public function newer_functions_need_a_minimum_version_and_the_default_stubs(): void
     {
-        $this->write('custom_stubs.php', "<?php\nfunction get_block_bindings_source(string \$source_name): void {}\n");
+        $this->write('vendor/custom_stubs.php', "<?php\nfunction get_block_bindings_source(string \$source_name): void {}\n");
         $this->write('src/price.php', "<?php\nget_block_bindings_source( 'shop/price' );\n");
         self::assertSame([], $this->runPsalm(1));
 
         $this->write('shop.php', "<?php\n/*\nPlugin Name: Shop\nRequires at least: 6.3\n*/\n");
-        self::assertSame([], $this->runPsalm(1, stubFile: $this->dir . '/custom_stubs.php', pluginConfig: '<useDefaultStubs value="false" />'));
+        self::assertSame([], $this->runPsalm(1, stubFile: $this->dir . '/vendor/custom_stubs.php', pluginConfig: '<useDefaultStubs value="false" />'));
         // the hook is a sign for its version also without the hooks of WordPress
         $this->write('src/abilities.php', "<?php\nadd_action( 'wp_abilities_api_init', function (): void {\n    wp_has_ability( 'shop/price' );\n} );\n");
         self::assertSame(

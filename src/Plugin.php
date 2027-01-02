@@ -88,13 +88,13 @@ final class Plugin implements PluginEntryPointInterface, PluginInitConfigInterfa
             // a type of psalm.xml stays sure. "+=", as the plugin can be there twice and the second entry adds nothing
             GlobalTypeHandler::$globals += array_diff_key(Stubs::GLOBALS, $psalm_config->globals);
             $psalm_config->globals += Stubs::GLOBALS;
+            RequiresNewerWordPressHandler::$minimum = $options->minimumWordPressVersion ?? MinimumVersion::find($psalm_config->base_dir);
         }
 
         HookRegistry::reset();
         DeprecatedCoreHooks::reset();
         HookCallHandler::$reportAllUnknownHooks = $options->reportAllUnknownHooks;
         HookCallHandler::$requireAllParams = $options->requireAllParams;
-        RequiresNewerWordPressHandler::$minimum = $options->minimumWordPressVersion ?? MinimumVersion::find(Config::getInstance()->base_dir);
         if ($options->useDefaultHooks) {
             // first: the types of an older wp-hooks/wordpress-core that still has some of them win
             DeprecatedCoreHooks::load();

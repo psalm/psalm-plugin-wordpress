@@ -14,8 +14,9 @@ wp_unique_id('price'); // since 5.0.3: patch versions do not count
 
 /*
  * function get_block_bindings_source() in a comment is no sign that the project knows the version, and neither is a
- * comparison with the version of PHP
+ * comparison with the version of PHP, or a number that is not compared
  */
-if (version_compare(PHP_VERSION, '6.5', '>=')) {
+if (version_compare(PHP_VERSION, '6.5', '>=') || phpversion() >= 6.5) {
+    echo json_encode(['opacity' => 6.5]);
     get_block_bindings_source('shop/price'); // error: RequiresNewerWordPress
 }

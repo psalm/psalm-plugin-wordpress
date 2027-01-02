@@ -20,7 +20,15 @@ If you don't need the older versions, raise `Requires at least` to `6.5`. Otherw
 echo esc_html( function_exists( 'wp_get_wp_version' ) ? wp_get_wp_version() : get_bloginfo( 'version' ) );
 ```
 
-For a method, use `method_exists()`.
+For a method, compare the version:
+
+```php
+if ( version_compare( get_bloginfo( 'version' ), '6.4', '>=' ) ) {
+    wp_get_theme()->delete_pattern_cache();
+}
+```
+
+`method_exists()` silences the issue too, but Psalm reports it as `RedundantCondition` if it knows the class.
 
 ## Where the minimum version comes from
 
@@ -28,12 +36,16 @@ Psalm reads `Requires at least` in the directory of `psalm.xml`: from the main p
 
 ## When Psalm reports nothing
 
-The check can be far from the call, such as in the file that loads this one. So these signs are enough, wherever they are in your project:
+The check can be far from the call, such as in the file that loads this one. So Psalm reports no function or method of WordPress 6.5 if your project has one of these signs anywhere:
 
-* A function, class or hook of WordPress 6.5 in quotes, a class of 6.5 before `::class`, or a comparison with version 6.5: no function or method of 6.5 is reported. In the same file, nothing older than 6.5 is reported either.
-* Your project or a library declares the function itself.
+* the version in quotes, such as `'6.5'` or `'6.5.2'`, or after `<`, `<=`, `>` or `>=`, unless it is compared with `PHP_VERSION` or `phpversion()`
+* the name of a function, class or hook of 6.5 in quotes
+* a class of 6.5 before `::class` or after `instanceof`
+* your own declaration of a function of 6.5
 
-A method is also not reported if its name is in quotes in the same file.
+Your project here also includes the PHP files next to `psalm.xml`, even if `projectFiles` doesn't have them. In the file that has the sign, nothing older than 6.5 is reported either.
+
+A function that a library declares is not reported, and neither is a method whose name is in quotes in the same file, such as `'has_errors'` or `'WP_Error::has_errors'`.
 
 There are [several ways to silence an issue](index.md#silence-an-issue).
 

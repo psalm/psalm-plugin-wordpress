@@ -46,19 +46,19 @@ final readonly class MinimumVersion
     }
 
     /**
-     * Like get_file_data() of WordPress.
+     * Like get_file_data() of WordPress. Null also if the header is empty or the file cannot be read.
      */
     private static function getHeader(string $file, string $name): ?string
     {
-        $text = is_file($file) ? str_replace("\r", "\n", (string) file_get_contents($file, length: 8192)) : '';
+        $text = is_file($file) && is_readable($file) ? str_replace("\r", "\n", (string) file_get_contents($file, length: 8192)) : '';
 
-        return preg_match('~^(?:[ \t]*<\?php)?[ \t/*#@]*' . $name . ':(.*)$~mi', $text, $match) === 1 ? $match[1] : null;
+        return preg_match('~^(?:[ \t]*<\?php)?[ \t/*#@]*' . $name . ':[ \t/*]*([^\s/*].*)$~mi', $text, $match) === 1 ? $match[1] : null;
     }
 
     /**
      * @return list<string>
      */
-    private static function glob(string $pattern): array
+    public static function glob(string $pattern): array
     {
         $files = glob($pattern);
 

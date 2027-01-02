@@ -41,14 +41,16 @@ final class RequiresNewerWordPressHandler implements AfterCodebasePopulatedInter
         REGEXP;
 
     /**
-     * A name in quotes or before "::class", a declared function (not a method or a comment), and a version in the same
-     * statement as version_compare() or a name such as $wp_version, unless it is compared with the version of PHP.
+     * A name in quotes, a version in quotes or after "<" or ">" (but not the one of PHP), a class before "::class" or
+     * after "instanceof", and a declared function (not a method or a comment).
      */
     private const SIGNS = <<<'REGEXP'
-        ~['"]\\*([\w/-]+)['"]
-        |(\w+)::class\b
-        |^[ \t]*function\s+&?(\w+)
-        |(?:version_compare|(?:wp|wordpress)_?version\w*)\b(?!\s*\(\s*\\?php_?version)(?=[^;{]{0,500}?['"](\d+\.\d))~xim
+        ~(?|php_?version\b[\s(),<>=!]*+['"]?\d\.\d
+        |['"]\\*([\w/-]+)['"]
+        |(?:['"]|(?<!=)[<>]=?\s*)(\d\.\d)\b
+        |\b(\w++)\s*+::\s*class\b
+        |\binstanceof\s+\\?(\w+)
+        |(?:^|<\?php|[;{}])[ \t]*+function\s+&?(\w+))~xim
         REGEXP;
 
     public static ?MinimumVersion $minimum = null;
@@ -72,14 +74,13 @@ final class RequiresNewerWordPressHandler implements AfterCodebasePopulatedInter
         $stubs = $codebase->getFileContents(PackageDirectory::get('php-stubs/wordpress-stubs') . '/wordpress-stubs.php');
         [ $functions, $classes, $methods ] = self::findNewer($stubs, self::$minimum->version);
 
-        // only blocks use it, and WordPress before 6.1 does not load the render.php of a block
-        unset($functions['get_block_wrapper_attributes']);
-
         $hooks = PackageDirectory::get('wp-hooks/wordpress-core') . '/hooks';
         $signs = self::collectSigns($codebase, $functions + $classes + array_change_key_case(
             HookFile::getVersions($hooks . '/actions.json') + HookFile::getVersions($hooks . '/filters.json'),
         ));
         self::$versions = array_diff($functions + $methods, $signs);
+        // only blocks use it, and WordPress before 6.1 does not load the render.php of a block
+        unset(self::$versions['get_block_wrapper_attributes']);
     }
 
     #[\Override]
@@ -103,8 +104,8 @@ final class RequiresNewerWordPressHandler implements AfterCodebasePopulatedInter
             return;
         }
 
-        // such as method_exists( $error, 'has_errors' )
-        $quoted_name = '/[\'"]' . explode('::', $method_id)[1] . '[\'"]/i';
+        // such as method_exists( $error, 'has_errors' ) or is_callable( 'WP_Error::has_errors' )
+        $quoted_name = '/[\'":]' . explode('::', $method_id)[1] . '[\'"]/i';
         if (preg_match($quoted_name, $event->getCodebase()->getFileContents($source->getFilePath())) !== 1) {
             self::report('method ' . $method_id, $version, $event->getExpr(), $source);
         }
@@ -151,8 +152,10 @@ final class RequiresNewerWordPressHandler implements AfterCodebasePopulatedInter
             if ($method_indent !== '') {
                 if (! $is_newer) {
                     $older_methods[$name] = true;
-                } elseif ($is_class_older) { // an object of a newer class proves the version
+                } elseif ($is_class_older) {
                     $methods[$name]["$class::$name"] = $version;
+                } else { // an object of a newer class proves the version. Without one of its own, it has the one of its methods
+                    $classes[$class] ??= $version;
                 }
             } elseif ($kind !== 'function') {
                 $class = $name;
@@ -178,17 +181,19 @@ final class RequiresNewerWordPressHandler implements AfterCodebasePopulatedInter
      */
     private static function collectSigns(Codebase $codebase, array $versions): array
     {
+        $versions += array_combine($versions, $versions);
         $signs = [];
-        foreach (HookCollector::getFiles($codebase) as $file_path) {
+        // the main file can be outside of the projectFiles of psalm.xml
+        foreach ([ ...HookCollector::getFiles($codebase), ...MinimumVersion::glob($codebase->config->base_dir . '/*.php') ] as $file_path) {
             try {
-                preg_match_all(self::SIGNS, $codebase->getFileContents($file_path), $matches, PREG_SET_ORDER);
+                preg_match_all(self::SIGNS, $codebase->getFileContents($file_path), $matches);
             } catch (\Exception) {
                 continue; // the file is gone
             }
 
             $newest = '0';
-            foreach ($matches as $match) {
-                $version = $match[4] ?? $versions[strtolower($match[3] ?? $match[2] ?? $match[1])] ?? null;
+            foreach ($matches[1] as $name) {
+                $version = $versions[strtolower($name)] ?? null;
                 if ($version !== null) {
                     $signs[$version] = $version;
                     $newest = version_compare($version, $newest, '>') ? $version : $newest;
