@@ -14,29 +14,29 @@ final class Guard
     public function run(): void {}
 }
 
-add_action('wp_ajax_nonce_plain', static function (): void { \wp_cache_flush(); wp_delete_post(absint($_POST['id'])); }); // error: MissingNonceCheck
+add_action('wp_ajax_nonce_plain', static function (): void { \wp_cache_flush(); update_option('nonce_shop', $_POST['id']); }); // error: MissingNonceCheck
 
-add_action('wp_ajax_nonce_checked', static function (): void { check_ajax_referer('nonce_shop'); wp_delete_post(absint($_POST['id'])); });
-add_action('wp_ajax_nonce_function', static function (): void { verify(); wp_delete_post(absint($_POST['id'])); });
-add_action('wp_ajax_nonce_namespaced', static function (): void { wp_cache_flush(); wp_delete_post(absint($_POST['id'])); });
-add_action('wp_ajax_nonce_constructor', static function (): void { new Guard(); wp_delete_post(absint($_POST['id'])); });
-add_action('wp_ajax_nonce_static_call', static function (): void { Guard::check(); wp_delete_post(absint($_POST['id'])); });
-add_action('wp_ajax_nonce_unknown', static function (): void { missing_check(); wp_delete_post(absint($_POST['id'])); }); // error: UndefinedFunction
-add_action('wp_ajax_nonce_action', static function (): void { do_action('nonce_before_delete'); wp_delete_post(absint($_POST['id'])); });
-add_action('wp_ajax_nonce_include', static function (): void { require_once ABSPATH . 'wp-admin/includes/post.php'; wp_delete_post(absint($_POST['id'])); });
+add_action('wp_ajax_nonce_checked', static function (): void { check_ajax_referer('nonce_shop'); update_option('nonce_shop', $_POST['id']); });
+add_action('wp_ajax_nonce_function', static function (): void { verify(); update_option('nonce_shop', $_POST['id']); });
+add_action('wp_ajax_nonce_namespaced', static function (): void { wp_cache_flush(); update_option('nonce_shop', $_POST['id']); });
+add_action('wp_ajax_nonce_constructor', static function (): void { new Guard(); update_option('nonce_shop', $_POST['id']); });
+add_action('wp_ajax_nonce_static_call', static function (): void { Guard::check(); update_option('nonce_shop', $_POST['id']); });
+add_action('wp_ajax_nonce_unknown', static function (): void { missing_check(); update_option('nonce_shop', $_POST['id']); }); // error: UndefinedFunction
+add_action('wp_ajax_nonce_action', static function (): void { do_action('nonce_before_delete'); update_option('nonce_shop', $_POST['id']); });
+add_action('wp_ajax_nonce_include', static function (): void { require_once ABSPATH . 'wp-admin/includes/post.php'; update_option('nonce_shop', $_POST['id']); });
 
 function subscribe(Guard $guard, string $name): void
 {
-    add_action('wp_ajax_nonce_method', static function () use ($guard): void { $guard->run(); wp_delete_post(absint($_POST['id'])); });
-    add_action("wp_ajax_nonce_{$name}", static function (): void { wp_delete_post(absint($_POST['id'])); });
+    add_action('wp_ajax_nonce_method', static function () use ($guard): void { $guard->run(); update_option('nonce_shop', $_POST['id']); });
+    add_action("wp_ajax_nonce_{$name}", static function (): void { update_option('nonce_shop', $_POST['id']); });
 }
 
 // the other callback can check. Twice the same callback is one.
 add_action('wp_ajax_nonce_second', '__return_null', 5);
-add_action('wp_ajax_nonce_second', static function (): void { wp_delete_post(absint($_POST['id'])); });
+add_action('wp_ajax_nonce_second', static function (): void { update_option('nonce_shop', $_POST['id']); });
 add_action('wp_ajax_nonce_twice', __NAMESPACE__ . '\delete_twice');
 add_action('wp_ajax_nonce_twice', __NAMESPACE__ . '\delete_twice', 20);
-function delete_twice(): void { wp_delete_post(absint($_POST['id'])); } // error: MissingNonceCheck
+function delete_twice(): void { update_option('nonce_shop', $_POST['id']); } // error: MissingNonceCheck
 
 // public on purpose
 add_action('wp_ajax_nopriv_nonce_vote', '__return_null');
@@ -51,7 +51,7 @@ add_action('wp_ajax_nonce_seen', static function (): void { update_option('nonce
 add_action('wp_ajax_nonce_color', static function (): void { update_user_meta(get_current_user_id(), 'nonce_color', wp_unslash($_POST['color'])); }); // error: MissingNonceCheck
 
 // WordPress checks the requests of its own hooks
-add_action('wp_ajax_query-themes', static function (): void { wp_delete_post(absint($_POST['id'])); });
+add_action('wp_ajax_query-themes', static function (): void { update_option('nonce_shop', $_POST['id']); });
 
 // no action, so no request: WordPress has this filter
 add_filter('admin_post_thumbnail_html', static function (string $html): string { update_option('nonce_thumbnail', $html); return $html; });
@@ -60,9 +60,9 @@ add_action('wp_ajax_nonce_select', static function (): void { global $wpdb; $wpd
 add_action('wp_ajax_nonce_delete', static function (): void { global $wpdb; $wpdb->query("DELETE FROM {$wpdb->posts}"); }); // error: MissingNonceCheck
 
 /** @psalm-suppress MissingNonceCheck */
-function delete_suppressed(): void { wp_delete_post(absint($_POST['id'])); }
+function delete_suppressed(): void { update_option('nonce_shop', $_POST['id']); }
 
 add_action('wp_ajax_nonce_suppressed', __NAMESPACE__ . '\delete_suppressed');
 
 /** @psalm-suppress MissingNonceCheck */
-add_action('wp_ajax_nonce_suppressed_closure', static function (): void { wp_delete_post(absint($_POST['id'])); });
+add_action('wp_ajax_nonce_suppressed_closure', static function (): void { update_option('nonce_shop', $_POST['id']); });
