@@ -389,31 +389,37 @@ final class HookRegistry
             return self::findCommon($spellings, $kind, self::findCommon($likely, $kind));
         }
 
-        $is_possible = $is_other_kind = false;
+        $hook = null;
+        $is_possible = false;
+        $sure_spellings = [];
+        $specificity = null;
         foreach (self::$patterns['regexps'] as $pattern => [ $sure_match, $possible_match ]) {
+            // the most specific pattern of this kind is meant, or another one that is equally specific.
+            if ($hook !== null && self::getSpecificity($pattern) !== $specificity) {
+                break;
+            }
             if (preg_match($possible_match, $hook_name) !== 1) {
                 continue;
             }
 
-            $is_sure = preg_match($sure_match, $hook_name) === 1;
-            $hook = self::findCommon(self::$patterns['names'][$pattern], $kind);
-            if ($hook === null) {
-                $is_other_kind = $is_other_kind || $is_sure;
-            } elseif ($is_sure) {
-                // add_filter( 'manage_book_posts_custom_column' ) is meant for the action with the longer pattern.
-                return $is_other_kind ? new Hook($kind, isAmbiguous: true) : $hook;
+            $spellings = self::$patterns['names'][$pattern];
+            if (preg_match($sure_match, $hook_name) === 1) {
+                // the other kind counts too: add_filter( 'manage_book_posts_custom_column' ) is meant for a longer action.
+                array_push($sure_spellings, ...$spellings);
+                $hook = self::findCommon($sure_spellings, $kind);
+                $specificity = self::getSpecificity($pattern);
             } else {
-                $is_possible = true;
+                $is_possible = $is_possible || self::findCommon($spellings, $kind) !== null;
             }
         }
 
         // e.g. a class name or an empty string: it can be this hook, or an unrelated one.
-        return $is_possible ? new Hook($kind) : null;
+        return $hook ?? ($is_possible ? new Hook($kind) : null);
     }
 
     /**
-     * What is known about a name with several spellings. If they differ, each of them can be meant: the types are only for
-     * closures then, those of the likely hook or the ones on which all that pass the argument agree.
+     * What is known about a name that fits all these spellings. If they differ, each of them can be meant: the types are
+     * only for closures then, those of the likely hook or the ones on which all that pass the argument agree.
      *
      * @param array<string> $spellings
      * @return ?Hook null if none of them is of this kind
@@ -441,6 +447,11 @@ final class HookRegistry
 
         $types = [];
         foreach ($likely === null ? $hooks : [ $likely ] as $hook) {
+            // e.g. {$old_status}_to_{$new_status}: the types of the others can be wrong for it.
+            if ($hook->types === [] && $hook->minimumInvokeArgs === null) {
+                return new Hook($kind, isAmbiguous: true);
+            }
+
             $types += $hook->types;
             foreach ($hook->types as $i => $type) {
                 if ((string) $types[$i] !== (string) $type) {
@@ -465,7 +476,7 @@ final class HookRegistry
         }
 
         // sort descending from longest to shortest, to avoid shorter dynamic hooks accidentally matching.
-        uasort($patterns, static fn(string $a, string $b): int => strlen($b) <=> strlen($a));
+        uasort($patterns, static fn(string $a, string $b): int => self::getSpecificity($b) <=> self::getSpecificity($a));
 
         $names = $regexps = [];
         foreach ($patterns as $hook_name => $pattern) {
@@ -486,6 +497,14 @@ final class HookRegistry
         }
 
         return [ 'names' => $names, 'regexps' => $regexps ];
+    }
+
+    /**
+     * @return array{int, int} the length, then fewer variables: pre_option_{$option} comes before pre_{$taxonomy}_{$field}
+     */
+    private static function getSpecificity(string $pattern): array
+    {
+        return [ strlen($pattern), -substr_count($pattern, self::VARIABLE) ];
     }
 
     /**
