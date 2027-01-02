@@ -17,9 +17,12 @@ function last_list( string $element ): mixed {
 	return apply_filters( "one_length_two_filters_{$element}_attributes", [] );
 }
 
-/** @param list<mixed> $args */
-function last_unknown( string $element, array $args ): void {
-	do_action_ref_array( "one_length_unknown_args_{$element}_attributes", $args );
+function last_args( string $element ): void {
+	/**
+	 * @param int   $id
+	 * @param array $attributes
+	 */
+	do_action( "one_length_two_actions_{$element}_attributes", 1, [] );
 }
 
 function last_label( string $element ): mixed {

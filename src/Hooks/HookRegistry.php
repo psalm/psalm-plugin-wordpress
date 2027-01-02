@@ -392,10 +392,10 @@ final class HookRegistry
         $hook = null;
         $is_possible = false;
         $sure_spellings = [];
-        $specificity = null;
+        $length = 0;
         foreach (self::$patterns['regexps'] as $pattern => [ $sure_match, $possible_match ]) {
-            // the most specific pattern of this kind is meant, or another one that is equally specific.
-            if ($hook !== null && self::getSpecificity($pattern) !== $specificity) {
+            // the longest pattern of this kind is meant, or another one of the same length.
+            if ($hook !== null && strlen($pattern) < $length) {
                 break;
             }
             if (preg_match($possible_match, $hook_name) !== 1) {
@@ -404,10 +404,12 @@ final class HookRegistry
 
             $spellings = self::$patterns['names'][$pattern];
             if (preg_match($sure_match, $hook_name) === 1) {
+                // the types of one pattern say nothing about another one.
+                $likely = $sure_spellings === [] ? null : new Hook($kind);
                 // the other kind counts too: add_filter( 'manage_book_posts_custom_column' ) is meant for a longer action.
                 array_push($sure_spellings, ...$spellings);
-                $hook = self::findCommon($sure_spellings, $kind);
-                $specificity = self::getSpecificity($pattern);
+                $hook = self::findCommon($sure_spellings, $kind, $likely);
+                $length = strlen($pattern);
             } else {
                 $is_possible = $is_possible || self::findCommon($spellings, $kind) !== null;
             }
@@ -447,11 +449,6 @@ final class HookRegistry
 
         $types = [];
         foreach ($likely === null ? $hooks : [ $likely ] as $hook) {
-            // e.g. {$old_status}_to_{$new_status}: the types of the others can be wrong for it.
-            if ($hook->types === [] && $hook->minimumInvokeArgs === null) {
-                return new Hook($kind, isAmbiguous: true);
-            }
-
             $types += $hook->types;
             foreach ($hook->types as $i => $type) {
                 if ((string) $types[$i] !== (string) $type) {
@@ -476,7 +473,7 @@ final class HookRegistry
         }
 
         // sort descending from longest to shortest, to avoid shorter dynamic hooks accidentally matching.
-        uasort($patterns, static fn(string $a, string $b): int => self::getSpecificity($b) <=> self::getSpecificity($a));
+        uasort($patterns, static fn(string $a, string $b): int => strlen($b) <=> strlen($a));
 
         $names = $regexps = [];
         foreach ($patterns as $hook_name => $pattern) {
@@ -497,14 +494,6 @@ final class HookRegistry
         }
 
         return [ 'names' => $names, 'regexps' => $regexps ];
-    }
-
-    /**
-     * @return array{int, int} the length, then fewer variables: pre_option_{$option} comes before pre_{$taxonomy}_{$field}
-     */
-    private static function getSpecificity(string $pattern): array
-    {
-        return [ strlen($pattern), -substr_count($pattern, self::VARIABLE) ];
     }
 
     /**
