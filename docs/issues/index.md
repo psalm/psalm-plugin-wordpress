@@ -10,6 +10,7 @@ These issues come from this plugin. Psalm reports them at every error level, exc
 | [`HookNotFound`](HookNotFound.md) | The name of the hook has a typo, or `did_action()` or `did_filter()` uses a hook of the other kind. |
 | [`LegacyArguments`](LegacyArguments.md) | A string instead of an array of arguments, or `get_terms()` with the taxonomy first. |
 | [`MissingPermissionCallback`](MissingPermissionCallback.md) | Everybody can call the REST route. |
+| [`PlaceholderMismatch`](PlaceholderMismatch.md) | The number of values does not fit the placeholders of `$wpdb->prepare()`, so WordPress does not run the query. |
 | [`PrivateWordPressFunction`](PrivateWordPressFunction.md) | Only WordPress itself should call the function. |
 
 All others are [issues of Psalm itself](#common-issues-of-psalm).
