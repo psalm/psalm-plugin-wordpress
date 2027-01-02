@@ -16,6 +16,13 @@ do_action( 'other_rules_reversed' ); // error: HookNameCollision "is also a filt
 add_filter( 'other_rules_reversed', '__return_zero' );
 add_action( 'other_rules_reversed', function (): void {} ); // error: DeprecatedHook "Hook "other_rules_reversed" is deprecated"
 
+// the second hook of its name too, with the tag on one of two calls
+apply_filters( 'other_rules_second_partly', 1 ); // error: HookNameCollision "is also an action"
+/** @deprecated 2.0 */
+do_action( 'other_rules_second_partly' ); // error: HookNameCollision "is also a filter"
+do_action( 'other_rules_second_partly' ); // error: HookNameCollision "is also a filter"
+add_action( 'other_rules_second_partly', function (): void {} );
+
 // the name of the variable does not matter
 function change( string $status, string $event ): void {
 	/** @deprecated 2.0 */
