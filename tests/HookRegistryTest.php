@@ -49,6 +49,23 @@ final class HookRegistryTest extends TestCase
     }
 
     #[Test]
+    public function every_spelling_of_a_pattern_has_the_types_of_the_asked_kind(): void
+    {
+        $declarations = [ [ 'acme_{$slot}', HookKind::Action, 'int' ], [ 'acme_{$area}', HookKind::Filter, 'string' ] ];
+        foreach ([ $declarations, array_reverse($declarations) ] as $order) {
+            HookRegistry::reset();
+            foreach ($order as [ $name, $kind, $type ]) {
+                HookRegistry::register($name, $kind, [ Type::parseString($type) ], false);
+            }
+
+            foreach ([ 'acme_{$slot}', 'acme_{$area}', 'acme_{$location}' ] as $name) {
+                self::assertSame('int', (string) (HookRegistry::find($name, HookKind::Action)->types[0] ?? null));
+                self::assertSame('string', (string) (HookRegistry::find($name, HookKind::Filter)->types[0] ?? null));
+            }
+        }
+    }
+
+    #[Test]
     public function a_deprecation_by_the_project_is_for_all_spellings_of_a_pattern(): void
     {
         HookRegistry::addDeprecatedByProject('acme_{$status}');

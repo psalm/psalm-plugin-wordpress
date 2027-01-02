@@ -44,10 +44,10 @@ final class HookRegistry
     private static array $explicitlyDeprecated = [];
 
     /**
-     * The patterns among the names of the hooks: `names` finds one by its spelling with VARIABLE, `regexps` has the one of
-     * a sure and the one of a possible match. Null if a pattern was added since the last lookup.
+     * The patterns among the names of the hooks: `names` finds them by their spelling with VARIABLE, `regexps` has the one
+     * of a sure and the one of a possible match. Null if a pattern was added since the last lookup.
      *
-     * @var ?array{names: array<string, string>, regexps: array<string, array{non-empty-string, non-empty-string}>}
+     * @var ?array{names: array<string, list<string>>, regexps: array<string, array{non-empty-string, non-empty-string}>}
      */
     private static ?array $patterns = null;
 
@@ -73,7 +73,11 @@ final class HookRegistry
      */
     public static function find(string $hook_name, HookKind $kind): ?Hook
     {
-        return self::findExact($hook_name, $kind) ?? self::findPattern($hook_name, $kind);
+        $hook = self::findExact($hook_name, $kind);
+        // "panel_{$slot}" can be the action, and "panel_{$area}" the filter.
+        $is_other_spelling = $hook?->kind !== null && $hook->kind !== $kind && str_contains($hook_name, '{$');
+
+        return $hook === null || $is_other_spelling ? self::findPattern($hook_name, $kind) ?? $hook : $hook;
     }
 
     private static function findExact(string $hook_name, HookKind $kind): ?Hook
@@ -103,6 +107,10 @@ final class HookRegistry
 
     public static function addGuess(string $hook_name): void
     {
+        // without a literal part it would match every name.
+        if (trim(HookName::replaceVariables($hook_name, ''), '_') === '') {
+            return;
+        }
         if (str_contains($hook_name, '{$')) {
             self::$guessedPatterns[$hook_name] = self::getRegexp(HookName::replaceVariables($hook_name, self::VARIABLE), '.*');
         } else {
@@ -372,12 +380,17 @@ final class HookRegistry
         self::$patterns ??= self::getPatterns();
 
         // the hook name has a variable, so we first check it against hooks that use a variable too only, to see if we get a match here already.
-        $pattern = self::$patterns['names'][HookName::replaceVariables($hook_name, self::VARIABLE)] ?? null;
-        if ($pattern !== null) {
+        $spellings = self::$patterns['names'][HookName::replaceVariables($hook_name, self::VARIABLE)] ?? [];
+        foreach ($spellings as $pattern) {
             $hook = self::findExact($pattern, $kind);
+            if ($hook?->kind === $kind) {
+                return $hook;
+            }
+        }
 
-            // null: action used as filter, or the other way around.
-            return $hook?->kind === $kind ? $hook : null;
+        // action used as filter, or the other way around.
+        if ($spellings !== []) {
+            return null;
         }
 
         $is_possible = false;
@@ -400,7 +413,7 @@ final class HookRegistry
     }
 
     /**
-     * @return array{names: array<string, string>, regexps: array<string, array{non-empty-string, non-empty-string}>}
+     * @return array{names: array<string, list<string>>, regexps: array<string, array{non-empty-string, non-empty-string}>}
      */
     private static function getPatterns(): array
     {
@@ -416,7 +429,7 @@ final class HookRegistry
 
         $names = $regexps = [];
         foreach ($patterns as $hook_name => $pattern) {
-            $names[$pattern] ??= $hook_name;
+            $names[$pattern][] = $hook_name;
 
             // fully dynamic hooks like {$tag} cannot be used here, as they would match all hooks
             // same for {$tag}_{$hello}.

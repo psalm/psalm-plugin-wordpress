@@ -226,12 +226,6 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
             return null;
         }
 
-        // a filter "panel_{$area}" may be meant, not the action "panel_{$slot}". An exact name such as "panel_top" is known,
-        // whatever patterns match it.
-        if ($hook->kind === $other_kind && str_contains($hook_name, '{$') && HookRegistry::hasKind($hook_name, $kind)) {
-            return new Hook($kind);
-        }
-
         // a plugin asks has_action() or has_filter() whether somebody still uses the hook, to warn then. remove_action()
         // and remove_filter() take away the callback of somebody else, who chose the hook.
         if (! $is_invocation && $hook->isDeprecated && $code_location && preg_match('/^(has|remove)_/', $event->getFunctionId()) !== 1) {

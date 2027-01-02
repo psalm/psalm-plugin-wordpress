@@ -63,10 +63,10 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
 
     private ?PhpParser\Comment\Doc $last_doc = null;
 
-    /** @var array<string, PhpParser\Node\Expr> the last value assigned to a variable, in any scope, except a plain string */
+    /** @var array<string, list<PhpParser\Node\Expr>> the values assigned to a variable, in any scope */
     private array $values = [];
 
-    /** @var list<string> the strings of the file that can be the name of a hook. With "{$" they would be patterns. */
+    /** @var list<string> the strings of the file that can be the name of a hook */
     private array $strings = [];
 
     /** The name in the last call of HOOK_FUNCTIONS. Not in $strings: add_action( 'save_pots' ) must stay a typo. */
@@ -161,9 +161,9 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
             $this->last_doc = null;
         }
 
-        if ($node instanceof Assign && $node->var instanceof Variable && is_string($node->var->name) && ! $node->expr instanceof String_) {
-            $this->values[ $node->var->name ] = $node->expr;
-        } elseif ($node instanceof String_ && $node !== $this->passed_name && ! str_contains($node->value, '{$')) {
+        if ($node instanceof Assign && $node->var instanceof Variable && is_string($node->var->name)) {
+            $this->values[ $node->var->name ][] = $node->expr;
+        } elseif ($node instanceof String_ && $node !== $this->passed_name) {
             $this->strings[] = $node->value;
         }
 
@@ -171,7 +171,9 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
             return null;
         }
 
-        $function = (string) $node->name;
+        /** @var ?string $resolved null if it can be a function of the namespace or a global one */
+        $resolved = $node->name->getAttribute('resolvedName');
+        $function = strtolower($resolved ?? $node->name->toString());
         if (preg_match(self::HOOK_FUNCTIONS, $function) === 1) {
             $this->passed_name = CallArgument::find($node->args, 0, 'hook_name');
         }
@@ -193,10 +195,8 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
             // a wrong guess only silences reports, so each string of the file is one. The variable can also have a pattern
             // or a constant of another file.
             $this->has_unknown_name = true;
-            $value = $name instanceof Variable && is_string($name->name) ? $this->values[ $name->name ] ?? null : null;
-            $guess = $value === null ? null : $this->getHookName($value);
-            if ($guess !== null) {
-                HookRegistry::addGuess($guess);
+            foreach ($name instanceof Variable && is_string($name->name) ? $this->values[ $name->name ] ?? [] : [] as $value) {
+                HookRegistry::addGuess($this->getHookName($value) ?? '');
             }
 
             return null;

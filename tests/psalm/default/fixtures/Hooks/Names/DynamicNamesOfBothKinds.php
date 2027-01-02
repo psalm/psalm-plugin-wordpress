@@ -11,9 +11,13 @@ function panels( string $slot, string $area ): void {
 	do_action( "one_dynamic_{$slot}", 1 );
 }
 
-function listen( string $slot, string $area ): void {
+function listen( string $slot, string $area, string $location ): void {
 	add_filter( "both_dynamic_{$slot}", fn( string $html ): string => $html );
-	add_filter( "both_dynamic_{$slot}", fn( $html ): mixed => $html );
+	add_filter( "both_dynamic_{$slot}", fn( $html ): string => str_replace( 'a', 'b', $html ) );
+	add_filter( "both_dynamic_{$slot}", fn( array $html ): array => $html ); // error: InvalidArgument "expects callable[impure](string):string"
+	add_filter( "both_dynamic_{$location}", fn( string $html ): string => $html );
+	add_filter( "both_dynamic_{$location}", fn( array $html ): array => $html ); // error: InvalidArgument "expects callable[impure](string):string"
+	add_action( "both_dynamic_{$location}", function ( array $id ): void {} ); // error: InvalidArgument "expects callable[impure](int)"
 	// only an action can have this name
 	add_filter( "one_dynamic_{$slot}", function ( $id ): void { echo $id + 1; } );
 	add_filter( "one_dynamic_{$slot}", fn( array $id ): array => $id ); // error: InvalidArgument "expects callable[impure](int)"

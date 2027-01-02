@@ -3,6 +3,7 @@
 namespace Hooks\Order\UnreadNames;
 
 apply_filters( 'unread_names_pattern_paid', 'a' );
+apply_filters( 'unread_names_outer_paid', 'a' );
 apply_filters( 'unread_names_loop', 'a' );
 apply_filters( 'unread_names_property', 'a' );
 apply_filters( 'unread_names_method', 'a' );

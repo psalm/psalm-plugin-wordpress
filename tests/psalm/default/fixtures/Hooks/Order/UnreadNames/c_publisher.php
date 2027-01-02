@@ -9,6 +9,13 @@ final class Publisher {
 	public function publish( string $status, bool $flag ): void {
 		$hook = "unread_names_pattern_{$status}";
 		do_action( $hook, 1 );
+		$outer = "unread_names_outer_{$status}";
+		$inner = static function () use ( $status ): void {
+			$outer = "unread_names_inner_{$status}";
+			do_action( $outer, 1 );
+		};
+		$inner();
+		do_action( $outer, 1 );
 		do_action( $this->hook, 1 );
 		do_action( $this->name(), 1 );
 		do_action( $flag ? 'unread_names_branch' : 'unread_names_other', 1 );

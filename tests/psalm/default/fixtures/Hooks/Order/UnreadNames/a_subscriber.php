@@ -3,6 +3,7 @@
 namespace Hooks\Order\UnreadNames;
 
 did_action( 'unread_names_pattern_paid' );
+did_action( 'unread_names_outer_paid' );
 did_action( 'unread_names_loop' );
 did_action( 'unread_names_property' );
 did_action( 'unread_names_method' );
