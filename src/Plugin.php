@@ -21,6 +21,7 @@ use Psalm\WordPressPlugin\Handler\ParseArgsHandler;
 use Psalm\WordPressPlugin\Handler\ParseUrlHandler;
 use Psalm\WordPressPlugin\Handler\PolyfillHandler;
 use Psalm\WordPressPlugin\Handler\PrivateFunctionHandler;
+use Psalm\WordPressPlugin\Handler\RequiresNewerWordPressHandler;
 use Psalm\WordPressPlugin\Handler\RestRouteHandler;
 use Psalm\WordPressPlugin\Handler\ShortcodeTaintHandler;
 use Psalm\WordPressPlugin\Handler\StubDocblockHandler;
@@ -57,6 +58,7 @@ final class Plugin implements PluginEntryPointInterface, PluginInitConfigInterfa
         ParseArgsHandler::class,
         PolyfillHandler::class,
         PrivateFunctionHandler::class,
+        RequiresNewerWordPressHandler::class,
         ShortcodeTaintHandler::class,
         StubDocblockHandler::class,
         WpdbHandler::class,
@@ -92,6 +94,7 @@ final class Plugin implements PluginEntryPointInterface, PluginInitConfigInterfa
         DeprecatedCoreHooks::reset();
         HookCallHandler::$reportAllUnknownHooks = $options->reportAllUnknownHooks;
         HookCallHandler::$requireAllParams = $options->requireAllParams;
+        RequiresNewerWordPressHandler::$minimum = $options->minimumWordPressVersion ?? MinimumVersion::find(Config::getInstance()->base_dir);
         if ($options->useDefaultHooks) {
             // first: the types of an older wp-hooks/wordpress-core that still has some of them win
             DeprecatedCoreHooks::load();

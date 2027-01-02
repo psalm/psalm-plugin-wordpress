@@ -62,6 +62,27 @@ final class HookFile
     }
 
     /**
+     * The version that added each hook of a file of wp-hooks/wordpress-core, such as "6.5".
+     *
+     * @return array<string, string>
+     */
+    public static function getVersions(string $path): array
+    {
+        /** @var array{hooks: list<array{name: string, aliases?: list<string>, doc: array{tags: list<Tag>}}>} $data */
+        $data = json_decode((string) file_get_contents($path), true);
+        $versions = [];
+        foreach ($data['hooks'] as $hook) {
+            // the first tag, the others tell about the arguments
+            $since = array_column(array_reverse($hook['doc']['tags']), 'content', 'name')['since'] ?? '';
+            if (preg_match('/\d+\.\d/', $since, $match) === 1) {
+                $versions += array_fill_keys([ $hook['name'], ...$hook['aliases'] ?? [] ], $match[0]);
+            }
+        }
+
+        return $versions;
+    }
+
+    /**
      * @param list<Tag> $tags
      * @param int<0, max> $count
      * @return array<int<0, max>, Union>

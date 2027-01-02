@@ -37,7 +37,7 @@ trait RunsPsalm
     }
 
     /**
-     * Analyzes the src directory with the plugin.
+     * Analyzes the src directory, or only the file of $path, with the plugin.
      *
      * @return list<array{file: string, line: int, type: string, message: string}>
      */
@@ -48,6 +48,7 @@ trait RunsPsalm
         ?string $plugins = null,
         string $attributes = '',
         string $elements = '',
+        ?string $path = null,
     ): array {
         $stubs = $stubFile === null ? '' : "<stubs><file name=\"$stubFile\" /></stubs>";
         $plugins ??= sprintf('<pluginClass class="%s">%s</pluginClass>', Plugin::class, $pluginConfig);
@@ -71,7 +72,7 @@ trait RunsPsalm
 
         $root = dirname(__DIR__);
         $process = proc_open(
-            [PHP_BINARY, $root . '/vendor/bin/psalm', '-c', $this->dir . '/psalm.xml', '--no-cache', '--no-progress', '--output-format=json', '--threads=' . $threads],
+            [PHP_BINARY, $root . '/vendor/bin/psalm', '-c', $this->dir . '/psalm.xml', '--no-cache', '--no-progress', '--output-format=json', '--threads=' . $threads, ...($path === null ? [] : [$path])],
             [1 => ['pipe', 'w'], 2 => ['file', $this->dir . '/stderr', 'w']],
             $pipes,
             $this->dir, // in $root Psalm takes the polyfills of our vendor for a part of the project

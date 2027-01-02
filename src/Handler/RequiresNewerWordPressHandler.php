@@ -1,0 +1,203 @@
+<?php
+
+namespace Psalm\WordPressPlugin\Handler;
+
+use PhpParser\Node\Expr;
+use Psalm\Codebase;
+use Psalm\CodeLocation;
+use Psalm\IssueBuffer;
+use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
+use Psalm\Plugin\EventHandler\AfterEveryFunctionCallAnalysisInterface;
+use Psalm\Plugin\EventHandler\AfterMethodCallAnalysisInterface;
+use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
+use Psalm\Plugin\EventHandler\Event\AfterEveryFunctionCallAnalysisEvent;
+use Psalm\Plugin\EventHandler\Event\AfterMethodCallAnalysisEvent;
+use Psalm\StatementsSource;
+use Psalm\WordPressPlugin\Hooks\HookFile;
+use Psalm\WordPressPlugin\Issue\RequiresNewerWordPress;
+use Psalm\WordPressPlugin\MinimumVersion;
+use Psalm\WordPressPlugin\PackageDirectory;
+use Psalm\WordPressPlugin\ProjectFunction;
+
+/**
+ * Reports calls of functions and methods that are newer than the oldest WordPress version that the project supports.
+ *
+ * The check that the function exists can be far from the call: in the caller, in the file that loads this one, or a hook
+ * that only newer versions fire. So a sign that the project knows a version is enough to report nothing of that version.
+ *
+ * @internal
+ */
+final class RequiresNewerWordPressHandler implements AfterCodebasePopulatedInterface, AfterEveryFunctionCallAnalysisInterface, AfterMethodCallAnalysisInterface
+{
+    /**
+     * Functions and classes are indented by 4 spaces, methods by 8. The first "@since" of a docblock is the version that
+     * added the function, the others tell about its parameters. Libraries in a namespace count their own versions.
+     */
+    private const DECLARATIONS = <<<'REGEXP'
+        ~^namespace\ \w(?:\N*\R(?!\}))*+(*SKIP)(*FAIL)
+        |^\ {4}(\ {4})?
+        (?:/\*\*(?:(?!@since|\*/).)*+(?:@since\s+(?:MU\ \()?(\d+\.\d))?+(?>.*?\*/)\s+(?:\#\[\N*\s+)*+)?+
+        (?:[a-z]+\ )*?(function|class|interface|trait|enum)\ &?(\w+)~xms
+        REGEXP;
+
+    /**
+     * A name in quotes or before "::class", a declared function (not a method or a comment), and a version in the same
+     * statement as version_compare() or a name such as $wp_version, unless it is compared with the version of PHP.
+     */
+    private const SIGNS = <<<'REGEXP'
+        ~['"]\\*([\w/-]+)['"]
+        |(\w+)::class\b
+        |^[ \t]*function\s+&?(\w+)
+        |(?:version_compare|(?:wp|wordpress)_?version\w*)\b(?!\s*\(\s*\\?php_?version)(?=[^;{]{0,500}?['"](\d+\.\d))~xim
+        REGEXP;
+
+    public static ?MinimumVersion $minimum = null;
+
+    /** @var array<string, string> the functions and methods to report, with the version that added them */
+    private static array $versions = [];
+
+    /** @var array<string, string> the newest version that a file has a sign of */
+    private static array $newestSigns = [];
+
+    #[\Override]
+    public static function afterCodebasePopulated(AfterCodebasePopulatedEvent $event): void
+    {
+        self::$versions = self::$newestSigns = [];
+        if (self::$minimum === null) {
+            return;
+        }
+
+        $codebase = $event->getCodebase();
+        // Psalm drops the tag, and does not parse stubs that are in its cache: read the text
+        $stubs = $codebase->getFileContents(PackageDirectory::get('php-stubs/wordpress-stubs') . '/wordpress-stubs.php');
+        [ $functions, $classes, $methods ] = self::findNewer($stubs, self::$minimum->version);
+
+        // only blocks use it, and WordPress before 6.1 does not load the render.php of a block
+        unset($functions['get_block_wrapper_attributes']);
+
+        $hooks = PackageDirectory::get('wp-hooks/wordpress-core') . '/hooks';
+        $signs = self::collectSigns($codebase, $functions + $classes + array_change_key_case(
+            HookFile::getVersions($hooks . '/actions.json') + HookFile::getVersions($hooks . '/filters.json'),
+        ));
+        self::$versions = array_diff($functions + $methods, $signs);
+    }
+
+    #[\Override]
+    public static function afterEveryFunctionCallAnalysis(AfterEveryFunctionCallAnalysisEvent $event): void
+    {
+        $function_id = $event->getFunctionId();
+        $source = $event->getStatementsSource();
+        $version = self::getVersion($function_id, $source);
+        if ($version !== null && ! ProjectFunction::isDeclared($function_id, $event->getExpr(), $source, $event->getCodebase())) {
+            self::report('function ' . $function_id, $version, $event->getExpr(), $source);
+        }
+    }
+
+    #[\Override]
+    public static function afterMethodCallAnalysis(AfterMethodCallAnalysisEvent $event): void
+    {
+        $method_id = $event->getDeclaringMethodId();
+        $source = $event->getStatementsSource();
+        $version = self::getVersion($method_id, $source);
+        if ($version === null) {
+            return;
+        }
+
+        // such as method_exists( $error, 'has_errors' )
+        $quoted_name = '/[\'"]' . explode('::', $method_id)[1] . '[\'"]/i';
+        if (preg_match($quoted_name, $event->getCodebase()->getFileContents($source->getFilePath())) !== 1) {
+            self::report('method ' . $method_id, $version, $event->getExpr(), $source);
+        }
+    }
+
+    /**
+     * The version that added the function or method, null if the call is fine.
+     */
+    private static function getVersion(string $id, StatementsSource $source): ?string
+    {
+        $version = self::$versions[strtolower($id)] ?? null;
+        $newest_sign = self::$newestSigns[$source->getFilePath()] ?? '0';
+
+        return $version === null || version_compare($newest_sign, $version, '>=') ? null : $version;
+    }
+
+    private static function report(string $name, string $version, Expr $call, StatementsSource $source): void
+    {
+        if (self::$minimum === null) {
+            return;
+        }
+
+        IssueBuffer::accepts(
+            new RequiresNewerWordPress(
+                sprintf('The %s() needs WordPress %s, but the minimum version in %s is %s', $name, $version, self::$minimum->source, self::$minimum->version),
+                new CodeLocation($source, $call),
+            ),
+            $source->getSuppressedIssues(),
+        );
+    }
+
+    /**
+     * @return list{array<string, string>, array<string, string>, array<string, string>} functions, classes and methods with their version
+     */
+    private static function findNewer(string $stubs, string $minimum): array
+    {
+        $functions = $classes = $methods = $older_methods = [];
+        $class = '';
+        $is_class_older = false;
+        preg_match_all(self::DECLARATIONS, $stubs, $declarations, PREG_SET_ORDER);
+        foreach ($declarations as [ , $method_indent, $version, $kind, $name ]) {
+            $name = strtolower($name);
+            $is_newer = version_compare($version, $minimum, '>'); // false without a version
+            if ($method_indent !== '') {
+                if (! $is_newer) {
+                    $older_methods[$name] = true;
+                } elseif ($is_class_older) { // an object of a newer class proves the version
+                    $methods[$name]["$class::$name"] = $version;
+                }
+            } elseif ($kind !== 'function') {
+                $class = $name;
+                // a class without a version can be new too, such as WP_Application_Passwords
+                $is_class_older = ! $is_newer && $version !== '';
+                if ($is_newer) {
+                    $classes[$name] = $version;
+                }
+            } elseif ($is_newer) {
+                $functions[$name] = $version;
+            }
+        }
+
+        // a method can override an older one of a parent class, such as WP_Scripts::add_data()
+        $methods = array_values(array_diff_key($methods, $older_methods));
+
+        return [ $functions, $classes, array_merge(...$methods) ];
+    }
+
+    /**
+     * @param array<string, string> $versions functions, classes and hooks with their version
+     * @return array<string, string> the versions that the project has a sign of
+     */
+    private static function collectSigns(Codebase $codebase, array $versions): array
+    {
+        $signs = [];
+        foreach (HookCollector::getFiles($codebase) as $file_path) {
+            try {
+                preg_match_all(self::SIGNS, $codebase->getFileContents($file_path), $matches, PREG_SET_ORDER);
+            } catch (\Exception) {
+                continue; // the file is gone
+            }
+
+            $newest = '0';
+            foreach ($matches as $match) {
+                $version = $match[4] ?? $versions[strtolower($match[3] ?? $match[2] ?? $match[1])] ?? null;
+                if ($version !== null) {
+                    $signs[$version] = $version;
+                    $newest = version_compare($version, $newest, '>') ? $version : $newest;
+                }
+            }
+
+            self::$newestSigns[$file_path] = $newest;
+        }
+
+        return $signs;
+    }
+}

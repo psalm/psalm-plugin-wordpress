@@ -164,6 +164,68 @@ final class PsalmProcessTest extends TestCase
     }
 
     #[Test]
+    #[DataProvider('provideFileOrders')]
+    public function newer_functions_are_the_same_in_every_run(string $calls, string $checks): void
+    {
+        $this->write('shop.php', "<?php\n/*\nPlugin Name: Shop\nRequires at least: 6.3\n*/\n");
+        $this->write("src/{$calls}_calls.php", <<<'EOD'
+            <?php
+            namespace Shop;
+
+            require_once __DIR__ . '/../vendor/library.php';
+
+            function register_abilities(): void {
+                wp_has_ability( 'shop/price' ); // since 6.9, as the hook
+            }
+
+            get_block_bindings_source( 'shop/price' ); // since 6.5
+            wp_unique_id_from_values( [ 'price' => 1 ] ); // since 6.8, the check is in another file
+            wp_get_block_style_variation_name_from_class( 'shop' ); // since 6.6, the project declares it
+            \wp_get_wp_version(); // since 6.7, the library declares it
+            EOD);
+        $this->write("src/{$checks}_loader.php", "<?php\nif ( function_exists( 'wp_fast_hash' ) ) {\n    require_once __DIR__ . '/{$calls}_calls.php';\n}\n");
+        $this->write("src/{$checks}_polyfill.php", "<?php\nnamespace Shop;\n\nfunction wp_get_block_style_variation_name_from_class( string \$class ): string {\n    return \$class;\n}\n");
+        $this->write("src/{$checks}_hooks.php", "<?php\nadd_action( 'wp_abilities_api_init', 'Shop\\register_abilities' );\n");
+        $this->write('vendor/library.php', "<?php\nfunction wp_get_wp_version(): string {\n    return '';\n}\n");
+
+        $expected = ["{$calls}_calls.php: RequiresNewerWordPress: The function get_block_bindings_source() needs WordPress 6.5, but the minimum version in shop.php is 6.3"];
+        $newer = static fn(array $issues): array => array_values(preg_grep('/: RequiresNewerWordPress:/', $issues));
+
+        self::assertSame($expected, $newer($this->runPsalm(1)));
+        self::assertSame($expected, $newer($this->runPsalm(3)));
+        self::assertSame($expected, $newer($this->runPsalm(1, path: "src/{$calls}_calls.php")));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function provideFileOrders(): iterable
+    {
+        yield 'calls first' => ['a', 'z'];
+        yield 'checks first' => ['z', 'a'];
+    }
+
+    #[Test]
+    public function newer_functions_need_a_minimum_version_and_the_default_stubs(): void
+    {
+        $this->write('custom_stubs.php', "<?php\nfunction get_block_bindings_source(string \$source_name): void {}\n");
+        $this->write('src/price.php', "<?php\nget_block_bindings_source( 'shop/price' );\n");
+        self::assertSame([], $this->runPsalm(1));
+
+        $this->write('shop.php', "<?php\n/*\nPlugin Name: Shop\nRequires at least: 6.3\n*/\n");
+        self::assertSame([], $this->runPsalm(1, stubFile: $this->dir . '/custom_stubs.php', pluginConfig: '<useDefaultStubs value="false" />'));
+        // the hook is a sign for its version also without the hooks of WordPress
+        $this->write('src/abilities.php', "<?php\nadd_action( 'wp_abilities_api_init', function (): void {\n    wp_has_ability( 'shop/price' );\n} );\n");
+        self::assertSame(
+            ['price.php: RequiresNewerWordPress: The function get_block_bindings_source() needs WordPress 6.5, but the minimum version in shop.php is 6.3'],
+            $this->runPsalm(1, pluginConfig: '<useDefaultHooks value="false" />'),
+        );
+        self::assertSame(
+            ['price.php: RequiresNewerWordPress: The function get_block_bindings_source() needs WordPress 6.5, but the minimum version in psalm.xml is 6.4'],
+            $this->runPsalm(1, pluginConfig: '<minimumWordPressVersion value="6.4" />'),
+        );
+        self::assertSame([], $this->runPsalm(1, pluginConfig: '<minimumWordPressVersion value="6.5" />'));
+    }
+
+    #[Test]
     public function calls_of_a_redeclared_apply_filters_do_not_mix(): void
     {
         $this->write('src/apply_filters.php', <<<'EOD'

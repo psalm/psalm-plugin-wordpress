@@ -17,6 +17,7 @@ Options of the plugin go into its `<pluginClass>` element in `psalm.xml`:
 | `useDefaultHooks` | `true` | `false` removes the hooks of WordPress. |
 | `requireAllParams` | `false` | `true` reports `TooFewArguments` if `do_action()` or `apply_filters()` passes fewer arguments than the hook has. |
 | `reportAllUnknownHooks` | `false` | `true` reports every [unknown hook](hooks.md#unknown-hooks), not only likely typos. |
+| `minimumWordPressVersion` | `Requires at least` of your plugin or theme | The oldest WordPress version that you support, such as `6.3`. Psalm reports [functions and methods that are newer](issues/RequiresNewerWordPress.md). |
 | `hooks` | none | Hooks of other plugins, see [Hooks](hooks.md#add-the-hooks-of-another-plugin). |
 
 ## PHP version
@@ -33,7 +34,7 @@ composer require --working-dir=tools/psalm php-stubs/wordpress-stubs:~6.9.1
 
 This doesn't change the list of hooks.
 
-6.9 is the oldest version you can choose. You can still analyze a plugin that supports older ones, but Psalm then doesn't notice calls of functions that are missing in those versions.
+6.9 is the oldest version you can choose. If your plugin supports older ones, Psalm reports [functions and methods that are newer](issues/RequiresNewerWordPress.md) than `Requires at least`, but not classes, parameters or hooks.
 
 ## Psalm with your other development dependencies
 

@@ -68,6 +68,24 @@ final class HookFileTest extends TestCase
         self::assertSame(['mixed', 'mixed', 'int'], array_map(strval(...), HookRegistry::find('acme_paid', HookKind::Action)->types ?? []));
     }
 
+    #[Test]
+    public function first_since_tag_is_the_version_of_a_hook(): void
+    {
+        file_put_contents($this->file, <<<'EOD'
+            {"hooks": [
+                {"name": "acme_paid", "aliases": ["acme_sent"], "doc": {"tags": [
+                    {"name": "param", "content": "The order."},
+                    {"name": "since", "content": "5.9.1"},
+                    {"name": "since", "content": "6.5.0", "description": "Added the order."}
+                ]}},
+                {"name": "acme_site", "doc": {"tags": [{"name": "since", "content": "MU (3.0.0)"}]}},
+                {"name": "acme_undated", "doc": {"tags": []}}
+            ]}
+            EOD);
+
+        self::assertSame(['acme_paid' => '5.9', 'acme_sent' => '5.9', 'acme_site' => '3.0'], HookFile::getVersions($this->file));
+    }
+
     private function load(string $json): void
     {
         file_put_contents($this->file, $json);
