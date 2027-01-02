@@ -42,7 +42,7 @@ Psalm reads only the body of the callback. It reports nothing if the body calls 
 
 ## When it is not a mistake
 
-Psalm doesn't see a check around `add_action()` or in a callback of `admin_init`, or a token of your own that you compare with `===`. Silence the issue there.
+Psalm doesn't see a check around `add_action()` or in a callback of `admin_init`, or a token of your own that you compare with `===`. Silence the issue at the callback then.
 
 ## Silence the issue
 

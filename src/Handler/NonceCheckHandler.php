@@ -22,6 +22,7 @@ use Psalm\IssueBuffer;
 use Psalm\Plugin\EventHandler\AfterFunctionLikeAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterFunctionLikeAnalysisEvent;
 use Psalm\Storage\MethodStorage;
+use Psalm\WordPressPlugin\Hooks\CallArgument;
 use Psalm\WordPressPlugin\Hooks\HookKind;
 use Psalm\WordPressPlugin\Hooks\HookRegistry;
 use Psalm\WordPressPlugin\Hooks\RequestCallbacks;
@@ -40,7 +41,7 @@ final class NonceCheckHandler implements AfterFunctionLikeAnalysisInterface
      * Checks of a nonce, a token or a password, functions that call what a string or a hook names or that add a callback,
      * and the callbacks of WordPress for its own requests, which have the check.
      */
-    private const MAY_CHECK = '/^(wp_verify_nonce|check_(admin|ajax)_referer|hash_(equals|hmac)|wp_hash|password_verify'
+    private const MAY_CHECK = '/^(wp_verify_nonce|wp_create_nonce|check_(admin|ajax)_referer|hash_(equals|hmac)|wp_hash|password_verify'
         . '|wp_check_password|wp_edit_theme_plugin_file|rest_do_request|add_(action|filter))$|^(call_user_func|forward_static_call|do_action|apply_filters|do_shortcode|_?wp_ajax_)/';
 
     private const WRITE = '/^(update|delete)_((site|network|blog|user)_)?option$'
@@ -61,17 +62,19 @@ final class NonceCheckHandler implements AfterFunctionLikeAnalysisInterface
             $statement instanceof Closure, $statement instanceof ArrowFunction => $source->getFilePath() . ':' . $statement->getStartFilePos(),
             default => strtolower((string) $storage->cased_name),
         };
-        $hook_name = RequestCallbacks::findHook($id);
+        $hook_names = RequestCallbacks::findHooks($id);
         // the method of a child can have the check
-        if ($hook_name === null || $storage->location === null || ($storage instanceof MethodStorage && $storage->overridden_downstream)) {
+        if ($hook_names === [] || $storage->location === null || ($storage instanceof MethodStorage && $storage->overridden_downstream)) {
             return null;
         }
 
         $codebase = $event->getCodebase();
         $wordpress = $codebase->file_storage_provider->get(Stubs::getWordPressFile())->functions;
         // WordPress checks the requests of its own hooks, such as wp_ajax_query-themes. A hook fired by its name is no request.
-        if (isset($wordpress[strtr($hook_name, '-', '_')]) || HookRegistry::wasCollectedAs($hook_name, HookKind::Action)
-            || ! self::writesUnchecked($codebase, $statement->getStmts() ?? [], $wordpress)) {
+        $hook_names = array_filter($hook_names, static fn(string $hook_name): bool => ! isset($wordpress[strtr($hook_name, '-', '_')])
+            && ! HookRegistry::wasCollectedAs($hook_name, HookKind::Action));
+        $hook_name = reset($hook_names);
+        if ($hook_name === false || ! self::writesUnchecked($codebase, $statement->getStmts() ?? [], $wordpress)) {
             return null;
         }
 
@@ -109,9 +112,10 @@ final class NonceCheckHandler implements AfterFunctionLikeAnalysisInterface
                 $is_write = preg_match(self::WRITE, $name) === 1;
             } elseif ($call instanceof MethodCall && $call->var instanceof Variable && $call->var->name === 'wpdb' && $call->name instanceof Identifier) {
                 $name = strtolower($call->name->name);
-                // the first text is the query, unless a variable comes before it
-                $sql = $name === 'query' ? $finder->findFirst($call->args, static fn(Node $node): bool => $node instanceof String_ || $node instanceof InterpolatedStringPart
-                    || ($node instanceof Variable && $node->name !== 'wpdb')) : null;
+                // only the query, also the one of prepare(): a value of it can be a word such as "delete"
+                $query = $name === 'query' ? CallArgument::find($call->args, 0, 'query') : null;
+                $query = $query instanceof MethodCall ? CallArgument::find($query->args, 0, 'query') : $query;
+                $sql = $query === null ? null : $finder->findFirst($query, static fn(Node $node): bool => $node instanceof String_ || $node instanceof InterpolatedStringPart);
                 $is_write = in_array($name, [ 'insert', 'update', 'delete', 'replace' ], true)
                     || (($sql instanceof String_ || $sql instanceof InterpolatedStringPart) && preg_match('/^\s*(insert|update|delete|replace|truncate|drop)\b/i', $sql->value) === 1);
             } else {

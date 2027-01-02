@@ -2,6 +2,8 @@
 
 namespace NonceCheck\Silent;
 
+const SELECT_SHOP = 'SELECT ID FROM shop WHERE name = %s';
+
 function verify(): void {}
 
 // has the name of a function of WordPress
@@ -17,6 +19,7 @@ final class Guard
 add_action('wp_ajax_nonce_plain', static function (): void { \wp_cache_flush(); update_option('nonce_shop', $_POST['id']); }); // error: MissingNonceCheck
 
 add_action('wp_ajax_nonce_checked', static function (): void { check_ajax_referer('nonce_shop'); update_option('nonce_shop', $_POST['id']); });
+add_action('wp_ajax_nonce_compared', static function (): void { if ($_POST['nonce'] === wp_create_nonce('shop_save')) { update_option('nonce_shop', $_POST['id']); } });
 add_action('wp_ajax_nonce_function', static function (): void { verify(); update_option('nonce_shop', $_POST['id']); });
 add_action('wp_ajax_nonce_namespaced', static function (): void { wp_cache_flush(); update_option('nonce_shop', $_POST['id']); });
 add_action('wp_ajax_nonce_constructor', static function (): void { new Guard(); update_option('nonce_shop', $_POST['id']); });
@@ -69,6 +72,7 @@ add_action('wp_ajax_nonce_delete', static function (): void { global $wpdb; $wpd
 add_action('wp_ajax_nonce_delete_one', static function (): void { global $wpdb; $id = get_current_user_id(); $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->posts} WHERE ID = %d", $id)); }); // error: MissingNonceCheck
 // the query is not known, and "delete" is a value of it
 add_action('wp_ajax_nonce_prepared', static function (): void { global $wpdb; $sql = "SELECT ID FROM {$wpdb->posts} WHERE post_name = %s"; $wpdb->query($wpdb->prepare($sql, 'delete')); });
+add_action('wp_ajax_nonce_constant', static function (): void { global $wpdb; $wpdb->query($wpdb->prepare(SELECT_SHOP, 'delete')); });
 
 /** @psalm-suppress MissingNonceCheck */
 function delete_suppressed(): void { update_option('nonce_shop', $_POST['id']); }

@@ -49,20 +49,19 @@ final class RequestCallbacks
     }
 
     /**
-     * The hook for which this callback has to check a nonce.
+     * @return list<string> the hooks for which this callback has to check a nonce, sorted by name
      */
-    public static function findHook(string $callback_id): ?string
+    public static function findHooks(string $callback_id): array
     {
         // a hook with another callback is not among them, as that one can have the check
-        foreach (array_keys(self::$callbacks, $callback_id, true) as $hook_name) {
-            if (preg_match(self::SKIPPED, $hook_name) !== 1
-                && ! isset(self::$callbacks[(string) preg_replace('/^(wp_ajax|admin_post)_/', '$1_nopriv_', $hook_name)])
-            ) {
-                return $hook_name;
-            }
-        }
+        $hook_names = array_filter(
+            array_keys(self::$callbacks, $callback_id, true),
+            static fn(string $hook_name): bool => preg_match(self::SKIPPED, $hook_name) !== 1
+                && ! isset(self::$callbacks[(string) preg_replace('/^(wp_ajax|admin_post)_/', '$1_nopriv_', $hook_name)]),
+        );
+        sort($hook_names);
 
-        return null;
+        return $hook_names;
     }
 
     /**

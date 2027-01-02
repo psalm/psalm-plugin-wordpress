@@ -112,7 +112,7 @@ jobs:
 
 You can run Psalm next to both. Neither reports the three problems above (checked with PHPStan 2 on level 9, phpstan-wordpress 2.0 and WordPress Coding Standards 3.4).
 
-* PHPStan with [phpstan-wordpress](https://github.com/szepeviktor/phpstan-wordpress) also checks types and hook callbacks. Psalm adds taint analysis, which [PHPStan doesn't have](https://github.com/phpstan/phpstan/issues/8038), and reports typos in hook names, missing permission callbacks and AJAX callbacks that change data without a nonce.
+* PHPStan with [phpstan-wordpress](https://github.com/szepeviktor/phpstan-wordpress) also checks types and hook callbacks. Psalm adds taint analysis, which [PHPStan doesn't have](https://github.com/phpstan/phpstan/issues/8038), and reports typos in hook names, missing permission callbacks and AJAX callbacks that change data without a nonce check.
 * The [WordPress Coding Standards](https://github.com/WordPress/WordPress-Coding-Standards) check whether a value is escaped where it is printed. Psalm follows the value through your functions. It doesn't follow values that are read from the database, such as with `get_option()`, or passed through most WordPress functions, such as `apply_filters()` ([all limits](docs/taint-analysis.md#limits)). It doesn't check code style, and it checks nonces only in simple callbacks of `wp_ajax_*` and `admin_post_*`, so keep using the standards.
 
 ## Documentation
