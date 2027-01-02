@@ -69,3 +69,24 @@ add_action( 'other_rules_renamed_paid', function ( int $id ): void {} ); // erro
 function listen( string $state ): void {
 	add_action( "other_rules_renamed_{$state}", function ( int $id ): void {} ); // error: DeprecatedHook "Hook "other_rules_renamed_{$state}" is deprecated"
 }
+
+// a plain fallback next to the notice function changes nothing, whichever spelling comes first
+function fall_back( string $status, string $event ): void {
+	/** @deprecated 2.0 */
+	do_action( "other_rules_tag_then_notice_{$status}", 1 );
+	do_action_deprecated( "other_rules_tag_then_notice_{$event}", [ 1 ], '2.0' );
+	do_action( "other_rules_tag_then_notice_{$event}", 1 );
+
+	do_action_deprecated( "other_rules_notice_then_tag_{$event}", [ 1 ], '2.0' );
+	do_action( "other_rules_notice_then_tag_{$event}", 1 );
+	/** @deprecated 2.0 */
+	do_action( "other_rules_notice_then_tag_{$status}", 1 );
+}
+
+add_action( 'other_rules_tag_then_notice_paid', function ( int $id ): void {} ); // error: DeprecatedHook "Hook "other_rules_tag_then_notice_paid" is deprecated"
+add_action( 'other_rules_notice_then_tag_paid', function ( int $id ): void {} ); // error: DeprecatedHook "Hook "other_rules_notice_then_tag_paid" is deprecated"
+
+function watch( string $state ): void {
+	add_action( "other_rules_tag_then_notice_{$state}", function ( int $id ): void {} ); // error: DeprecatedHook "Hook "other_rules_tag_then_notice_{$state}" is deprecated"
+	add_action( "other_rules_notice_then_tag_{$state}", function ( int $id ): void {} ); // error: DeprecatedHook "Hook "other_rules_notice_then_tag_{$state}" is deprecated"
+}

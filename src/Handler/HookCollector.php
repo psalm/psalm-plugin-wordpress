@@ -38,8 +38,9 @@ final class HookCollector implements AfterCodebasePopulatedInterface
             }
         }
 
-        HookRegistry::deprecateTagged();
+        // in this order: an old name must not become a suggestion, also if only some of its places have the tag
         HookRegistry::indexNames();
+        HookRegistry::ignorePartialTags();
     }
 
     /**
