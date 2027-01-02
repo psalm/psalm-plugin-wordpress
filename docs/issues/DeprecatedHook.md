@@ -101,4 +101,4 @@ Psalm doesn't report:
 * a hook of WordPress in a file that names the replacement or has the version of the deprecation in quotes, even if that code is about something else. Comments don't count.
 * `remove_action()`, `remove_filter()`, `remove_all_actions()` and `remove_all_filters()`: they remove the callback of somebody else, who chose the hook
 * `has_action()` and `has_filter()`: they only ask whether the hook is still used
-* a hook with an `@deprecated` tag on only some of its calls, or one that WordPress or a hook file has without the tag
+* a hook with an `@deprecated` tag on only some of its calls, if nothing else deprecates it

@@ -9,6 +9,13 @@ apply_filters( 'other_rules_both', 1 ); // error: HookNameCollision "is also an 
 add_filter( 'other_rules_both', '__return_zero' );
 add_action( 'other_rules_both', function (): void {} ); // error: DeprecatedHook "Hook "other_rules_both" is deprecated"
 
+// the action is the second hook of its name here
+apply_filters( 'other_rules_reversed', 1 ); // error: HookNameCollision "is also an action"
+/** @deprecated 2.0 */
+do_action( 'other_rules_reversed' ); // error: HookNameCollision "is also a filter"
+add_filter( 'other_rules_reversed', '__return_zero' );
+add_action( 'other_rules_reversed', function (): void {} ); // error: DeprecatedHook "Hook "other_rules_reversed" is deprecated"
+
 // the name of the variable does not matter
 function change( string $status, string $event ): void {
 	/** @deprecated 2.0 */
@@ -49,3 +56,16 @@ do_action( 'other_rules_noticed' );
 do_action( 'other_rules_noticed' );
 _deprecated_hook( 'other_rules_noticed', '2.0' );
 add_action( 'other_rules_noticed', function (): void {} ); // error: DeprecatedHook "Hook "other_rules_noticed" is deprecated"
+
+// a notice function counts like a tag, whichever comes first
+function rename( string $status, string $event ): void {
+	do_action_deprecated( "other_rules_renamed_{$event}", [ 1 ], '2.0' );
+	/** @deprecated 2.0 */
+	do_action( "other_rules_renamed_{$status}", 1 );
+}
+
+add_action( 'other_rules_renamed_paid', function ( int $id ): void {} ); // error: DeprecatedHook "Hook "other_rules_renamed_paid" is deprecated"
+
+function listen( string $state ): void {
+	add_action( "other_rules_renamed_{$state}", function ( int $id ): void {} ); // error: DeprecatedHook "Hook "other_rules_renamed_{$state}" is deprecated"
+}
