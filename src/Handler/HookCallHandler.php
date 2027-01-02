@@ -322,26 +322,14 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
         $storage = $callback === null || $built_in !== null ? null : HookCallback::getStorage($callback, $event->getContext(), $statements_source);
         $callback_params = self::getCallbackParams($hook, $num_args, $callback, $storage, $codebase);
 
-        $min_args = 0;
         if ($is_action) {
             // WordPress discards the value. Even void is too strict: a callback without a declared return type is reported.
             $return_type = null;
         } else {
-            // technically 0 is allowed for add_filter, however it doesn't make sense since any previously filtered values would not be used and this is the wrong way to use a filter.
-            $min_args = 1;
             // add_filter callback must return the same type as the first documented parameter (2nd arg).
-            $value_type = $hook->types[0] ?? Type::getMixed();
-            $return_type = self::getExpectedType($value_type, $storage?->return_type, $codebase);
-            $may_return_false = in_array($hook_name, self::FALSE_RETURN_FILTERS, true);
-            if ($may_return_false) {
+            $return_type = self::getExpectedType($hook->types[0] ?? Type::getMixed(), $storage?->return_type, $codebase);
+            if (in_array($hook_name, self::FALSE_RETURN_FILTERS, true)) {
                 $return_type = Type::combineUnionTypes($return_type, Type::getFalse());
-            }
-
-            // a filter of a bool can replace the value without reading it, so 0 works with "__return_true" and "__return_false", also if the value can be something else too
-            // allow this for "mixed" too, since it could be bool and we don't want to force types on badly/non-documented filters
-            // same for single int type, where any previously filtered in values are often irrelevant.
-            if ($may_return_false || $value_type->hasBool() || $value_type->isMixed() || $value_type->isInt()) {
-                $min_args = 0;
             }
         }
 
@@ -355,8 +343,8 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
                 $callable_types[] = new TCallable([ ...$callback_params, ...$other_params ], $return_type);
             }
         } else {
-            // more than the hook has is fine: WordPress passes what exists.
-            $args_type = new Union([ new TIntRange($min_args, null) ]);
+            // more than the hook has is fine: WordPress passes what exists. With 0 it calls the callback without arguments, also for a filter.
+            $args_type = new Union([ new TIntRange(0, null) ]);
             $callable_types = [ new TCallable($callback_params, $return_type) ];
 
             // WordPress passes an empty string then, which user functions without params ignore, but built-in ones don't.

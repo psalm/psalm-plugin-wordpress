@@ -22,11 +22,6 @@ final class Login {
 	public function returned( \WP_User $user ) {
 		return $this->returned( $user );
 	}
-
-	/** @return Missing */ // error: UndefinedDocblockClass "Docblock-defined class, interface or enum named Hooks\Arguments\UnknownClasses\Missing does not exist"
-	public function nothing() {
-		return $this->nothing();
-	}
 }
 
 final class StaticLogin {
@@ -57,11 +52,6 @@ final class UserSaver {
 	/** @param WP_User $user */ // error: UndefinedDocblockClass "Docblock-defined class, interface or enum named Hooks\Arguments\UnknownClasses\WP_User does not exist"
 	public static function save( int $id, $user ): void {}
 }
-
-// a broken "@return" does not let a filter with a string go without its value
-/** @param string $label The label. */
-$label = apply_filters( 'unknown_classes_label', 'a' );
-add_filter( 'unknown_classes_label', [ new Login(), 'nothing' ], 10, 0 ); // error: InvalidArgument "Argument 4 of add_filter expects int<1, max>, but 0 provided"
 
 /** @param array{label: string, item?: Missing} $row */
 do_action( 'unknown_classes_row', [ 'label' => 'a' ] );
