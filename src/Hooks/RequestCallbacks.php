@@ -57,7 +57,8 @@ final class RequestCallbacks
         foreach (array_keys(self::$callbacks, $callback_id, true) as $hook_name) {
             $public_name = (string) preg_replace('/^(wp_ajax|admin_post)_/', '$1_nopriv_', $hook_name);
             // a hook with another callback is not among them, as that one can have the check
-            $others = array_filter(array_keys(self::$callbacks), static fn(string $other): bool => $other !== $hook_name && (fnmatch($other, $hook_name) || fnmatch($other, $public_name)));
+            $others = array_filter(array_keys(self::$callbacks), static fn(string $other): bool => $other !== $hook_name
+                && preg_grep('/^' . str_replace('\*', '.*', preg_quote($other, '/')) . '$/s', [ $hook_name, $public_name ]) !== []);
             if ($others === [] && preg_match(self::SKIPPED, $hook_name) !== 1) {
                 $hook_names[] = $hook_name;
             }

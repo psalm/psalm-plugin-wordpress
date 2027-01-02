@@ -115,8 +115,8 @@ final class PsalmProcessTest extends TestCase
     {
         $this->write('src/ajax.php', <<<'EOD'
             <?php
-            add_action( 'wp_ajax_crop_image_pre_save', function ( string $context, int $id ): void { update_option( 'e2e', $id ); }, 10, 2 );
-            add_action( 'wp_ajax_cropped_attachment_id', function ( int $id ): int { update_option( 'e2e', $id ); return $id; } );
+            add_action( 'wp_ajax_crop_image_pre_save', function (): void { update_option( 'e2e', $_POST['id'] ); } );
+            add_action( 'wp_ajax_cropped_attachment_id', function ( int $id ): int { update_option( 'e2e', $_POST['id'] ); return $id; } );
             add_action( 'wp_ajax_e2e_crop', function (): void { update_option( 'e2e', $_POST['id'] ); } );
             EOD);
 

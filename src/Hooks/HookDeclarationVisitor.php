@@ -199,7 +199,7 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
     {
         $name = CallArgument::find($call->args, 0, 'hook_name');
         $hook_name = ($name === null ? null : $this->getHookName($name)) ?? '{$name}';
-        $is_constant = static fn(PhpParser\Node $node): bool => $node instanceof PhpParser\Node\Expr\ConstFetch || $node instanceof PhpParser\Node\Expr\ClassConstFetch;
+        $is_constant = static fn(PhpParser\Node $node): bool => $node instanceof PhpParser\Node\Expr\ConstFetch || $node instanceof PhpParser\Node\Expr\ClassConstFetch || $node instanceof PhpParser\Node\Scalar\MagicConst;
         if ((new PhpParser\NodeFinder())->findFirst($name ?? [], $is_constant) !== null) {
             // not every constant is known, for example in a run on one file: this can be any hook that fits
             $hook_name = HookName::replaceVariables($hook_name, '*');

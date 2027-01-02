@@ -42,11 +42,12 @@ use Psalm\WordPressPlugin\Stubs;
 final class NonceCheckHandler implements AfterFunctionLikeAnalysisInterface
 {
     /**
-     * Checks of a nonce, a token or a password, functions that call what a string or a hook names or that add a callback,
-     * and the callbacks of WordPress for its own requests, which have the check.
+     * Checks of a nonce, a token, a password or an origin, functions that load a template, call what a string or a hook
+     * names or add a callback, and the callbacks of WordPress for its own requests, which have the check.
      */
     private const MAY_CHECK = '/^(wp_verify_nonce|wp_create_nonce|check_(admin|ajax)_referer|hash_(equals|hmac)|wp_hash|password_verify'
-        . '|wp_check_password|wp_edit_theme_plugin_file|wp_autosave|media_upload_form_handler|rest_do_request|add_(action|filter))$|^(call_user_func|forward_static_call|do_action|apply_filters|do_shortcode|_?wp_ajax_)/';
+        . '|wp_verify_fast_hash|wp_authenticate|check_password_reset_key|wp_validate_user_request_key|rest_cookie_check_errors|is_allowed_http_origin'
+        . '|load_template|locate_template|get_template_part|wp_check_password|wp_edit_theme_plugin_file|wp_autosave|media_upload_form_handler|rest_do_request|add_(action|filter))$|^(call_user_func|forward_static_call|do_action|apply_filters|do_shortcode|_?wp_ajax_)/';
 
     private const WRITE = '/^(update|delete)_((site|network|blog|user)_)?option$'
         . '|^(add|update|delete)_((post|user|term|comment|site)_)?meta(data)?(_by_key|_by_mid)?$'
@@ -144,6 +145,7 @@ final class NonceCheckHandler implements AfterFunctionLikeAnalysisInterface
             $writes = $writes || ($is_write && $finder->findFirstInstanceOf($call->args, Variable::class) !== null);
         }
 
-        return $writes;
+        // a callback that doesn't read the request mostly refreshes a cache
+        return $writes && $finder->findFirst($statements, static fn(Node $node): bool => $node instanceof Variable && in_array($node->name, [ '_GET', '_POST', '_REQUEST', '_FILES' ], true)) !== null;
     }
 }
