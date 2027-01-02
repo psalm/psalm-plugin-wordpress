@@ -48,6 +48,7 @@ dynamic name is a pattern for the whole suite: `$group . '/' . $event` matches e
 | `default`       | types and issues, with `reportAllUnknownHooks`               |
 | `taint`         | the same plugin with `runTaintAnalysis`, `Tainted*`          |
 | `unknown-hooks` | `HookNotFound` without `reportAllUnknownHooks`, the default  |
+| `nonce-check`   | `MissingNonceCheck`. In a run on one fixture, the constants in hook names of `default` would silence it |
 
 ## PHPUnit
 

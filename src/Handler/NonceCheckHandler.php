@@ -76,7 +76,8 @@ final class NonceCheckHandler implements AfterFunctionLikeAnalysisInterface
         $wordpress = $codebase->file_storage_provider->get(Stubs::getWordPressFile())->functions;
         // WordPress checks the requests of its own hooks, such as wp_ajax_query-themes. A hook fired by its name is no request.
         $hook_names = array_filter($hook_names, static fn(string $hook_name): bool => ! isset($wordpress[strtr($hook_name, '-', '_')])
-            && ! HookRegistry::wasCollectedAs($hook_name, HookKind::Action));
+            && ! HookRegistry::wasCollectedAs($hook_name, HookKind::Action)
+            && ! HookRegistry::wasCollectedAs($hook_name, HookKind::Filter));
         $hook_name = reset($hook_names);
         if ($hook_name === false || ! self::writesUnchecked($codebase, $statement->getStmts() ?? [], $wordpress)) {
             return null;
@@ -107,7 +108,8 @@ final class NonceCheckHandler implements AfterFunctionLikeAnalysisInterface
             || (! InternalCallMapHandler::inCallMap($function) && ! isset($wordpress[$function]));
         $finder = new NodeFinder();
         $writes = false;
-        $calls = $finder->find($statements, static fn(Node $node): bool => $node instanceof CallLike || $node instanceof Include_ || $node instanceof Eval_ || $node instanceof FunctionLike);
+        // array_filter( ...$args ) can call any function
+        $calls = $finder->find($statements, static fn(Node $node): bool => $node instanceof CallLike || $node instanceof Include_ || $node instanceof Eval_ || $node instanceof FunctionLike || ($node instanceof Node\Arg && $node->unpack));
         // without "global $wpdb" it can be an object of the project
         $has_wpdb = $finder->findFirst($statements, static fn(Node $node): bool => $node instanceof Global_ && in_array('wpdb', array_column($node->vars, 'name'), true)) !== null;
         $wpdb_methods = $has_wpdb ? $codebase->classlike_storage_provider->get('wpdb')->methods : [];

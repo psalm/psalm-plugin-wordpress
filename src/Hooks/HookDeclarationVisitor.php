@@ -198,8 +198,14 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
     private function addRequestCallback(FuncCall $call, Name $function): void
     {
         $name = CallArgument::find($call->args, 0, 'hook_name');
-        $hook_name = $name === null ? null : $this->getHookName($name);
-        if ($hook_name === null || preg_match('/^(wp_ajax|admin_post)_/', $hook_name) !== 1) {
+        $hook_name = ($name === null ? null : $this->getHookName($name)) ?? '{$name}';
+        $is_constant = static fn(PhpParser\Node $node): bool => $node instanceof PhpParser\Node\Expr\ConstFetch || $node instanceof PhpParser\Node\Expr\ClassConstFetch;
+        if ((new PhpParser\NodeFinder())->findFirst($name ?? [], $is_constant) !== null) {
+            // not every constant is known, for example in a run on one file: this can be any hook that fits
+            $hook_name = HookName::replaceVariables($hook_name, '*');
+        }
+
+        if (preg_match('/^(wp_ajax|admin_post)_[^{]+$|\*/', $hook_name) !== 1) {
             return;
         }
 

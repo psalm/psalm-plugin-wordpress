@@ -98,11 +98,25 @@ final class PsalmProcessTest extends TestCase
     }
 
     #[Test]
+    public function run_on_one_file_reports_no_more_nonce_checks_than_on_the_project(): void
+    {
+        $this->write('src/save.php', "<?php\nadd_action( 'wp_ajax_e2e_save', static function (): void { update_option( 'e2e', \$_POST['e2e'] ); } );\n");
+        self::assertSame(['save.php: wp_ajax_e2e_save'], $this->getUncheckedHooks($this->runPsalm(1, path: 'src/save.php')));
+
+        // Psalm doesn't read the class if it analyses only the other file
+        $this->write('src/hooks.php', "<?php\nfinal class E2eHooks { public const SAVE = 'wp_ajax_e2e_save'; }\n");
+        $this->write('src/guard.php', "<?php\nadd_action( E2eHooks::SAVE, static function (): void { check_ajax_referer( 'e2e' ); }, 1 );\n");
+        self::assertSame([], $this->getUncheckedHooks($this->runPsalm(1)));
+        self::assertSame([], $this->getUncheckedHooks($this->runPsalm(1, path: 'src/save.php')));
+    }
+
+    #[Test]
     public function hook_that_wordpress_fires_is_no_request_without_the_default_hooks(): void
     {
         $this->write('src/ajax.php', <<<'EOD'
             <?php
             add_action( 'wp_ajax_crop_image_pre_save', function ( string $context, int $id ): void { update_option( 'e2e', $id ); }, 10, 2 );
+            add_action( 'wp_ajax_cropped_attachment_id', function ( int $id ): int { update_option( 'e2e', $id ); return $id; } );
             add_action( 'wp_ajax_e2e_crop', function (): void { update_option( 'e2e', $_POST['id'] ); } );
             EOD);
 

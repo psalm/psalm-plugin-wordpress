@@ -36,6 +36,8 @@ A nonce doesn't say what the user may do, so you also need `current_user_can()`.
 
 Psalm reads only the body of the callback. It reports nothing if the body calls one of your functions, or a method or class other than `$wpdb`, because the check can be there. It also reports nothing if there is an anonymous function in the body, because it can run later or never.
 
+Psalm reports nothing for a hook with several callbacks either, because each of them can have the check. A hook name with a constant that Psalm can't read can be any hook that fits. So a run on one file can report less than a run on the whole project.
+
 **No report does not mean that the handler is safe.** There is also no report if [`useDefaultStubs`](../configuration.md) is `false`.
 
 ## When it is not a mistake

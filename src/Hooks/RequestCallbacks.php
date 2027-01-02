@@ -29,9 +29,10 @@ final class RequestCallbacks
 {
     /**
      * To dismiss a notice changes nothing that matters, and the hooks for visitors are public on purpose. WordPress fires
-     * "wp_ajax_crop_image_pre_save" itself, also if the project doesn't load the list of its hooks.
+     * the last ones itself, also if the project doesn't load the list of its hooks. A name with * is not known.
      */
-    private const SKIPPED = '/dismiss|notice|^(wp_ajax|admin_post)_nopriv(_|$)|^wp_ajax_crop_image_pre_save$/i';
+    private const SKIPPED = '/\*|dismiss|notice|^(wp_ajax|admin_post)_nopriv(_|$)'
+        . '|^(wp_ajax_(crop_image_pre_save|cropped_attachment_(id|metadata)|menu_quick_search_args)|admin_post_thumbnail_(html|size))$/i';
 
     /** @var array<string, string> the id of the only callback of a hook, '?' if it is unknown or there are several */
     private static array $callbacks = [];
@@ -43,11 +44,6 @@ final class RequestCallbacks
 
     public static function add(string $hook_name, ?string $callback_id): void
     {
-        // a name with a variable part is not known
-        if (str_contains($hook_name, '{$')) {
-            return;
-        }
-
         $callback_id ??= '?';
         self::$callbacks[$hook_name] = (self::$callbacks[$hook_name] ?? $callback_id) === $callback_id ? $callback_id : '?';
     }
@@ -57,12 +53,16 @@ final class RequestCallbacks
      */
     public static function findHooks(string $callback_id): array
     {
-        // a hook with another callback is not among them, as that one can have the check
-        $hook_names = array_filter(
-            array_keys(self::$callbacks, $callback_id, true),
-            static fn(string $hook_name): bool => preg_match(self::SKIPPED, $hook_name) !== 1
-                && ! isset(self::$callbacks[(string) preg_replace('/^(wp_ajax|admin_post)_/', '$1_nopriv_', $hook_name)]),
-        );
+        $hook_names = [];
+        foreach (array_keys(self::$callbacks, $callback_id, true) as $hook_name) {
+            $public_name = (string) preg_replace('/^(wp_ajax|admin_post)_/', '$1_nopriv_', $hook_name);
+            // a hook with another callback is not among them, as that one can have the check
+            $others = array_filter(array_keys(self::$callbacks), static fn(string $other): bool => $other !== $hook_name && (fnmatch($other, $hook_name) || fnmatch($other, $public_name)));
+            if ($others === [] && preg_match(self::SKIPPED, $hook_name) !== 1) {
+                $hook_names[] = $hook_name;
+            }
+        }
+
         sort($hook_names);
 
         return $hook_names;

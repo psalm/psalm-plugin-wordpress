@@ -93,6 +93,7 @@ final class Plugin implements PluginEntryPointInterface, PluginInitConfigInterfa
 
         HookRegistry::reset();
         RequestCallbacks::reset();
+        HookCollector::$readsCallbacks = $options->useDefaultStubs;
         DeprecatedCoreHooks::reset();
         HookCallHandler::$reportAllUnknownHooks = $options->reportAllUnknownHooks;
         HookCallHandler::$requireAllParams = $options->requireAllParams;

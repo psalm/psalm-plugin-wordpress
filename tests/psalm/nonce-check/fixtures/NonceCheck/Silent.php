@@ -5,6 +5,7 @@ namespace NonceCheck\Silent;
 use function add_action as on;
 
 const SELECT_SHOP = 'SELECT ID FROM shop WHERE name = %s';
+const SAVE = 'save';
 
 function verify(): void {}
 
@@ -45,6 +46,7 @@ add_action('wp_ajax_nonce_unknown_method', static function (): void { global $wp
 add_action('wp_ajax_nonce_filter', static function (): void { foreach (array_filter([1, 2], 'NonceCheck\Silent\can_delete') as $id) { wp_delete_post($id); } });
 add_action('wp_ajax_nonce_map_deep', static function (): void { update_option('nonce_shop', map_deep($_POST['ids'], __NAMESPACE__ . '\can_delete')); });
 add_action('wp_ajax_nonce_map', static function (): void { update_option('nonce_shop', array_map('absint', array_filter((array) $_POST['ids']))); }); // error: MissingNonceCheck
+add_action('wp_ajax_nonce_args', static function (): void { $args = [[1, 2], 'NonceCheck\Silent\can_delete']; foreach (array_filter(...$args) as $id) { wp_delete_post($id); } });
 add_action('wp_ajax_nonce_action', static function (): void { do_action('nonce_before_delete'); update_option('nonce_shop', $_POST['id']); });
 add_action('wp_ajax_nonce_include', static function (): void { require_once ABSPATH . 'wp-admin/includes/post.php'; update_option('nonce_shop', $_POST['id']); });
 add_action('wp_ajax_nonce_hooking', static function (): void { add_action('save_post', static function (int $id): void { delete_post_meta($id, 'nonce_shop', $id); }); });
@@ -71,10 +73,17 @@ add_action('wp_ajax_nonce_twice', __NAMESPACE__ . '\delete_twice');
 add_action('wp_ajax_nonce_twice', __NAMESPACE__ . '\delete_twice', 20);
 function delete_twice(): void { update_option('nonce_shop', $_POST['id']); } // error: MissingNonceCheck
 
+// the value of a constant in the name is not always known, so the first callback can run for any hook that fits
+on('wp_ajax_nonce_order_' . SAVE, static function (): void { check_ajax_referer('nonce_shop'); }, 1);
+add_action('wp_ajax_nonce_order_save', static function (): void { update_option('nonce_shop', $_POST['id']); });
+add_action('admin_post_nonce_order_save', static function (): void { update_option('nonce_shop', $_POST['id']); }); // error: MissingNonceCheck
+
 // public on purpose
 add_action('wp_ajax_nopriv_nonce_vote', '__return_null');
 add_action('wp_ajax_nonce_vote', static function (): void { update_post_meta(1, 'vote', absint($_POST['vote'])); });
 add_action('admin_post_nopriv_nonce_signup', static function (): void { update_post_meta(1, 'vote', absint($_POST['vote'])); });
+add_action('wp_ajax_nopriv_nonce_rating_' . SAVE, '__return_null');
+add_action('wp_ajax_nonce_rating_save', static function (): void { update_post_meta(1, 'rating', absint($_POST['rating'])); });
 add_action('admin_post_nonce_signout', static function (): void { update_post_meta(1, 'vote', absint($_POST['vote'])); }); // error: MissingNonceCheck
 
 add_action('wp_ajax_nonce_dismiss_tip', static function (): void { update_option('nonce_tip', wp_unslash($_POST['id'])); });
@@ -86,8 +95,11 @@ add_action('wp_ajax_nonce_color', static function (): void { update_user_meta(ge
 // WordPress checks the requests of its own hooks
 add_action('wp_ajax_query-themes', static function (): void { update_option('nonce_shop', $_POST['id']); });
 
-// no request: WordPress fires this hook by its name
+// no request: WordPress or the project fires these hooks by their names
 add_action('wp_ajax_crop_image_pre_save', static function (): void { update_option('nonce_shop', $_POST['id']); });
+add_action('wp_ajax_cropped_attachment_id', static function (int $id): int { update_post_meta($id, 'nonce_crop', $id); return $id; });
+add_action('wp_ajax_nonce_total', static function (int $total): int { update_option('nonce_total', $total); return $total; });
+echo (int) apply_filters('wp_ajax_nonce_total', 1);
 
 // add_action() calls add_filter(), so WordPress runs both
 add_filter('wp_ajax_nonce_filtered', '__return_null');
