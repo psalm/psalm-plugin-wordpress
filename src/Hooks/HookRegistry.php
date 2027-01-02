@@ -34,7 +34,14 @@ final class HookRegistry
     private static array $deprecatedNames = [];
 
     /** @var array<string, true> by name, with VARIABLE for each variable part */
-    private static array $notices = [];
+    private static array $deprecatedByProject = [];
+
+    /**
+     * Whether every declaration of a hook has the "@deprecated" tag, by the name of a kind and the name with VARIABLE
+     *
+     * @var array<string, array<string, bool>>
+     */
+    private static array $tags = [];
 
     /**
      * The patterns among the names of the hooks: `names` finds one by its spelling with VARIABLE, `regexps` has the one of
@@ -55,7 +62,8 @@ final class HookRegistry
         self::$kinds = [];
         self::$collectedKinds = [];
         self::$deprecatedNames = [];
-        self::$notices = [];
+        self::$deprecatedByProject = [];
+        self::$tags = [];
         self::$patterns = null;
         self::$index = [];
     }
@@ -117,16 +125,34 @@ final class HookRegistry
     }
 
     /**
-     * Whether the project itself tells the users of the hook that it is deprecated.
+     * Whether the project itself calls the hook deprecated, with a notice or an "@deprecated" tag.
      */
-    public static function hasDeprecationNotice(string $hook_name): bool
+    public static function isDeprecatedByProject(string $hook_name): bool
     {
-        return isset(self::$notices[HookName::replaceVariables($hook_name, self::VARIABLE)]);
+        return isset(self::$deprecatedByProject[HookName::replaceVariables($hook_name, self::VARIABLE)]);
     }
 
-    public static function addDeprecationNotice(string $hook_name): void
+    public static function addDeprecatedByProject(string $hook_name): void
     {
-        self::$notices[HookName::replaceVariables($hook_name, self::VARIABLE)] = true;
+        self::$deprecatedByProject[HookName::replaceVariables($hook_name, self::VARIABLE)] = true;
+    }
+
+    /**
+     * Deprecates the hooks that have the tag in every declaration, which is known only after the last one.
+     */
+    public static function deprecateTagged(): void
+    {
+        foreach (self::$hooks as $hook_name => $hook) {
+            if (self::isTagged($hook_name, $hook)) {
+                self::$hooks[$hook_name] = self::deprecate($hook, true);
+            }
+        }
+
+        foreach (self::$secondHooks as $hook_name => $hook) {
+            if (self::isTagged($hook_name, $hook)) {
+                self::$secondHooks[$hook_name] = self::deprecate($hook, true);
+            }
+        }
     }
 
     /**
@@ -178,8 +204,9 @@ final class HookRegistry
      * @param array<int<0, max>, Union> $types
      * @param bool $has_unknown_args whether there may be other arguments than $types
      * @param bool $passes_references whether a callback can take some argument by reference
+     * @param bool $has_deprecated_tag whether the docblock of the declaration has "@deprecated"
      */
-    public static function register(string $hook_name, ?HookKind $kind, array $types, bool $is_deprecated, bool $has_unknown_args = false, bool $passes_references = false): void
+    public static function register(string $hook_name, ?HookKind $kind, array $types, bool $is_deprecated, bool $has_unknown_args = false, bool $passes_references = false, bool $has_deprecated_tag = false): void
     {
         // patterns like "{$group}/{$event}" or "{$__CLASS__}_init" match unrelated hooks, and the action of the core for
         // a change of the post status matches "woocommerce_add_to_cart".
@@ -188,10 +215,13 @@ final class HookRegistry
             $types = [];
             $is_deprecated = false;
             $has_unknown_args = true;
+            $has_deprecated_tag = false;
         }
 
         if ($kind !== null) {
             self::$kinds[$kind->name][$hook_name] = true;
+            $name = HookName::replaceVariables($hook_name, self::VARIABLE);
+            self::$tags[$kind->name][$name] = $has_deprecated_tag && (self::$tags[$kind->name][$name] ?? true);
             $is_deprecated = $is_deprecated || isset(self::$deprecatedNames[$hook_name]);
         } elseif ($is_deprecated) {
             self::$deprecatedNames[$hook_name] = true;
@@ -260,6 +290,11 @@ final class HookRegistry
         } else {
             self::$hooks[$hook_name] = $hook;
         }
+    }
+
+    private static function isTagged(string $hook_name, Hook $hook): bool
+    {
+        return $hook->kind !== null && (self::$tags[$hook->kind->name][HookName::replaceVariables($hook_name, self::VARIABLE)] ?? false);
     }
 
     private static function deprecate(Hook $hook, bool $is_deprecated): Hook

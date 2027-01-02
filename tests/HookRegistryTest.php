@@ -49,11 +49,11 @@ final class HookRegistryTest extends TestCase
     }
 
     #[Test]
-    public function a_notice_is_for_all_spellings_of_a_pattern(): void
+    public function a_deprecation_by_the_project_is_for_all_spellings_of_a_pattern(): void
     {
-        HookRegistry::addDeprecationNotice('acme_{$status}');
-        self::assertTrue(HookRegistry::hasDeprecationNotice('acme_{$order->status}'));
-        self::assertFalse(HookRegistry::hasDeprecationNotice('acme_{$status}_paid'));
+        HookRegistry::addDeprecatedByProject('acme_{$status}');
+        self::assertTrue(HookRegistry::isDeprecatedByProject('acme_{$order->status}'));
+        self::assertFalse(HookRegistry::isDeprecatedByProject('acme_{$status}_paid'));
     }
 
     #[Test]

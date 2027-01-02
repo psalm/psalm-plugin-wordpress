@@ -38,6 +38,7 @@ final class HookCollector implements AfterCodebasePopulatedInterface
             }
         }
 
+        HookRegistry::deprecateTagged();
         HookRegistry::indexNames();
     }
 

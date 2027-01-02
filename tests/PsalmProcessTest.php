@@ -59,6 +59,46 @@ final class PsalmProcessTest extends TestCase
     }
 
     #[Test]
+    public function tag_deprecates_a_hook_only_if_every_call_of_the_project_has_it(): void
+    {
+        $tag = "/** @deprecated 2.0 */\n";
+        $this->write('src/a_publisher.php', <<<EOD
+            <?php
+            {$tag}do_action( 'tags_e2e_first' );
+            do_action( 'tags_e2e_last' );
+            {$tag}do_action( 'tags_e2e_only' );
+            {$tag}do_action( 'tags_e2e_vendor' );
+            {$tag}do_action( 'tags_e2e_ignored' );
+            EOD);
+        $this->write('src/b_subscriber.php', <<<'EOD'
+            <?php
+            add_action( 'tags_e2e_first', function (): void {} );
+            add_action( 'tags_e2e_last', function (): void {} );
+            add_action( 'tags_e2e_only', function (): void {} );
+            add_action( 'tags_e2e_vendor', function (): void {} );
+            add_action( 'tags_e2e_ignored', function (): void {} );
+            EOD);
+        $this->write('src/c_publisher.php', "<?php\ndo_action( 'tags_e2e_first' );\n{$tag}do_action( 'tags_e2e_last' );\n");
+
+        // calls without the tag in code of others, which the project requires
+        mkdir($this->dir . '/src/ignored');
+        $this->write('src/ignored/library.php', "<?php\ndo_action( 'tags_e2e_ignored' );\n");
+        $this->write('vendor/library.php', "<?php\ndo_action( 'tags_e2e_vendor' );\n");
+        $this->write('src/z_require.php', "<?php\nrequire_once __DIR__ . '/ignored/library.php';\nrequire_once __DIR__ . '/../vendor/library.php';\n");
+
+        $expected = [
+            'b_subscriber.php: DeprecatedHook: Hook "tags_e2e_ignored" is deprecated',
+            'b_subscriber.php: DeprecatedHook: Hook "tags_e2e_only" is deprecated',
+            'b_subscriber.php: DeprecatedHook: Hook "tags_e2e_vendor" is deprecated',
+        ];
+        $deprecated = static fn(array $issues): array => array_values(preg_grep('/: DeprecatedHook:/', $issues));
+
+        $ignored = "<ignoreFiles><directory name=\"$this->dir/src/ignored\" /></ignoreFiles>";
+        self::assertSame($expected, $deprecated($this->runPsalm(1, projectFiles: $ignored)));
+        self::assertSame($expected, $deprecated($this->runPsalm(3, projectFiles: $ignored)));
+    }
+
+    #[Test]
     public function broken_docblock_in_another_stub_is_reported(): void
     {
         $this->write('custom_stubs.php', "<?php\n/** @return array{ */\nfunction broken_docblock() {\n    return [];\n}\n");

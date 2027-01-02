@@ -48,6 +48,7 @@ trait RunsPsalm
         ?string $plugins = null,
         string $attributes = '',
         string $elements = '',
+        string $projectFiles = '',
     ): array {
         $stubs = $stubFile === null ? '' : "<stubs><file name=\"$stubFile\" /></stubs>";
         $plugins ??= sprintf('<pluginClass class="%s">%s</pluginClass>', Plugin::class, $pluginConfig);
@@ -60,6 +61,7 @@ trait RunsPsalm
             <psalm xmlns="https://getpsalm.org/schema/config" resolveFromConfigFile="false" $attributes>
                 <projectFiles>
                     <directory name="$this->dir/src" />
+                    $projectFiles
                 </projectFiles>
                 $stubs
                 $elements

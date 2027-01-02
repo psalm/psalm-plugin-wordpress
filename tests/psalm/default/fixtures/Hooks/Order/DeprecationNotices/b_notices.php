@@ -1,4 +1,4 @@
-<?php // The notices for the hooks of a_publisher.php, and the invocation of another one
+<?php // The notices for the hooks of a_publisher.php, and another one without a tag
 
 namespace Hooks\Order\DeprecationNotices;
 
@@ -11,5 +11,6 @@ function tell( string $event ): void {
 
 /** @deprecated 2.0 */
 do_action( 'order_notices_closed', 1 );
-do_action( 'order_notices_tagged', 2 ); // error: DeprecatedHook "Hook "order_notices_tagged" is deprecated"
+do_action( 'order_notices_tagged', 2 );
 add_action( 'order_notices_closed', function ( int $id ): void {} ); // error: DeprecatedHook "Hook "order_notices_closed" is deprecated"
+add_action( 'order_notices_tagged', function ( int $id ): void {} );

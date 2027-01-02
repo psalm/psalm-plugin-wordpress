@@ -1,0 +1,51 @@
+<?php // A tag counts per kind and for every spelling of a dynamic name, and takes nothing back from WordPress or a notice
+
+namespace Hooks\DeprecatedTags\OtherRules;
+
+// only the action is deprecated
+/** @deprecated 2.0 */
+do_action( 'other_rules_both' ); // error: HookNameCollision "is also a filter"
+apply_filters( 'other_rules_both', 1 ); // error: HookNameCollision "is also an action"
+add_filter( 'other_rules_both', '__return_zero' );
+add_action( 'other_rules_both', function (): void {} ); // error: DeprecatedHook "Hook "other_rules_both" is deprecated"
+
+// the name of the variable does not matter
+function change( string $status, string $event ): void {
+	/** @deprecated 2.0 */
+	do_action( "other_rules_tag_first_{$status}" );
+	do_action( "other_rules_tag_first_{$event}" );
+
+	do_action( "other_rules_tag_last_{$status}" );
+	/** @deprecated 2.0 */
+	do_action( "other_rules_tag_last_{$event}" );
+
+	/** @deprecated 2.0 */
+	do_action( "other_rules_always_{$status}" );
+}
+
+add_action( 'other_rules_tag_first_paid', function (): void {} );
+add_action( 'other_rules_tag_last_paid', function (): void {} );
+add_action( 'other_rules_always_paid', function (): void {} ); // error: DeprecatedHook "Hook "other_rules_always_paid" is deprecated"
+
+// WordPress has "save_post" without a tag
+function save( \WP_Post $post ): void {
+	/** @deprecated 2.0 */
+	do_action( 'save_post', $post->ID, $post, true );
+}
+
+add_action( 'save_post', function (): void {} );
+
+// WordPress deprecated this one
+function edit( \WP_Term $term ): void {
+	/** @deprecated 2.0 */
+	do_action( 'edit_tag_form', $term );
+}
+
+add_action( 'edit_tag_form', function (): void {} ); // error: DeprecatedHook "Hook "edit_tag_form" is deprecated, use"
+
+// a notice counts, whatever the other calls say
+/** @deprecated 2.0 */
+do_action( 'other_rules_noticed' );
+do_action( 'other_rules_noticed' );
+_deprecated_hook( 'other_rules_noticed', '2.0' );
+add_action( 'other_rules_noticed', function (): void {} ); // error: DeprecatedHook "Hook "other_rules_noticed" is deprecated"
