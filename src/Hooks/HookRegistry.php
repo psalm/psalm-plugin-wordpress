@@ -18,8 +18,23 @@ final class HookRegistry
     /** @var array<string, Hook> by name or pattern */
     private static array $hooks = [];
 
+    /** @var array<string, Hook> those with the name of a hook of the other kind that is in $hooks */
+    private static array $secondHooks = [];
+
     /** @var array<string, true> */
     private static array $guesses = [];
+
+    /** @var array<string, array<string, true>> the names of the hooks by the name of a kind, as one name can have both */
+    private static array $kinds = [];
+
+    /** @var array<string, array<string, true>> $kinds before the analysis */
+    private static array $collectedKinds = [];
+
+    /** @var array<string, true> the names in calls to "_deprecated_hook", which can come before the declarations */
+    private static array $deprecatedNames = [];
+
+    /** @var array<string, true> by name, with VARIABLE for each variable part */
+    private static array $notices = [];
 
     /**
      * The patterns among the names of the hooks: `names` finds one by its spelling with VARIABLE, `regexps` has the one of
@@ -35,7 +50,12 @@ final class HookRegistry
     public static function reset(): void
     {
         self::$hooks = [];
+        self::$secondHooks = [];
         self::$guesses = [];
+        self::$kinds = [];
+        self::$collectedKinds = [];
+        self::$deprecatedNames = [];
+        self::$notices = [];
         self::$patterns = null;
         self::$index = [];
     }
@@ -45,7 +65,14 @@ final class HookRegistry
      */
     public static function find(string $hook_name, HookKind $kind): ?Hook
     {
-        return self::$hooks[$hook_name] ?? self::findPattern($hook_name, $kind);
+        return self::findExact($hook_name, $kind) ?? self::findPattern($hook_name, $kind);
+    }
+
+    private static function findExact(string $hook_name, HookKind $kind): ?Hook
+    {
+        $hook = self::$hooks[$hook_name] ?? null;
+
+        return $hook === null || $hook->kind === $kind ? $hook : self::$secondHooks[$hook_name] ?? $hook;
     }
 
     /**
@@ -70,19 +97,63 @@ final class HookRegistry
     }
 
     /**
-     * Makes the hooks known by now the ones that findSimilar() suggests. A worker of the analysis registers more, but
-     * the others don't know them.
+     * Whether the project or WordPress has a hook of this kind with exactly this name. Like findSimilar(), it doesn't
+     * know the hooks that only a worker of the analysis found.
+     */
+    public static function wasCollectedAs(string $hook_name, HookKind $kind): bool
+    {
+        return isset(self::$collectedKinds[$kind->name][$hook_name]);
+    }
+
+    /**
+     * Whether the hook can be of this kind, even if find() knows it only as one of the other kind.
+     */
+    public static function hasKind(string $hook_name, HookKind $kind): bool
+    {
+        if (isset(self::$kinds[$kind->name][$hook_name]) || self::isGuess($hook_name)) {
+            return true;
+        }
+
+        self::$patterns ??= self::getPatterns();
+        foreach (self::$patterns['regexps'] as $pattern => [, $possible_match]) {
+            if (isset(self::$kinds[$kind->name][$pattern]) && preg_match($possible_match, $hook_name) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether the project itself tells the users of the hook that it is deprecated.
+     */
+    public static function hasDeprecationNotice(string $hook_name): bool
+    {
+        return isset(self::$notices[HookName::replaceVariables($hook_name, self::VARIABLE)]);
+    }
+
+    public static function addDeprecationNotice(string $hook_name): void
+    {
+        self::$notices[HookName::replaceVariables($hook_name, self::VARIABLE)] = true;
+    }
+
+    /**
+     * Makes the hooks known by now the ones that findSimilar() and wasCollectedAs() use. A worker of the analysis
+     * registers more, but the others don't know them.
      */
     public static function indexNames(): void
     {
+        self::$collectedKinds = self::$kinds;
         self::$index = [];
-        foreach (self::$hooks as $hook_name => $hook) {
-            if ($hook->kind === null || $hook->isDeprecated) {
-                continue;
-            }
+        foreach ([ self::$hooks, self::$secondHooks ] as $hooks) {
+            foreach ($hooks as $hook_name => $hook) {
+                if ($hook->kind === null || $hook->isDeprecated) {
+                    continue;
+                }
 
-            foreach (self::getKeys($hook_name, $hook->kind) as $key => $word) {
-                self::$index[$key][] = [ $hook_name, $word ];
+                foreach (self::getKeys($hook_name, $hook->kind) as $key => $word) {
+                    self::$index[$key][] = [ $hook_name, $word ];
+                }
             }
         }
     }
@@ -118,11 +189,20 @@ final class HookRegistry
      */
     public static function register(string $hook_name, ?HookKind $kind, array $types, bool $is_deprecated, bool $has_unknown_args = false, bool $passes_references = false): void
     {
-        // patterns like "{$group}/{$event}" or "{$__CLASS__}_init" match unrelated hooks.
-        if (str_contains($hook_name, '{$__') || preg_match('/\w/', HookName::replaceVariables($hook_name, '')) !== 1) {
+        // patterns like "{$group}/{$event}" or "{$__CLASS__}_init" match unrelated hooks, and the action of the core for
+        // a change of the post status matches "woocommerce_add_to_cart".
+        $is_transition = $kind === HookKind::Action && $hook_name === '{$old_status}_to_{$new_status}';
+        if ($is_transition || str_contains($hook_name, '{$__') || preg_match('/\w/', HookName::replaceVariables($hook_name, '')) !== 1) {
             $types = [];
             $is_deprecated = false;
             $has_unknown_args = true;
+        }
+
+        if ($kind !== null) {
+            self::$kinds[$kind->name][$hook_name] = true;
+            $is_deprecated = $is_deprecated || isset(self::$deprecatedNames[$hook_name]);
+        } elseif ($is_deprecated) {
+            self::$deprecatedNames[$hook_name] = true;
         }
 
         $known = self::$hooks[$hook_name] ?? null;
@@ -132,9 +212,18 @@ final class HookRegistry
 
         // calls to "_deprecated_hook" say nothing else about the hook.
         if ($known !== null && $kind === null) {
-            self::$hooks[$hook_name] = new Hook($known->kind, $known->types, $known->isDeprecated || $is_deprecated, $known->minimumInvokeArgs, $known->passesReferences);
+            self::$hooks[$hook_name] = self::deprecate($known, $is_deprecated);
+            if (isset(self::$secondHooks[$hook_name])) {
+                self::$secondHooks[$hook_name] = self::deprecate(self::$secondHooks[$hook_name], $is_deprecated);
+            }
 
             return;
+        }
+
+        // an action and a filter of the same name have their own arguments.
+        $is_second = $known?->kind !== null && $known->kind !== $kind;
+        if ($is_second) {
+            $known = self::$secondHooks[$hook_name] ?? null;
         }
 
         // a filter needs a value.
@@ -147,10 +236,6 @@ final class HookRegistry
                 $minimum_invoke_args = min($known->minimumInvokeArgs, $minimum_invoke_args);
             }
 
-            // the name can be the one of an action and of a filter: the kind belongs to the types.
-            if ($types === []) {
-                $kind = $known->kind ?? $kind;
-            }
             // if we have more types than already registered, we overwrite existing ones, but keep additional ones (array_merge would combine them which is wrong)
             // except where type is "mixed" and we have a more specific type, we keep the more specific type
             // we do not merge types together, as this would lead to a complete chaos and no PHPDocs matching up whatsoever.
@@ -177,7 +262,17 @@ final class HookRegistry
             ksort($types);
         }
 
-        self::$hooks[$hook_name] = new Hook($kind, array_values($types), $is_deprecated, $minimum_invoke_args, $passes_references);
+        $hook = new Hook($kind, array_values($types), $is_deprecated, $minimum_invoke_args, $passes_references);
+        if ($is_second) {
+            self::$secondHooks[$hook_name] = $hook;
+        } else {
+            self::$hooks[$hook_name] = $hook;
+        }
+    }
+
+    private static function deprecate(Hook $hook, bool $is_deprecated): Hook
+    {
+        return new Hook($hook->kind, $hook->types, $hook->isDeprecated || $is_deprecated, $hook->minimumInvokeArgs, $hook->passesReferences);
     }
 
     /**
@@ -225,17 +320,17 @@ final class HookRegistry
         // the hook name has a variable, so we first check it against hooks that use a variable too only, to see if we get a match here already.
         $pattern = self::$patterns['names'][HookName::replaceVariables($hook_name, self::VARIABLE)] ?? null;
         if ($pattern !== null) {
-            $hook = self::$hooks[$pattern];
+            $hook = self::findExact($pattern, $kind);
 
             // null: action used as filter, or the other way around.
-            return $hook->kind === $kind ? $hook : null;
+            return $hook?->kind === $kind ? $hook : null;
         }
 
         $is_possible = false;
         foreach (self::$patterns['regexps'] as $pattern => [ $sure_match, $possible_match ]) {
-            $hook = self::$hooks[$pattern];
+            $hook = self::findExact($pattern, $kind);
             // don't match actions with filters here, so we will get an error later on.
-            if ($hook->kind !== $kind) {
+            if ($hook?->kind !== $kind) {
                 continue;
             }
 

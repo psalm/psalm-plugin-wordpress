@@ -9,6 +9,7 @@ use Psalm\Plugin\EventHandler\AfterEveryFunctionCallAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
 use Psalm\Plugin\EventHandler\Event\AfterEveryFunctionCallAnalysisEvent;
 use Psalm\WordPressPlugin\Issue\PrivateWordPressFunction;
+use Psalm\WordPressPlugin\ProjectFunction;
 use Psalm\WordPressPlugin\Stubs;
 
 /**
@@ -43,13 +44,9 @@ final class PrivateFunctionHandler implements AfterCodebasePopulatedInterface, A
             return;
         }
 
-        $codebase = $event->getCodebase();
         $source = $event->getStatementsSource();
-        // Psalm takes the stub even if the project declares the function, globally or in the namespace of the call
-        foreach ([ $function_id, $source->getNamespace() . '\\' . $function_id ] as $name) {
-            if ($codebase->functions->isDeclaredInCode($name, $codebase->scanner)) {
-                return;
-            }
+        if (ProjectFunction::isDeclared($function_id, $event->getExpr(), $source, $event->getCodebase())) {
+            return;
         }
 
         IssueBuffer::accepts(

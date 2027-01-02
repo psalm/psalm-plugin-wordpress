@@ -151,6 +151,48 @@ final class PsalmProcessTest extends TestCase
     }
 
     #[Test]
+    public function issue_handler_of_the_user_brings_back_an_issue_of_templates(): void
+    {
+        $this->write('src/template.php', "<?php\nglobal \$post;\necho \$title;\n");
+
+        $issues = $this->runPsalm(1, elements: '<issueHandlers><UndefinedGlobalVariable errorLevel="error" /></issueHandlers>');
+
+        self::assertSame(
+            ['template.php: UndefinedGlobalVariable: Cannot find referenced variable $title in global scope'],
+            array_values(preg_grep('/: (InvalidGlobal|UndefinedGlobalVariable):/', $issues)),
+        );
+    }
+
+    #[Test]
+    public function check_of_a_global_is_reported_only_for_a_type_of_the_user(): void
+    {
+        $this->write('src/wpdb.php', <<<'EOD'
+            <?php
+            function has_wpdb(): bool {
+                global $wpdb;
+                if ( ! $wpdb ) {
+                    return false;
+                }
+
+                return true;
+            }
+            if ( ! $wpdb ) {
+                return;
+            }
+            EOD);
+
+        self::assertSame([], $this->runPsalm(1, attributes: 'errorLevel="4"'));
+        // the same type as the one of the plugin
+        self::assertSame(
+            [
+                'wpdb.php: TypeDoesNotContainType: Type wpdb for $wpdb is never falsy',
+                'wpdb.php: TypeDoesNotContainType: Type wpdb for $wpdb is never falsy',
+            ],
+            $this->runPsalm(1, attributes: 'errorLevel="4"', elements: '<globals><var name="wpdb" type="wpdb" /></globals>'),
+        );
+    }
+
+    #[Test]
     public function private_function_is_an_error_only_on_error_level_1(): void
     {
         $this->write('src/cron.php', "<?php\n_get_cron_array();\n");
@@ -190,6 +232,20 @@ final class PsalmProcessTest extends TestCase
     }
 
     #[Test]
+    public function wp_parse_str_writes_an_undefined_variable_without_helper_stubs(): void
+    {
+        $this->write('src/parse_str.php', <<<'EOD'
+            <?php
+            wp_parse_str( 'a=1', $undefined );
+            $defined = '';
+            wp_parse_str( 'a=1', $defined );
+            echo count( $undefined ), count( $defined );
+            EOD);
+
+        self::assertSame([], $this->runPsalm(1, attributes: 'rememberPropertyAssignmentsAfterCall="false"'));
+    }
+
+    #[Test]
     public function filter_may_change_a_property_that_psalm_does_not_remember(): void
     {
         $this->write('src/importer.php', <<<'EOD'
@@ -222,6 +278,27 @@ final class PsalmProcessTest extends TestCase
             EOD);
 
         self::assertSame([], $this->runPsalm(1, attributes: 'rememberPropertyAssignmentsAfterCall="false"'));
+    }
+
+    #[Test]
+    public function functions_that_wordpress_defines_for_older_php_versions_exist(): void
+    {
+        $this->write('src/polyfills.php', <<<'EOD'
+            <?php
+            namespace Acme;
+
+            echo str_contains( mb_str_pad( 'a', 3 ), 'a' ) || array_first( [ 'a' ] ) === 'b' ? 'yes' : 'no';
+            \Missing\str_contains( 'a', 'a' );
+            EOD);
+        // the rest of the message and the namespace in it depend on the PHP version that runs Psalm
+        $undefined = fn(string $pluginConfig = ''): array => preg_replace(
+            '/^polyfills\.php: UndefinedFunction: Function (?:Acme\\\\)?(\S+) .*/',
+            '$1',
+            $this->runPsalm(1, pluginConfig: $pluginConfig, attributes: 'phpVersion="7.4"'),
+        );
+
+        self::assertEqualsCanonicalizing(['Missing\str_contains', 'mb_str_pad'], $undefined());
+        self::assertEqualsCanonicalizing(['Missing\str_contains', 'array_first', 'mb_str_pad', 'str_contains'], $undefined('<useDefaultStubs value="false" />'));
     }
 
     #[Test]

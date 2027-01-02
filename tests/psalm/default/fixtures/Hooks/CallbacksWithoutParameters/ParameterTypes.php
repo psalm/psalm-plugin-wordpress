@@ -1,4 +1,4 @@
-<?php // The types of the callback parameters, the return type and an explicit accepted_args are checked
+<?php // The types of the callback parameters and the return type are checked
 
 // wrong type of an optional param
 /** @param string $content The content. */
@@ -17,11 +17,3 @@ function np_invalid_return(): int {
 }
 
 add_filter( 'np_invalid_return', 'np_invalid_return' ); // error: InvalidScalarArgument "callable[impure]():int provided"
-
-// explicit accepted_args on a hook with a param
-/** @param string $content The content. */
-do_action( 'np_invalid_explicit', 'a' );
-
-function np_invalid_explicit(): void {}
-
-add_action( 'np_invalid_explicit', 'np_invalid_explicit', 10, 1 ); // error: PossiblyInvalidArgument "possibly different type callable[impure]():void"

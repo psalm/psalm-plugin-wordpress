@@ -47,6 +47,7 @@ trait RunsPsalm
         string $pluginConfig = '',
         ?string $plugins = null,
         string $attributes = '',
+        string $elements = '',
     ): array {
         $stubs = $stubFile === null ? '' : "<stubs><file name=\"$stubFile\" /></stubs>";
         $plugins ??= sprintf('<pluginClass class="%s">%s</pluginClass>', Plugin::class, $pluginConfig);
@@ -61,6 +62,7 @@ trait RunsPsalm
                     <directory name="$this->dir/src" />
                 </projectFiles>
                 $stubs
+                $elements
                 <plugins>
                     $plugins
                 </plugins>
@@ -72,7 +74,7 @@ trait RunsPsalm
             [PHP_BINARY, $root . '/vendor/bin/psalm', '-c', $this->dir . '/psalm.xml', '--no-cache', '--no-progress', '--output-format=json', '--threads=' . $threads],
             [1 => ['pipe', 'w'], 2 => ['file', $this->dir . '/stderr', 'w']],
             $pipes,
-            $root,
+            $this->dir, // in $root Psalm takes the polyfills of our vendor for a part of the project
         );
         self::assertIsResource($process);
         $output = (string) stream_get_contents($pipes[1]);

@@ -3,10 +3,10 @@
 The end of the message says what is wrong:
 
 * `not found. Did you mean "..."?`: Psalm doesn't know the hook, but knows one with almost the same name. This is probably a typo. WordPress accepts any name without an error, so your function just never runs.
-* `is an action not a filter`, or the other way around: you used `add_filter()` for an action, or `add_action()` for a filter. WordPress still runs your function, but Psalm can't check whether its parameters and its return value fit the hook.
+* `is an action not a filter`, or the other way around: `did_action()` or `did_filter()` uses a hook of the other kind, so it always returns 0. `add_action()`, `add_filter()` and similar functions work with both kinds, as in WordPress. For `do_action()` and `apply_filters()`, Psalm reports [`HookNameCollision`](HookNameCollision.md).
 * `not found` without a suggestion: Psalm doesn't know the hook, and your project [reports every unknown hook](#every-unknown-hook).
 
-Psalm checks the same in `remove_action()`, `has_filter()` and similar functions.
+Psalm checks the name also in `remove_action()`, `has_filter()` and similar functions.
 
 ## Example
 
@@ -16,24 +16,23 @@ The comments show what Psalm prints:
 // HookNotFound: Hook "save_posts" not found. Did you mean "save_post"?
 add_action( 'save_posts', 'shop_clear_price' );
 
-// HookNotFound: Hook "pre_get_posts" is an action not a filter
-add_filter( 'pre_get_posts', 'shop_add_products' );
+// HookNotFound: Hook "the_content" is a filter not an action
+if ( did_action( 'the_content' ) ) {
+    wp_enqueue_style( 'shop-content' );
+}
 ```
 
 Correct the name, or use the other function:
 
 ```php
 add_action( 'save_post', 'shop_clear_price' );
-add_action( 'pre_get_posts', 'shop_add_products' );
+
+if ( did_filter( 'the_content' ) ) {
+    wp_enqueue_style( 'shop-content' );
+}
 
 function shop_clear_price( int $post_id ): void {
     delete_transient( "shop_price_$post_id" );
-}
-
-function shop_add_products( WP_Query $query ): void {
-    if ( $query->is_main_query() && $query->is_home() ) {
-        $query->set( 'post_type', [ 'post', 'product' ] );
-    }
 }
 ```
 
@@ -57,4 +56,4 @@ There are [more ways to silence an issue](index.md#silence-an-issue), for exampl
 
 ## Every unknown hook
 
-With the option [`reportAllUnknownHooks`](../hooks.md#unknown-hooks), Psalm reports each hook that it doesn't know, not only likely typos. This includes hooks that WordPress deprecated, such as `allowed_block_types`. Use the replacement, here `allowed_block_types_all`.
+With the option [`reportAllUnknownHooks`](../hooks.md#unknown-hooks), Psalm reports each hook that it doesn't know, not only likely typos. It knows the hooks that WordPress deprecated, see [`DeprecatedHook`](DeprecatedHook.md).

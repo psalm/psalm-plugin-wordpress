@@ -175,6 +175,10 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         }
 
         $is_deprecated = str_contains($function, '_deprecated');
+        if ($is_deprecated) {
+            HookRegistry::addDeprecationNotice($hook_name);
+        }
+
         $types = $kind === null ? [] : $this->getArgumentTypes($node, $args_position, $name_param === 'hook');
         $has_unknown_args = $types === null;
         if ($kind !== null && $doc !== null) {
@@ -238,12 +242,8 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         }
 
         $args = CallArgument::find($call->args, $args_position, 'args');
-        if ($args === null && $is_cron) {
-            return [];
-        }
-
-        // an action without arguments passes an empty string, but not an empty array of them.
-        if (! $args instanceof Array_ || (! $is_cron && $args->items === [])) {
+        // an action without arguments passes an empty string, but not an empty array of them, as WP-Cron does.
+        if (! $args instanceof Array_ || $args->items === []) {
             return null;
         }
 

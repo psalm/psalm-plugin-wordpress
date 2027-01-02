@@ -9,7 +9,7 @@
  */
 
 /**
- * @param string|int|float $text
+ * @param scalar|null $text
  * @return string
  * @psalm-taint-escape html
  * @psalm-taint-escape has_quotes
@@ -19,7 +19,7 @@
 function esc_html($text) {}
 
 /**
- * @param string|int|float $text
+ * @param scalar|null $text
  * @return string
  * @psalm-taint-escape html
  * @psalm-taint-escape has_quotes
@@ -29,7 +29,7 @@ function esc_html($text) {}
 function esc_attr($text) {}
 
 /**
- * @param string|int|float $text
+ * @param scalar|null $text
  * @return string
  * @psalm-taint-escape html
  * @psalm-taint-escape has_quotes
@@ -39,7 +39,7 @@ function esc_attr($text) {}
 function esc_textarea($text) {}
 
 /**
- * @param string|int|float $text
+ * @param scalar|null $text
  * @return string
  * @psalm-taint-escape html
  * @psalm-taint-escape has_quotes
@@ -68,7 +68,7 @@ function esc_url($url, $protocols = null, $_context = 'display') {}
  * value, so that misuse isn't reported.
  *
  * @param string $content
- * @param array[]|string $allowed_html
+ * @param array<array-key, array|true>|string $allowed_html
  * @param string[] $allowed_protocols
  * @return string
  * @psalm-taint-escape html
@@ -89,7 +89,7 @@ function wp_kses($content, $allowed_html, $allowed_protocols = []) {}
 function wp_kses_post($data) {}
 
 /**
- * @param string $str
+ * @param scalar|array|null $str
  * @return string
  * @psalm-taint-escape html
  * @psalm-taint-escape header
@@ -119,11 +119,11 @@ function shortcode_atts($pairs, $atts, $shortcode = '') {}
 function wp_unslash($value) {}
 
 /**
- * @param string|string[] $data
+ * @param scalar|string[] $data
  * @return string|string[]
  * @phpstan-template TKey of array-key
- * @phpstan-param string|array<TKey, string> $data
- * @phpstan-return ( $data is string ? string : array<TKey, string> )
+ * @phpstan-param scalar|array<TKey, string> $data
+ * @phpstan-return ( $data is scalar ? string : array<TKey, string> )
  * @psalm-taint-escape sql
  * @psalm-taint-specialize
  * @psalm-flow ($data) -> return
