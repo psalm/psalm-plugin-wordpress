@@ -110,4 +110,4 @@ The generator leaves out hooks without a docblock, and Psalm can't match names l
 
 A hook fired as `do_action( "shop_order_{$status}" )` or `do_action( 'shop_order_' . $status )` is found as `shop_order_paid`. Psalm doesn't check a call if it can't tell the name, such as `add_action( $hooks[ $key ], $callback )`.
 
-A call such as `do_action( $hook )` doesn't show the name of the hook, so it declares nothing: no types for the callbacks, and a notice such as `_deprecated_hook( $hook, '2.0' )` deprecates nothing. Any other string in the same file can be the name, so Psalm doesn't report a hook with such a name as unknown.
+A call such as `do_action( $hook )` doesn't show the name of the hook, so it declares nothing: no types for the callbacks, and a notice such as `_deprecated_hook( $hook, '2.0' )` deprecates nothing. Any string in that file outside of `add_action()` and similar calls can be the name, so Psalm doesn't report a hook with such a name as unknown.

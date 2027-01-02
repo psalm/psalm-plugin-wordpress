@@ -17,12 +17,31 @@ function listen( string $slot, string $area, string $location ): void {
 	add_filter( "both_dynamic_{$slot}", fn( array $html ): array => $html ); // error: InvalidArgument "expects callable[impure](string):string"
 	add_filter( "both_dynamic_{$location}", fn( string $html ): string => $html );
 	add_filter( "both_dynamic_{$location}", fn( array $html ): array => $html ); // error: InvalidArgument "expects callable[impure](string):string"
-	add_action( "both_dynamic_{$location}", function ( array $id ): void {} ); // error: InvalidArgument "expects callable[impure](int)"
 	// only an action can have this name
 	add_filter( "one_dynamic_{$slot}", function ( $id ): void { echo $id + 1; } );
 	add_filter( "one_dynamic_{$slot}", fn( array $id ): array => $id ); // error: InvalidArgument "expects callable[impure](int)"
 	add_filter( "both_dynamic_{$area}", fn( array $html ): array => $html ); // error: InvalidArgument "expects callable[impure](string):string"
 	add_action( "both_dynamic_{$slot}", function ( array $id ): void {} ); // error: InvalidArgument "expects callable[impure](int)"
+}
+
+// the core has the action edit_{$taxonomy} and the filter edit_{$field}, and both kinds of manage_{...}_custom_column.
+// The name does not say which one is meant, so the params are not checked.
+function rename_link( string $link, int|string $id, string $text ): string {
+	return $link . $id . $text;
+}
+foreach ( [ 'post_link', 'comment_link' ] as $suffix ) {
+	add_filter( 'edit_' . $suffix, 'Hooks\Names\DynamicNamesOfBothKinds\rename_link', 10, 3 );
+}
+
+function flush_term( int $term_id, int $tt_id, array $args ): void {
+	echo $term_id, $tt_id, count( $args );
+}
+function render_column( string $output, string $column, int $term_id ): string {
+	return $output . $column . $term_id;
+}
+function listen_core( string $taxonomy ): void {
+	add_filter( "edit_{$taxonomy}", 'Hooks\Names\DynamicNamesOfBothKinds\flush_term', 10, 3 );
+	add_action( "manage_{$taxonomy}_custom_column", 'Hooks\Names\DynamicNamesOfBothKinds\render_column', 10, 3 );
 }
 
 // the core has this action, and a filter pre_{$field} that matches its name

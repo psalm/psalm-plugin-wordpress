@@ -33,7 +33,7 @@ final class PsalmProcessTest extends TestCase
             add_action( 'order_e2e_typo', function (): void {}, 10, 0 );
             EOD);
 
-        // only the analysis of this file knows "order_e2e_paid", so it is no suggestion.
+        // "order_e2e_paid" is only a possible name, so it is no suggestion.
         $this->write('src/a_resolved_by_analysis.php', <<<'EOD'
             <?php
             $hook = 'order_e2e_' . 'paid';

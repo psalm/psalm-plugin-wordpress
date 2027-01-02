@@ -107,7 +107,7 @@ final class HookRegistry
 
     public static function addGuess(string $hook_name): void
     {
-        // without a literal part it would match every name.
+        // an empty name, or one without a literal part, which would match every name.
         if (trim(HookName::replaceVariables($hook_name, ''), '_') === '') {
             return;
         }
@@ -381,16 +381,17 @@ final class HookRegistry
 
         // the hook name has a variable, so we first check it against hooks that use a variable too only, to see if we get a match here already.
         $spellings = self::$patterns['names'][HookName::replaceVariables($hook_name, self::VARIABLE)] ?? [];
-        foreach ($spellings as $pattern) {
-            $hook = self::findExact($pattern, $kind);
-            if ($hook?->kind === $kind) {
-                return $hook;
-            }
-        }
-
-        // action used as filter, or the other way around.
         if ($spellings !== []) {
-            return null;
+            $hook = null;
+            $has_other_kind = false;
+            foreach ($spellings as $pattern) {
+                $hook ??= self::wasCollectedAs($pattern, $kind) ? self::findExact($pattern, $kind) : null;
+                $has_other_kind = $has_other_kind || self::wasCollectedAs($pattern, $kind === HookKind::Action ? HookKind::Filter : HookKind::Action);
+            }
+
+            // null: action used as filter, or the other way around. With both kinds either may be meant, and the other one
+            // can pass other arguments.
+            return $hook === null || ! $has_other_kind ? $hook : new Hook($kind, $hook->types, $hook->isDeprecated, null, $hook->passesReferences);
         }
 
         $is_possible = false;
