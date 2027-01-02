@@ -67,45 +67,25 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
     ];
 
     /**
-     * Registers the hooks whose names only the analysis resolves, and reports deprecated ones that are still invoked.
+     * Reports the deprecated hooks that are still invoked. It must not register anything: the other workers would not
+     * know it.
      */
     #[\Override]
     public static function afterEveryFunctionCallAnalysis(AfterEveryFunctionCallAnalysisEvent $event): void
     {
-        $function_id = $event->getFunctionId();
-        $kind = match ($function_id) {
-            'apply_filters', 'apply_filters_ref_array', 'apply_filters_deprecated' => HookKind::Filter,
-            'do_action', 'do_action_ref_array', 'do_action_deprecated' => HookKind::Action,
+        $kind = match ($event->getFunctionId()) {
+            'apply_filters', 'apply_filters_ref_array' => HookKind::Filter,
+            'do_action', 'do_action_ref_array' => HookKind::Action,
             default => null,
         };
-        // there are custom implementations of "deprecated_hook", e.g. for "wcs". They say nothing about the kind.
-        if ($kind === null && ! str_ends_with($function_id, '_deprecated_hook')) {
+        if ($kind === null) {
             return;
         }
 
         $statements_source = $event->getStatementsSource();
-        $name = CallArgument::find($event->getExpr()->args, 0, $kind === null ? 'hook' : 'hook_name');
+        $name = CallArgument::find($event->getExpr()->args, 0, 'hook_name');
         $hook_name = $name === null ? null : HookName::read($name, $event->getContext(), $statements_source, $statements_source->getNodeTypeProvider()->getType($name));
-        if ($hook_name === null) {
-            return;
-        }
-
-        if ($kind === null) {
-            HookRegistry::register($hook_name, null, [], true);
-
-            return;
-        }
-
-        $is_deprecated = str_ends_with($function_id, '_deprecated');
-        $hook = HookRegistry::find($hook_name, $kind);
-        if ($hook === null) {
-            // the arguments of one invocation say nothing about the ones of the others.
-            HookRegistry::register($hook_name, $kind, [], $is_deprecated, true);
-
-            return;
-        }
-
-        if ($hook->isDeprecated && ! $is_deprecated && ! HookRegistry::isDeprecatedByProject($hook_name)) {
+        if ($hook_name !== null && HookRegistry::find($hook_name, $kind)?->isDeprecated === true && ! HookRegistry::isDeprecatedByProject($hook_name)) {
             [ $kind_name, $suggestion ] = $kind === HookKind::Filter ? [ 'filter', 'apply_filters_deprecated' ] : [ 'action', 'do_action_deprecated' ];
             self::reportDeprecated(
                 $statements_source,
@@ -222,9 +202,11 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
                 $statements_source->getNamespace(),
                 $statements_source->getFQCLN(),
             );
-            $similar_name = $collected_name === null ? null : HookRegistry::findSimilar($hook_name, $kind);
             // a dynamic name of the other kind exists too, but does not say which callbacks fit.
             $has_other_kind = $is_alias && HookRegistry::find($hook_name, $other_kind) !== null;
+            // a callback is written for one kind, but a lookup or a removal works for both.
+            $is_known = $has_other_kind && ! str_starts_with($event->getFunctionId(), 'add_');
+            $similar_name = $collected_name === null || $is_known ? null : HookRegistry::findSimilar($hook_name, $kind);
             if ($similar_name !== null || ($collected_name !== null && self::$reportAllUnknownHooks && ! $has_other_kind)) {
                 $suggestion = $similar_name === null ? '' : '. Did you mean "' . $similar_name . '"?';
                 self::report($statements_source, new HookNotFound('Hook "' . $hook_name . '" not found' . $suggestion, $code_location));
@@ -242,6 +224,12 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
             }
 
             return null;
+        }
+
+        // a filter "panel_{$area}" may be meant, not the action "panel_{$slot}". An exact name such as "panel_top" is known,
+        // whatever patterns match it.
+        if ($hook->kind === $other_kind && str_contains($hook_name, '{$') && HookRegistry::hasKind($hook_name, $kind)) {
+            return new Hook($kind);
         }
 
         // a plugin asks has_action() or has_filter() whether somebody still uses the hook, to warn then. remove_action()
@@ -318,6 +306,11 @@ final class HookCallHandler implements AfterEveryFunctionCallAnalysisInterface, 
 
         $callback = CallArgument::find($call_args, 1, 'callback');
         $is_closure = $callback instanceof Expr\Closure || $callback instanceof Expr\ArrowFunction;
+        // nothing is known about the callbacks, but Psalm reports a closure param without a type.
+        if (! $is_closure && $hook->types === [] && $hook->minimumInvokeArgs === null) {
+            return null;
+        }
+
         $built_in = $callback === null ? null : HookCallback::getBuiltIn($callback, $event->getContext(), $statements_source);
         $storage = $callback === null || $built_in !== null ? null : HookCallback::getStorage($callback, $event->getContext(), $statements_source);
         $callback_params = self::getCallbackParams($hook, $num_args, $callback, $storage, $codebase);

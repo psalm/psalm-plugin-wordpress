@@ -14,7 +14,6 @@ add_action( 'no_suggestion_clsoed', function (): void {} );
 /** @deprecated 2.0 */
 do_action( 'no_suggestion_purged_cache' );
 do_action( 'no_suggestion_purged_cache' );
-do_action( ...[ 'no_suggestion_purge_cache' ] );
 add_action( 'no_suggestion_purge_cache', function (): void {} );
 
 do_action( 'no_suggestion_order_status' );

@@ -24,11 +24,8 @@ final class HookRegistry
     /** @var array<string, true> */
     private static array $guesses = [];
 
-    /** @var array<string, array<string, true>> the names of the hooks by the name of a kind, as one name can have both */
-    private static array $kinds = [];
-
-    /** @var array<string, array<string, true>> $kinds before the analysis */
-    private static array $collectedKinds = [];
+    /** @var array<string, non-empty-string> the regular expressions of the guesses that are patterns */
+    private static array $guessedPatterns = [];
 
     /** @var array<string, true> the names in calls to "_deprecated_hook", which can come before the declarations */
     private static array $deprecatedNames = [];
@@ -62,8 +59,7 @@ final class HookRegistry
         self::$hooks = [];
         self::$secondHooks = [];
         self::$guesses = [];
-        self::$kinds = [];
-        self::$collectedKinds = [];
+        self::$guessedPatterns = [];
         self::$deprecatedNames = [];
         self::$deprecatedByProject = [];
         self::$untagged = [];
@@ -88,25 +84,38 @@ final class HookRegistry
     }
 
     /**
-     * Whether a variable probably holds the name of this hook when it is invoked. The kind is unknown.
+     * Whether this can be the name in a call that cannot be read before the analysis. The kind is unknown.
      */
     public static function isGuess(string $hook_name): bool
     {
-        return isset(self::$guesses[$hook_name]);
+        if (isset(self::$guesses[$hook_name])) {
+            return true;
+        }
+
+        foreach (self::$guessedPatterns as $possible_match) {
+            if (preg_match($possible_match, $hook_name) === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static function addGuess(string $hook_name): void
     {
-        self::$guesses[$hook_name] = true;
+        if (str_contains($hook_name, '{$')) {
+            self::$guessedPatterns[$hook_name] = self::getRegexp(HookName::replaceVariables($hook_name, self::VARIABLE), '.*');
+        } else {
+            self::$guesses[$hook_name] = true;
+        }
     }
 
     /**
-     * Whether the project or WordPress has a hook of this kind with exactly this name. Like findSimilar(), it doesn't
-     * know the hooks that only a worker of the analysis found.
+     * Whether the project or WordPress has a hook of this kind with exactly this name.
      */
     public static function wasCollectedAs(string $hook_name, HookKind $kind): bool
     {
-        return isset(self::$collectedKinds[$kind->name][$hook_name]);
+        return self::findExact($hook_name, $kind)?->kind === $kind;
     }
 
     /**
@@ -114,13 +123,13 @@ final class HookRegistry
      */
     public static function hasKind(string $hook_name, HookKind $kind): bool
     {
-        if (isset(self::$kinds[$kind->name][$hook_name]) || self::isGuess($hook_name)) {
+        if (self::wasCollectedAs($hook_name, $kind) || self::isGuess($hook_name)) {
             return true;
         }
 
         self::$patterns ??= self::getPatterns();
         foreach (self::$patterns['regexps'] as $pattern => [, $possible_match]) {
-            if (isset(self::$kinds[$kind->name][$pattern]) && preg_match($possible_match, $hook_name) === 1) {
+            if (self::wasCollectedAs($pattern, $kind) && preg_match($possible_match, $hook_name) === 1) {
                 return true;
             }
         }
@@ -161,12 +170,10 @@ final class HookRegistry
     }
 
     /**
-     * Makes the hooks known by now the ones that findSimilar() and wasCollectedAs() use. A worker of the analysis
-     * registers more, but the others don't know them.
+     * Makes the hooks known by now the ones that findSimilar() suggests.
      */
     public static function indexNames(): void
     {
-        self::$collectedKinds = self::$kinds;
         self::$index = [];
         foreach ([ self::$hooks, self::$secondHooks ] as $hooks) {
             foreach ($hooks as $hook_name => $hook) {
@@ -233,7 +240,6 @@ final class HookRegistry
         $is_deprecated = $is_deprecated || $has_deprecated_tag;
 
         if ($kind !== null) {
-            self::$kinds[$kind->name][$hook_name] = true;
             $is_deprecated = $is_deprecated || isset(self::$deprecatedNames[$hook_name]);
         } elseif ($is_deprecated) {
             self::$deprecatedNames[$hook_name] = true;
@@ -418,15 +424,26 @@ final class HookRegistry
                 continue;
             }
 
-            $literal_parts = array_map(static fn(string $part): string => preg_quote($part, '/'), explode(self::VARIABLE, $pattern));
             $regexps[$hook_name] = [
                 // dot for dynamic hook names, e.g. load-edit.php
                 // may contain a variable if the hook name is dynamic too.
-                '/^' . implode('({\$)?[\w:>.[\]\'$\/@-]+}?', $literal_parts) . '$/',
-                '/^' . implode('.*', $literal_parts) . '$/s',
+                self::getRegexp($pattern, '({\$)?[\w:>.[\]\'$\/@-]+}?'),
+                self::getRegexp($pattern, '.*'),
             ];
         }
 
         return [ 'names' => $names, 'regexps' => $regexps ];
+    }
+
+    /**
+     * @param string $pattern a name with VARIABLE for each variable part
+     * @param string $variable the regular expression for VARIABLE
+     * @return non-empty-string
+     */
+    private static function getRegexp(string $pattern, string $variable): string
+    {
+        $literal_parts = array_map(static fn(string $part): string => preg_quote($part, '/'), explode(self::VARIABLE, $pattern));
+
+        return '/^' . implode($variable, $literal_parts) . '$/s';
     }
 }

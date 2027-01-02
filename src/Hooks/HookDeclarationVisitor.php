@@ -55,13 +55,25 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         'as_enqueue_async_action' => [ HookKind::Action, 0, 'hook', 1 ],
     ];
 
+    /** The functions of WordPress that take the name of a hook first. */
+    private const HOOK_FUNCTIONS = '/^(add|apply|did|do|doing|has|remove|remove_all)_(action|filter)s?(_ref_array|_deprecated)?$/';
+
     /** Type names of old docblocks. Psalm takes them for classes, at least with an upper case letter. */
     private const OLD_TYPES = [ 'boolean' => 'bool', 'callback' => 'callable', 'double' => 'float', 'integer' => 'int', 'list' => 'list', 'real' => 'float' ];
 
     private ?PhpParser\Comment\Doc $last_doc = null;
 
-    /** @var array<string, string> the last literal assigned to a variable, in any scope */
-    private array $literals = [];
+    /** @var array<string, PhpParser\Node\Expr> the last value assigned to a variable, in any scope, except a plain string */
+    private array $values = [];
+
+    /** @var list<string> the strings of the file that can be the name of a hook. With "{$" they would be patterns. */
+    private array $strings = [];
+
+    /** The name in the last call of HOOK_FUNCTIONS. Not in $strings: add_action( 'save_pots' ) must stay a typo. */
+    private ?PhpParser\Node\Expr $passed_name = null;
+
+    /** Whether some call in the file does not show the name of its hook. */
+    private bool $has_unknown_name = false;
 
     /** The namespace and the imported classes. */
     private Aliases $aliases;
@@ -87,6 +99,18 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
     private function getClassName(): ?string
     {
         return $this->class_names === [] ? null : end($this->class_names);
+    }
+
+    #[\Override]
+    public function afterTraverse(array $nodes)
+    {
+        if ($this->has_unknown_name) {
+            foreach ($this->strings as $string) {
+                HookRegistry::addGuess($string);
+            }
+        }
+
+        return null;
     }
 
     #[\Override]
@@ -137,8 +161,10 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
             $this->last_doc = null;
         }
 
-        if ($node instanceof Assign && $node->var instanceof Variable && is_string($node->var->name) && $node->expr instanceof String_) {
-            $this->literals[ $node->var->name ] = $node->expr->value;
+        if ($node instanceof Assign && $node->var instanceof Variable && is_string($node->var->name) && ! $node->expr instanceof String_) {
+            $this->values[ $node->var->name ] = $node->expr;
+        } elseif ($node instanceof String_ && $node !== $this->passed_name && ! str_contains($node->value, '{$')) {
+            $this->strings[] = $node->value;
         }
 
         if (! $node instanceof FuncCall || ! $node->name instanceof Name) {
@@ -146,6 +172,10 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         }
 
         $function = (string) $node->name;
+        if (preg_match(self::HOOK_FUNCTIONS, $function) === 1) {
+            $this->passed_name = CallArgument::find($node->args, 0, 'hook_name');
+        }
+
         // there are custom implementations of "deprecated_hook", e.g. for "wcs". They say nothing about the kind.
         $declaration = self::DECLARATIONS[ $function ] ?? (str_ends_with($function, '_deprecated_hook') ? [ null, 0, 'hook', null ] : null);
         if ($declaration === null) {
@@ -160,8 +190,13 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         $name = CallArgument::find($node->args, $name_position, $name_param);
         $hook_name = $name === null ? null : $this->getHookName($name);
         if ($hook_name === null || $hook_name === '') {
-            if ($kind !== null && $name instanceof Variable && is_string($name->name) && isset($this->literals[ $name->name ])) {
-                HookRegistry::addGuess($this->literals[ $name->name ]);
+            // a wrong guess only silences reports, so each string of the file is one. The variable can also have a pattern
+            // or a constant of another file.
+            $this->has_unknown_name = true;
+            $value = $name instanceof Variable && is_string($name->name) ? $this->values[ $name->name ] ?? null : null;
+            $guess = $value === null ? null : $this->getHookName($value);
+            if ($guess !== null) {
+                HookRegistry::addGuess($guess);
             }
 
             return null;
