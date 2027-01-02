@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<psalm
+    errorLevel="1"
+    findUnusedCode="false"
+    findUnusedPsalmSuppress="true"
+    loadLibraryPlugins="false"
+    phpVersion="8.2"
+    xmlns="https://getpsalm.org/schema/config"
+>
+    <projectFiles>
+        <directory name="fixtures"/>
+        <ignoreFiles>
+            <directory name="../../../vendor"/>
+        </ignoreFiles>
+    </projectFiles>
+
+    <plugins>
+        <pluginClass class="Psalm\WordPressPlugin\Plugin">
+            <minimumWordPressVersion value="5.0"/>
+        </pluginClass>
+    </plugins>
+</psalm>

@@ -12,6 +12,7 @@ These issues come from this plugin. Psalm reports them at every error level, exc
 | [`MissingPermissionCallback`](MissingPermissionCallback.md) | Everybody can call the REST route. |
 | [`PlaceholderMismatch`](PlaceholderMismatch.md) | The number of values does not fit the placeholders of `$wpdb->prepare()`, so WordPress does not run the query. |
 | [`PrivateWordPressFunction`](PrivateWordPressFunction.md) | Only WordPress itself should call the function. |
+| [`RequiresNewerWordPress`](RequiresNewerWordPress.md) | The function or method is newer than the oldest WordPress version that you support. |
 
 All others are [issues of Psalm itself](#common-issues-of-psalm).
 

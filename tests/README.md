@@ -41,13 +41,19 @@ The hooks of all fixtures of a suite are collected before the analysis, so each 
 dynamic name is a pattern for the whole suite: `$group . '/' . $event` matches every hook with a slash, and
 `'prefix_' . $name` every `prefix_*`. No hook that expects `HookNotFound` may match one.
 
+## WordPress versions
+
+In `minimum-version`, a name or version that silences `RequiresNewerWordPress` does so for the whole suite. Such a fixture
+needs a WordPress version of its own, which no other fixture reports. 6.9 is the newest one that the lowest stubs have.
+
 ## Suites
 
-| Suite           | For                                                          |
-|-----------------|--------------------------------------------------------------|
-| `default`       | types and issues, with `reportAllUnknownHooks`               |
-| `taint`         | the same plugin with `runTaintAnalysis`, `Tainted*`          |
-| `unknown-hooks` | `HookNotFound` without `reportAllUnknownHooks`, the default  |
+| Suite             | For                                                          |
+|-------------------|--------------------------------------------------------------|
+| `default`         | types and issues, with `reportAllUnknownHooks`               |
+| `minimum-version` | `RequiresNewerWordPress`, with `minimumWordPressVersion` 5.0 |
+| `taint`           | the same plugin with `runTaintAnalysis`, `Tainted*`          |
+| `unknown-hooks`   | `HookNotFound` without `reportAllUnknownHooks`, the default  |
 
 ## PHPUnit
 

@@ -21,6 +21,7 @@ use Psalm\WordPressPlugin\Handler\ParseArgsHandler;
 use Psalm\WordPressPlugin\Handler\ParseUrlHandler;
 use Psalm\WordPressPlugin\Handler\PolyfillHandler;
 use Psalm\WordPressPlugin\Handler\PrivateFunctionHandler;
+use Psalm\WordPressPlugin\Handler\RequiresNewerWordPressHandler;
 use Psalm\WordPressPlugin\Handler\RestRouteHandler;
 use Psalm\WordPressPlugin\Handler\ShortcodeTaintHandler;
 use Psalm\WordPressPlugin\Handler\StubDocblockHandler;
@@ -57,6 +58,7 @@ final class Plugin implements PluginEntryPointInterface, PluginInitConfigInterfa
         ParseArgsHandler::class,
         PolyfillHandler::class,
         PrivateFunctionHandler::class,
+        RequiresNewerWordPressHandler::class,
         ShortcodeTaintHandler::class,
         StubDocblockHandler::class,
         WpdbHandler::class,
@@ -86,6 +88,7 @@ final class Plugin implements PluginEntryPointInterface, PluginInitConfigInterfa
             // a type of psalm.xml stays sure. "+=", as the plugin can be there twice and the second entry adds nothing
             GlobalTypeHandler::$globals += array_diff_key(Stubs::GLOBALS, $psalm_config->globals);
             $psalm_config->globals += Stubs::GLOBALS;
+            RequiresNewerWordPressHandler::$minimum = $options->minimumWordPressVersion ?? MinimumVersion::find($psalm_config->base_dir);
         }
 
         HookRegistry::reset();

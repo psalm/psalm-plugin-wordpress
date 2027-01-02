@@ -47,7 +47,7 @@ final class HookCollector implements AfterCodebasePopulatedInterface
      *
      * @return list<string>
      */
-    private static function getFiles(Codebase $codebase): array
+    public static function getFiles(Codebase $codebase): array
     {
         $config = $codebase->config;
 

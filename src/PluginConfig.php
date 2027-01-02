@@ -20,6 +20,7 @@ final readonly class PluginConfig
         public bool $useDefaultStubs,
         public bool $useDefaultHooks,
         public array $hookFiles,
+        public ?MinimumVersion $minimumWordPressVersion,
     ) {}
 
     public static function fromXml(?\SimpleXMLElement $config): self
@@ -30,6 +31,7 @@ final readonly class PluginConfig
             useDefaultStubs: self::getOption($config, 'useDefaultStubs', true),
             useDefaultHooks: self::getOption($config, 'useDefaultHooks', true),
             hookFiles: self::getHookFiles($config),
+            minimumWordPressVersion: self::getMinimumVersion($config),
         );
     }
 
@@ -67,6 +69,20 @@ final readonly class PluginConfig
                 $value === null ? 'no "value" attribute' : '"' . (string) $value . '"',
             )),
         };
+    }
+
+    private static function getMinimumVersion(?\SimpleXMLElement $config): ?MinimumVersion
+    {
+        if (! isset($config->minimumWordPressVersion)) {
+            return null;
+        }
+
+        $value = (string) $config->minimumWordPressVersion['value'];
+        if (preg_match('/^(\d+\.\d)(\.\d+)?$/', $value, $match) !== 1) {
+            throw new \RuntimeException(sprintf('The value of "minimumWordPressVersion" in the config of the WordPress plugin must be a version such as "6.5", "%s" given', $value));
+        }
+
+        return new MinimumVersion($match[1], basename(Config::getInstance()->source_filename ?? 'psalm.xml'));
     }
 
     /**

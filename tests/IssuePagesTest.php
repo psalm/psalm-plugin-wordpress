@@ -38,6 +38,7 @@ final class IssuePagesTest extends TestCase
     #[Test]
     public function psalm_reports_exactly_what_the_examples_say(): void
     {
+        $this->write('shop.php', "<?php\n/*\nPlugin Name: Shop\nRequires at least: 6.3\n*/\n");
         $expected = [];
         foreach ([...self::getIssuesWithPage(), 'index'] as $page) {
             $issues_of_blocks = [];

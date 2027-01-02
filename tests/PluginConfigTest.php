@@ -49,7 +49,15 @@ final class PluginConfigTest extends TestCase
             self::assertFalse($config->reportAllUnknownHooks);
             self::assertFalse($config->requireAllParams);
             self::assertSame([], $config->hookFiles);
+            self::assertNull($config->minimumWordPressVersion);
         }
+    }
+
+    #[Test]
+    public function minimum_version_has_no_patch_version(): void
+    {
+        self::assertSame('6.3', self::load('<minimumWordPressVersion value="6.3" />')->minimumWordPressVersion?->version);
+        self::assertSame('6.3', self::load('<minimumWordPressVersion value="6.3.1" />')->minimumWordPressVersion?->version);
     }
 
     #[Test]
@@ -67,6 +75,9 @@ final class PluginConfigTest extends TestCase
         yield 'number' => ['<useDefaultHooks value="0" />', '"useDefaultHooks" in the config of the WordPress plugin must be "true" or "false", "0" given'];
         yield 'no value attribute' => ['<requireAllParams>true</requireAllParams>', '"requireAllParams" in the config of the WordPress plugin must be "true" or "false", no "value" attribute given'];
         yield 'word' => ['<reportAllUnknownHooks value="yes" />', '"reportAllUnknownHooks" in the config of the WordPress plugin must be "true" or "false", "yes" given'];
+        yield 'version without a minor' => ['<minimumWordPressVersion value="6" />', '"minimumWordPressVersion" in the config of the WordPress plugin must be a version such as "6.5", "6" given'];
+        yield 'text after the version' => ['<minimumWordPressVersion value="6.3+" />', '"minimumWordPressVersion" in the config of the WordPress plugin must be a version such as "6.5", "6.3+" given'];
+        yield 'no version' => ['<minimumWordPressVersion />', '"minimumWordPressVersion" in the config of the WordPress plugin must be a version such as "6.5", "" given'];
         yield 'attribute of a directory' => ['<hooks><directory name="hooks" recursive="yes" /></hooks>', '"recursive" in the config of the WordPress plugin must be "true" or "false", "yes" given'];
     }
 
