@@ -24,6 +24,7 @@ add_action('wp_ajax_nonce_static_call', static function (): void { Guard::check(
 add_action('wp_ajax_nonce_unknown', static function (): void { missing_check(); update_option('nonce_shop', $_POST['id']); }); // error: UndefinedFunction
 add_action('wp_ajax_nonce_action', static function (): void { do_action('nonce_before_delete'); update_option('nonce_shop', $_POST['id']); });
 add_action('wp_ajax_nonce_include', static function (): void { require_once ABSPATH . 'wp-admin/includes/post.php'; update_option('nonce_shop', $_POST['id']); });
+add_action('wp_ajax_nonce_hooking', static function (): void { add_action('save_post', static function (int $id): void { delete_post_meta($id, 'nonce_shop', $id); }); });
 
 function subscribe(Guard $guard, string $name): void
 {
@@ -53,11 +54,21 @@ add_action('wp_ajax_nonce_color', static function (): void { update_user_meta(ge
 // WordPress checks the requests of its own hooks
 add_action('wp_ajax_query-themes', static function (): void { update_option('nonce_shop', $_POST['id']); });
 
+// no request: WordPress fires this hook by its name
+add_action('wp_ajax_crop_image_pre_save', static function (): void { update_option('nonce_shop', $_POST['id']); });
+
+// add_action() calls add_filter(), so WordPress runs both
+add_filter('wp_ajax_nonce_filtered', '__return_null');
+add_action('wp_ajax_nonce_filtered', static function (): void { update_option('nonce_shop', $_POST['id']); });
+
 // no action, so no request: WordPress has this filter
 add_filter('admin_post_thumbnail_html', static function (string $html): string { update_option('nonce_thumbnail', $html); return $html; });
 
 add_action('wp_ajax_nonce_select', static function (): void { global $wpdb; $wpdb->query("SELECT ID FROM {$wpdb->posts}"); });
 add_action('wp_ajax_nonce_delete', static function (): void { global $wpdb; $wpdb->query("DELETE FROM {$wpdb->posts}"); }); // error: MissingNonceCheck
+add_action('wp_ajax_nonce_delete_one', static function (): void { global $wpdb; $id = get_current_user_id(); $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->posts} WHERE ID = %d", $id)); }); // error: MissingNonceCheck
+// the query is not known, and "delete" is a value of it
+add_action('wp_ajax_nonce_prepared', static function (): void { global $wpdb; $sql = "SELECT ID FROM {$wpdb->posts} WHERE post_name = %s"; $wpdb->query($wpdb->prepare($sql, 'delete')); });
 
 /** @psalm-suppress MissingNonceCheck */
 function delete_suppressed(): void { update_option('nonce_shop', $_POST['id']); }

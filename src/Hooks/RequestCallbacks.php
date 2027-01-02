@@ -29,15 +29,12 @@ final class RequestCallbacks
     /** To dismiss a notice changes nothing that matters, and the hooks for visitors are public on purpose. */
     private const SKIPPED = '/dismiss|notice|^(wp_ajax|admin_post)_nopriv(_|$)/i';
 
-    /** @var array<string, array<string, true>> the ids of the callbacks by hook, '' stands for an unknown one */
+    /** @var array<string, string> the id of the only callback of a hook, '' if it is unknown or there are several */
     private static array $callbacks = [];
-
-    /** @var array<string, array<string, true>> the hooks by the id of the callback */
-    private static array $hooks = [];
 
     public static function reset(): void
     {
-        self::$callbacks = self::$hooks = [];
+        self::$callbacks = [];
     }
 
     public static function add(string $hook_name, ?string $callback_id): void
@@ -47,10 +44,7 @@ final class RequestCallbacks
             return;
         }
 
-        self::$callbacks[$hook_name][$callback_id ?? ''] = true;
-        if ($callback_id !== null) {
-            self::$hooks[$callback_id][$hook_name] = true;
-        }
+        self::$callbacks[$hook_name] = (self::$callbacks[$hook_name] ?? $callback_id) === $callback_id ? (string) $callback_id : '';
     }
 
     /**
@@ -58,10 +52,9 @@ final class RequestCallbacks
      */
     public static function findHook(string $callback_id): ?string
     {
-        foreach (self::$hooks[$callback_id] ?? [] as $hook_name => $_) {
-            // another callback of the hook can have the check
-            if (count(self::$callbacks[$hook_name]) === 1
-                && preg_match(self::SKIPPED, $hook_name) !== 1
+        // a hook with another callback is not among them, as that one can have the check
+        foreach (array_keys(self::$callbacks, $callback_id, true) as $hook_name) {
+            if (preg_match(self::SKIPPED, $hook_name) !== 1
                 && ! isset(self::$callbacks[(string) preg_replace('/^(wp_ajax|admin_post)_/', '$1_nopriv_', $hook_name)])
             ) {
                 return $hook_name;
@@ -145,11 +138,13 @@ final class RequestCallbacks
     private static function findMethodId(Codebase $codebase, ?string $class, ?string $method): ?string
     {
         $class = ltrim($class ?? '', '\\');
-        if ($method === null || ! $codebase->classlike_storage_provider->has($class)) {
+        $classes = $codebase->classlike_storage_provider;
+        // the class that uses a trait can have its own method, also with an alias for the one of the trait
+        if ($method === null || ! $classes->has($class) || $classes->get($class)->is_trait) {
             return null;
         }
 
-        $method_id = $codebase->classlike_storage_provider->get($class)->declaring_method_ids[strtolower($method)] ?? null;
+        $method_id = $classes->get($class)->declaring_method_ids[strtolower($method)] ?? null;
 
         return $method_id === null ? null : strtolower((string) $method_id);
     }

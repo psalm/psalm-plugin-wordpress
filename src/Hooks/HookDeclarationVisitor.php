@@ -148,9 +148,8 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         }
 
         $function = (string) $node->name;
-        // requests are actions: WordPress has a filter "admin_post_thumbnail_html"
-        if ($function === 'add_action') {
-            $this->addRequestCallback($node);
+        if ($function === 'add_action' || $function === 'add_filter') {
+            $this->addRequestCallback($node, $function === 'add_action');
         }
 
         // there are custom implementations of "deprecated_hook", e.g. for "wcs". They say nothing about the kind.
@@ -194,7 +193,7 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
         return null;
     }
 
-    private function addRequestCallback(FuncCall $call): void
+    private function addRequestCallback(FuncCall $call, bool $is_action): void
     {
         $name = CallArgument::find($call->args, 0, 'hook_name');
         $callback = CallArgument::find($call->args, 1, 'callback');
@@ -203,7 +202,8 @@ final class HookDeclarationVisitor extends PhpParser\NodeVisitorAbstract
             return;
         }
 
-        RequestCallbacks::add($hook_name, RequestCallbacks::findId($this->codebase, $callback, $this->file_path, $this->aliases->namespace, $this->getClassName()));
+        // requests are actions: WordPress has a filter "admin_post_thumbnail_html". But a callback of add_filter() runs too.
+        RequestCallbacks::add($hook_name, $is_action ? RequestCallbacks::findId($this->codebase, $callback, $this->file_path, $this->aliases->namespace, $this->getClassName()) : null);
     }
 
     /**

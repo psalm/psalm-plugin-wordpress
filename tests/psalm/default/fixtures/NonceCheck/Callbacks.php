@@ -53,27 +53,24 @@ add_action('wp_ajax_nonce_class', [Orders::class, 'deleteByClass']);
 add_action('wp_ajax_nonce_string', 'NonceCheck\Callbacks\Orders::deleteByString');
 add_action('wp_ajax_nonce_inherited', [CheckedOrders::class, 'deleteInherited']);
 
+// a callback of a trait is unknown: the class can have its own method, here with the one of the trait under an alias
 trait DeletesCoupons
 {
     public function __construct()
     {
-        add_action('wp_ajax_nonce_trait', [$this, 'deleteInTrait']);
-        add_action('wp_ajax_nonce_trait_overridden', [$this, 'deleteOwn']);
+        add_action('wp_ajax_nonce_trait', [$this, 'delete']);
     }
 
-    public function deleteInTrait(): void { update_option('nonce_shop', $_POST['id']); } // error: MissingNonceCheck "wp_ajax_nonce_trait"
-
-    // the class has its own method, which checks
-    public function deleteOwn(): void { update_option('nonce_shop', $_POST['id']); }
+    public function delete(): void { update_option('nonce_shop', $_POST['id']); }
 }
 
 final class Coupons
 {
-    use DeletesCoupons;
+    use DeletesCoupons { delete as private deleteCoupon; }
 
-    public function deleteOwn(): void
+    public function delete(): void
     {
         check_ajax_referer('nonce_coupons');
-        update_option('nonce_shop', $_POST['id']);
+        $this->deleteCoupon();
     }
 }

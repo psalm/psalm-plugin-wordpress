@@ -22,6 +22,8 @@ use Psalm\IssueBuffer;
 use Psalm\Plugin\EventHandler\AfterFunctionLikeAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterFunctionLikeAnalysisEvent;
 use Psalm\Storage\MethodStorage;
+use Psalm\WordPressPlugin\Hooks\HookKind;
+use Psalm\WordPressPlugin\Hooks\HookRegistry;
 use Psalm\WordPressPlugin\Hooks\RequestCallbacks;
 use Psalm\WordPressPlugin\Issue\MissingNonceCheck;
 use Psalm\WordPressPlugin\Stubs;
@@ -35,11 +37,11 @@ use Psalm\WordPressPlugin\Stubs;
 final class NonceCheckHandler implements AfterFunctionLikeAnalysisInterface
 {
     /**
-     * Checks of a nonce, a token or a password, functions that call what a string or a hook names, and the callbacks of
-     * WordPress for its own requests, which have the check.
+     * Checks of a nonce, a token or a password, functions that call what a string or a hook names or that add a callback,
+     * and the callbacks of WordPress for its own requests, which have the check.
      */
     private const MAY_CHECK = '/^(wp_verify_nonce|check_(admin|ajax)_referer|hash_(equals|hmac)|wp_hash|password_verify'
-        . '|wp_check_password|wp_edit_theme_plugin_file|rest_do_request)$|^(call_user_func|forward_static_call|do_action|apply_filters|do_shortcode|_?wp_ajax_)/';
+        . '|wp_check_password|wp_edit_theme_plugin_file|rest_do_request|add_(action|filter))$|^(call_user_func|forward_static_call|do_action|apply_filters|do_shortcode|_?wp_ajax_)/';
 
     private const WRITE = '/^(update|delete)_((site|network|blog|user)_)?option$'
         . '|^(add|update|delete)_((post|user|term|comment|site)_)?meta(data)?(_by_key|_by_mid)?$'
@@ -67,8 +69,9 @@ final class NonceCheckHandler implements AfterFunctionLikeAnalysisInterface
 
         $codebase = $event->getCodebase();
         $wordpress = $codebase->file_storage_provider->get(Stubs::getWordPressFile())->functions;
-        // WordPress checks the requests of its own hooks, such as wp_ajax_query-themes
-        if (isset($wordpress[strtr($hook_name, '-', '_')]) || ! self::writesUnchecked($codebase, $statement->getStmts() ?? [], $wordpress)) {
+        // WordPress checks the requests of its own hooks, such as wp_ajax_query-themes. A hook fired by its name is no request.
+        if (isset($wordpress[strtr($hook_name, '-', '_')]) || HookRegistry::wasCollectedAs($hook_name, HookKind::Action)
+            || ! self::writesUnchecked($codebase, $statement->getStmts() ?? [], $wordpress)) {
             return null;
         }
 
@@ -106,7 +109,9 @@ final class NonceCheckHandler implements AfterFunctionLikeAnalysisInterface
                 $is_write = preg_match(self::WRITE, $name) === 1;
             } elseif ($call instanceof MethodCall && $call->var instanceof Variable && $call->var->name === 'wpdb' && $call->name instanceof Identifier) {
                 $name = strtolower($call->name->name);
-                $sql = $name === 'query' ? $finder->findFirst($call->args, static fn(Node $node): bool => $node instanceof String_ || $node instanceof InterpolatedStringPart) : null;
+                // the query is the first text. Behind a variable it is not known, and the text is a value of it.
+                $sql = $name === 'query' ? $finder->findFirst($call->args, static fn(Node $node): bool => $node instanceof String_ || $node instanceof InterpolatedStringPart
+                    || ($node instanceof Variable && $node->name !== 'wpdb')) : null;
                 $is_write = in_array($name, [ 'insert', 'update', 'delete', 'replace' ], true)
                     || (($sql instanceof String_ || $sql instanceof InterpolatedStringPart) && preg_match('/^\s*(insert|update|delete|replace|truncate|drop)\b/i', $sql->value) === 1);
             } else {
